@@ -1,0 +1,10 @@
+Calendula Desktop is an independent desktop reimplementation inspired by
+Calendula for Android.
+
+The upstream Android application and its source code are Copyright (c) 2022–2026
+Jean-Luc Makiola and licensed under the MIT License. The upstream source
+reference is pinned as a Git submodule at upstream/calendula, tag v2.23.0.
+
+This project does not contain upstream Android implementation code in its
+desktop modules. Upstream assets or source excerpts, if added in the future,
+must retain their original notices and licenses.

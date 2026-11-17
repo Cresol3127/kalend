@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify
+        run: ./gradlew check
+      - name: Build Linux packages
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          ./gradlew -PappVersion="$VERSION" :desktop:packageDeb :desktop:createDistributable
+          tar -C desktop/build/compose/binaries/main/app \
+            -czf calendula-desktop-linux-x86_64.tar.gz calendula-desktop
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          NOTES="docs/releases/${VERSION}.md"
+          test -f "$NOTES"
+          gh release create "$GITHUB_REF_NAME" \
+            desktop/build/compose/binaries/main/deb/*.deb \
+            calendula-desktop-linux-x86_64.tar.gz \
+            --title "Calendula Desktop $VERSION" \
+            --notes-file "$NOTES"

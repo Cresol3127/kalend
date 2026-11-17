@@ -1,0 +1,3 @@
+[submodule "upstream/calendula"]
+	path = upstream/calendula
+	url = https://codeberg.org/jlmakiola/calendula.git
