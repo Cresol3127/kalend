@@ -25,7 +25,7 @@ jobs:
       - name: Build Linux packages
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          ./gradlew -PappVersion="$VERSION" :desktop:packageDeb :desktop:createDistributable
+          ./gradlew -PappVersion="$VERSION" :desktop:packageReleaseDeb :desktop:createDistributable
           tar -C desktop/build/compose/binaries/main/app \
             -czf calendula-desktop-linux-x86_64.tar.gz calendula-desktop
       - name: Publish GitHub release
@@ -35,8 +35,11 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           NOTES="docs/releases/${VERSION}.md"
           test -f "$NOTES"
-          gh release create "$GITHUB_REF_NAME" \
-            desktop/build/compose/binaries/main/deb/*.deb \
-            calendula-desktop-linux-x86_64.tar.gz \
-            --title "Calendula Desktop $VERSION" \
-            --notes-file "$NOTES"
+          ASSETS=(desktop/build/compose/binaries/main-release/deb/*.deb calendula-desktop-linux-x86_64.tar.gz)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${ASSETS[@]}" \
+              --title "Calendula Desktop $VERSION" \
+              --notes-file "$NOTES"
+          fi
