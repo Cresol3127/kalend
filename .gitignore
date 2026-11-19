@@ -9,3 +9,7 @@ screenshots/
 *.jks
 *.keystore
 secrets/
+
+# AppImage build artifacts and cached tooling
+dist/
+.cache/

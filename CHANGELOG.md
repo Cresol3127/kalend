@@ -36,6 +36,8 @@ release process, so every entry lives under `[Unreleased]`.
 - CalDAV safety and UI test workspace policy documentation.
 - A `.desktop` entry and launcher icon, with user-local install instructions in
   the README.
+- `scripts/build-appimage.sh`, which packages the Compose app image as a
+  single-file AppImage under `dist/` for the dotfiles repository.
 
 ### Changed
 
@@ -68,7 +70,7 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Removed
 
-- Debian installer packaging. The app ships through a NixOS configuration
-  repository instead, so only the app image is built.
+- Debian installer packaging. The portable artifact is now a single-file
+  AppImage for the dotfiles repository.
 - The GitHub remote, CI workflows, and release notes; the project is a single
   local repository on `main`.

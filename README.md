@@ -18,8 +18,9 @@ follow the pinned Android reference. OAuth, scheduled background sync, reminders
 and recurrence editing remain future work. Do not use this build as the only copy
 of important calendar data.
 
-There is no published release and no packaging pipeline: this is a single local
-repository, and the feature set is developed on `main` until it is complete.
+There is no published release: this is a single local repository. Packaged
+builds are single-file AppImages, built locally for the author's dotfiles
+repository.
 
 ## Goals
 
@@ -85,12 +86,25 @@ the sidebar. System mode follows the desktop portal or GNOME color preference,
 with `GTK_THEME` and GTK `settings.ini` fallbacks; the selection is saved
 between launches.
 
-## Desktop launcher
+## Packaging
 
-This project is not distributed as a distro package. It ships through the
-author's NixOS configuration repository; no Debian, RPM, or AppImage installer
-is built. For a manual or user-local install, build the app image, then copy
-the bundled desktop entry and icon:
+There is no distro package. The portable artifact is a single-file AppImage:
+
+```sh
+scripts/build-appimage.sh            # dist/calendula-desktop-0.1.0-dev-x86_64.AppImage
+scripts/build-appimage.sh 0.2.0      # explicit version
+```
+
+The script builds the Compose app image, assembles an AppDir with
+`scripts/AppRun`, and downloads `appimagetool` into `.cache/` on first use.
+`dist/` and `.cache/` are ignored by git; copy the AppImage into the dotfiles
+repository that publishes the custom apps.
+
+NixOS cannot execute AppImages directly; run
+`appimage-run ./calendula-desktop-*.AppImage`. Other distributions need
+`libfuse2`.
+
+For a manual user-local install of the unpacked app image:
 
 ```sh
 ./gradlew :desktop:createDistributable

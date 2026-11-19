@@ -45,8 +45,8 @@ compose.desktop {
 
         nativeDistributions {
             modules("java.sql")
-            // No installer targets: the app ships through the NixOS
-            // configuration repository. Only the app image is produced.
+            // No jpackage installers. The portable artifact is a single-file
+            // AppImage produced by scripts/build-appimage.sh.
             packageName = "calendula-desktop"
             packageVersion = project.version.toString()
             description = "A Material 3 Expressive calendar for the Linux desktop"
