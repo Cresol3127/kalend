@@ -48,6 +48,20 @@ Build and run tests:
 Core tests use an in-process HTTP mock. They do not write to the local Radicale
 server or to any existing collection.
 
+The default suite skips `CalDavLiveIntegrationTest`. To run the authenticated
+round trip against a throwaway Radicale instance on loopback:
+
+```sh
+CALDAV_LIVE_URL=http://127.0.0.1:5233 \
+CALDAV_LIVE_USER=calendula-test \
+CALDAV_LIVE_PASSWORD=... \
+./gradlew :core:test --tests '*CalDavLiveIntegrationTest*'
+```
+
+The check refuses to run unless `/collection-root/cresol/calendula-test/` is
+empty, creates one event, updates it with a stale-ETag conflict check, and
+deletes it again. Never point it at a collection that holds real data.
+
 Run the desktop prototype:
 
 ```sh

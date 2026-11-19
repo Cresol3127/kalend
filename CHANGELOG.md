@@ -31,6 +31,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 - In-process mock-server tests for discovery, reads, write guards, ETags,
   conflicts, iCalendar round trips, SQLite restart/recovery, and appearance
   preference detection.
+- Opt-in `CalDavLiveIntegrationTest` that runs discovery, create, update,
+  stale-ETag conflict, and delete against an empty loopback `calendula-test`
+  collection.
 - CalDAV safety and UI test workspace policy documentation.
 
 ### Changed
@@ -62,9 +65,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 - Timed events no longer snap to the start of an hour or obscure another event
   that overlaps the same time.
 
-## [0.1.0] - Not released
+## [0.1.0] - 2026-11-19
 
-This section will be finalized when the first usable release is published.
-The desktop can read and write the isolated `calendula-test` CalDAV collection;
-recurrence and reminder editing, background sync, and the conflict-resolution UI
-are still pending.
+First published prototype. The desktop can read and write the isolated
+`calendula-test` CalDAV collection; recurrence and reminder editing, background
+sync, and the conflict-resolution UI are still pending. See
+[docs/releases/0.1.0.md](docs/releases/0.1.0.md) for validation evidence and
+known limitations.
