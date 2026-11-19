@@ -2,24 +2,37 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Verify
-        run: ./gradlew check
+          cache: gradle
+
+      - name: Install Debian packaging prerequisite
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes fakeroot
+
+      - name: Run checks
+        run: ./gradlew --no-daemon --max-workers=2 clean check
+
+      - name: Build Debian package
+        run: ./gradlew --no-daemon --max-workers=2 -PappVersion=0.1.0 :desktop:packageReleaseDeb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: calendula-desktop-deb
+          path: desktop/build/compose/binaries/main-release/deb/*.deb
+          if-no-files-found: error
+          retention-days: 14

@@ -1,7 +1,26 @@
 package de.cresol.calendula.core.domain
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
+
+/**
+ * A point in calendar time. Floating date-times deliberately have no zone;
+ * date-only values are never represented as midnight in the system zone.
+ */
+sealed interface EventDateTime {
+    data class Zoned(
+        val value: ZonedDateTime,
+    ) : EventDateTime
+
+    data class Floating(
+        val value: LocalDateTime,
+    ) : EventDateTime
+
+    data class Date(
+        val value: LocalDate,
+    ) : EventDateTime
+}
 
 /**
  * A calendar event's temporal shape. All-day intervals are date-based and
@@ -14,6 +33,15 @@ sealed interface EventSchedule {
     ) : EventSchedule {
         init {
             require(end.isAfter(start)) { "Timed event end must be after start." }
+        }
+    }
+
+    data class Floating(
+        val start: LocalDateTime,
+        val end: LocalDateTime,
+    ) : EventSchedule {
+        init {
+            require(end.isAfter(start)) { "Floating event end must be after start." }
         }
     }
 
@@ -41,6 +69,9 @@ data class CalendarEvent(
     val location: String = "",
     val etag: String? = null,
     val sequence: Int = 0,
+    val recurrenceRule: String? = null,
+    val recurrenceId: EventDateTime? = null,
+    val exceptionDates: List<EventDateTime> = emptyList(),
 ) {
     init {
         require(uid.isNotBlank()) { "Event UID must not be blank." }
@@ -62,26 +93,44 @@ enum class RecurrenceEditScope {
  */
 data class EventEditSnapshot(
     val uid: String,
+    val calendarId: String,
     val etag: String?,
     val sequence: Int,
     val title: String,
     val schedule: EventSchedule,
+    val description: String,
+    val location: String,
+    val recurrenceRule: String?,
+    val recurrenceId: EventDateTime?,
+    val exceptionDates: List<EventDateTime>,
 ) {
     companion object {
         fun from(event: CalendarEvent) =
             EventEditSnapshot(
                 uid = event.uid,
+                calendarId = event.calendarId,
                 etag = event.etag,
                 sequence = event.sequence,
                 title = event.title,
                 schedule = event.schedule,
+                description = event.description,
+                location = event.location,
+                recurrenceRule = event.recurrenceRule,
+                recurrenceId = event.recurrenceId,
+                exceptionDates = event.exceptionDates,
             )
     }
 
     fun matchesCurrent(current: CalendarEvent): Boolean =
         uid == current.uid &&
+            calendarId == current.calendarId &&
             etag == current.etag &&
             sequence == current.sequence &&
             title == current.title &&
-            schedule == current.schedule
+            schedule == current.schedule &&
+            description == current.description &&
+            location == current.location &&
+            recurrenceRule == current.recurrenceRule &&
+            recurrenceId == current.recurrenceId &&
+            exceptionDates == current.exceptionDates
 }

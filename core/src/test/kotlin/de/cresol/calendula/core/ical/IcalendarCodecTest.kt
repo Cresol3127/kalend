@@ -1,0 +1,200 @@
+package de.cresol.calendula.core.ical
+
+import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventDateTime
+import de.cresol.calendula.core.domain.EventSchedule
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+
+class IcalendarCodecTest {
+    private val codec = IcalendarCodec()
+
+    @Test
+    fun `all-day dates round trip without depending on machine timezone`() {
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.AllDay(
+                        LocalDate.parse("2026-11-17"),
+                        LocalDate.parse("2026-11-20"),
+                    ),
+            )
+
+        val encoded = codec.encode(event)
+        val decoded = codec.decode(encoded, event.calendarId).single()
+
+        assertEquals(event, decoded)
+        assertTrue(encoded.contains("DTSTART;VALUE=DATE:20261117"))
+        assertTrue(encoded.contains("DTEND;VALUE=DATE:20261120"))
+    }
+
+    @Test
+    fun `floating date-times remain floating on round trip`() {
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Floating(
+                        LocalDateTime.parse("2026-11-17T09:15:00"),
+                        LocalDateTime.parse("2026-11-17T10:00:00"),
+                    ),
+            )
+
+        val decoded = codec.decode(codec.encode(event), event.calendarId).single()
+
+        assertEquals(event.schedule, decoded.schedule)
+        assertTrue(decoded.schedule is EventSchedule.Floating)
+    }
+
+    @Test
+    fun `zoned date-times preserve IANA timezone and daylight transition`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 3, 29, 1, 30, 0, 0, zone),
+                        ZonedDateTime.of(2026, 3, 29, 3, 30, 0, 0, zone),
+                    ),
+            )
+
+        val encoded = codec.encode(event)
+        val decoded = codec.decode(encoded, event.calendarId).single()
+
+        assertEquals(event.schedule, decoded.schedule)
+        assertTrue(encoded.contains("TZID=/Europe/Berlin"))
+    }
+
+    @Test
+    fun `recurrence rules IDs and exception dates are preserved`() {
+        val zone = ZoneId.of("America/New_York")
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 11, 2, 9, 0, 0, 0, zone),
+                        ZonedDateTime.of(2026, 11, 2, 10, 0, 0, 0, zone),
+                    ),
+            ).copy(
+                recurrenceRule = "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE",
+                recurrenceId =
+                    EventDateTime.Zoned(
+                        ZonedDateTime.of(2026, 11, 9, 9, 0, 0, 0, zone),
+                    ),
+                exceptionDates =
+                    listOf(
+                        EventDateTime.Zoned(
+                            ZonedDateTime.of(2026, 11, 11, 9, 0, 0, 0, zone),
+                        ),
+                    ),
+            )
+
+        val decoded = codec.decode(codec.encode(event), event.calendarId).single()
+
+        assertEquals(event.recurrenceRule, decoded.recurrenceRule)
+        assertEquals(event.recurrenceId, decoded.recurrenceId)
+        assertEquals(event.exceptionDates, decoded.exceptionDates)
+    }
+
+    @Test
+    fun `UTC date-times remain UTC`() {
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 11, 17, 9, 0, 0, 0, ZoneOffset.UTC),
+                        ZonedDateTime.of(2026, 11, 17, 10, 0, 0, 0, ZoneOffset.UTC),
+                    ),
+            )
+
+        val decoded = codec.decode(codec.encode(event), event.calendarId).single()
+
+        assertEquals(event.schedule, decoded.schedule)
+    }
+
+    @Test
+    fun `duration-only event is decoded`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Calendula Desktop//EN
+            BEGIN:VEVENT
+            UID:duration-event
+            DTSTART:20261117T090000Z
+            DURATION:PT90M
+            SUMMARY:Duration
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+
+        val decoded = codec.decode(data, "calendar").single()
+
+        assertEquals(
+            EventSchedule.Timed(
+                ZonedDateTime.of(2026, 11, 17, 9, 0, 0, 0, ZoneOffset.UTC),
+                ZonedDateTime.of(2026, 11, 17, 10, 30, 0, 0, ZoneOffset.UTC),
+            ),
+            decoded.schedule,
+        )
+    }
+
+    @Test
+    fun `missing timed end is rejected rather than guessed`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Calendula Desktop//EN
+            BEGIN:VEVENT
+            UID:no-end
+            DTSTART:20261117T090000Z
+            SUMMARY:No end
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+
+        assertThrows(IcalendarFormatException::class.java) {
+            codec.decode(data, "calendar")
+        }
+    }
+
+    @Test
+    fun `missing calendar and missing UID are rejected`() {
+        assertThrows(IcalendarFormatException::class.java) {
+            codec.decode("not an iCalendar resource", "calendar")
+        }
+
+        val noUid =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Calendula Desktop//EN
+            BEGIN:VEVENT
+            DTSTART;VALUE=DATE:20261117
+            DTEND;VALUE=DATE:20261118
+            SUMMARY:No UID
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        assertThrows(IcalendarFormatException::class.java) {
+            codec.decode(noUid, "calendar")
+        }
+    }
+
+    private fun sampleEvent(schedule: EventSchedule) =
+        CalendarEvent(
+            uid = "event-123@example.test",
+            calendarId = "calendar",
+            title = "Design review",
+            schedule = schedule,
+            description = "Bring the latest mockups.",
+            location = "Studio",
+        )
+}

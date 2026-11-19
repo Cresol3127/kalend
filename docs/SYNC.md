@@ -28,17 +28,38 @@ Before any future write to an existing account:
 The pre-development backup from 2026-11-17 is verified at
 `official:backups/radicale/2026-11-17T2001`.
 
-## Protocol behavior
+## Protocol behavior and implementation status
 
-The client will use CalDAV discovery (`.well-known/caldav`, principal and
-calendar-home-set), `PROPFIND`, `REPORT`, conditional `PUT`/`DELETE`, ETags,
-and iCalendar resources. Respect server URLs and TLS; do not assume that all
-servers share Radicale's collection layout.
+The `core` module currently supports `.well-known/caldav` discovery, principal
+and calendar-home lookup, calendar listing, event `REPORT` reads, and
+conditional `PUT`/`DELETE`. Creates use `If-None-Match: *`; updates and deletes
+require the resource ETag in `If-Match`; HTTP 412 is surfaced as a conflict.
+The iCalendar codec handles date-only, floating, UTC, and IANA-zoned schedules,
+recurrence rules, recurrence IDs, and exception dates. Updates start from the
+server's original resource so unmodeled properties and subcomponents such as
+`VALARM` are retained.
 
-Pending writes belong in a local outbox. A successful `PUT` must preserve the
-server's returned ETag. A precondition failure (HTTP 412) is a conflict to
-resolve with the user, not permission to overwrite. Network errors must leave
-pending changes available for retry.
+The client is read-only unless constructed with an explicit test-collection
+policy, which accepts only the exact
+`/collection-root/cresol/calendula-test/` path on the configured origin.
+Endpoint and response URLs are constrained to that origin. The desktop provides
+account settings, on-demand discovery/read, and the one-shot sync engine; cached
+events load at startup. The default origin is `http://127.0.0.1:5232`;
+`CALENDULA_CALDAV_URL` can provide an initial override. HTTP Basic credentials
+are sent only after a same-origin challenge. The server URL and username are
+stored in Java Preferences; the password is stored in the Linux Secret Service
+through `secret-tool`, never in SQLite, preferences, logs, screenshots, or URLs.
+OAuth and an automatic sync scheduler are not implemented. Existing collections
+remain out of bounds for writes.
+
+The SQLite store persists pending create/update/delete commands, their base
+resource and ETag, retry counts, and conflict state. It projects pending
+commands over cached events so local intent remains visible after restart. A
+successful `PUT` must acknowledge the outbox item together with the returned
+resource and ETag. A precondition failure (HTTP 412) is a conflict to resolve
+with the user, not permission to overwrite. A sync attempt records retryable
+HTTP failures and conflicts, but automatic retry scheduling, account
+integration, and conflict-resolution UI are not implemented yet.
 
 Credentials should be kept in the desktop secret store, never in SQLite,
 configuration exports, logs, screenshots, or the Nix store.

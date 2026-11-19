@@ -5,6 +5,12 @@ The upstream Android application and its source code are Copyright (c) 2022–20
 Jean-Luc Makiola and licensed under the MIT License. The upstream source
 reference is pinned as a Git submodule at upstream/calendula, tag v2.23.0.
 
-This project does not contain upstream Android implementation code in its
-desktop modules. Upstream assets or source excerpts, if added in the future,
-must retain their original notices and licenses.
+The desktop implementation adapts the upstream Calendula launcher mark and
+ports the Oklch/event-tone color behavior and fallback theme tokens into its own
+Kotlin modules. Those adaptations are based on upstream files in
+`upstream/calendula` and remain covered by the upstream MIT license. The
+remaining Android application sources are included only as a read-only
+reference; the desktop app does not build or link the Android application.
+
+The desktop project is separately maintained and licensed under the MIT
+License; see `LICENSE`.

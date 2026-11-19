@@ -73,6 +73,8 @@ class CalendarEventTest {
 
         assertTrue(snapshot.matchesCurrent(event))
         assertFalse(snapshot.matchesCurrent(event.copy(etag = "\"v2\"")))
+        assertFalse(snapshot.matchesCurrent(event.copy(description = "changed")))
+        assertFalse(snapshot.matchesCurrent(event.copy(location = "changed")))
     }
 
     @Test

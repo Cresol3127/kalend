@@ -5,15 +5,28 @@ visual language of [Calendula for Android](https://codeberg.org/jlmakiola/calend
 This is an independent desktop reimplementation; it is not an Android build or
 an official upstream project.
 
-**Status: early development.** The current build is a UI prototype with sample
-events. CalDAV account discovery, persistence, sync, and real event editing are
-not yet implemented. Do not use it as the only copy of important calendar data.
+**Status: early development.** The desktop app loads a local SQLite cache and
+can manually discover/read CalDAV calendars and flush queued changes. It still
+falls back to sample events when no cache is available. Sync defaults to
+`http://127.0.0.1:5232`; set `CALENDULA_CALDAV_URL` to another server origin if
+needed. Account settings and HTTP Basic authentication are available; passwords
+are stored in the Linux Secret Service. A basic event editor supports title,
+date/time, all-day, calendar, location, and notes. The week and day grids place
+events by their actual minutes and separate overlapping events into lanes. The
+layout adapts to narrow windows, and the slate-blue theme and calendar swatches
+follow the pinned Android reference. OAuth, scheduled background sync, reminders,
+and recurrence editing remain future work. Do not use this build as the only copy
+of important calendar data.
 
 ## Goals
 
 - Preserve Calendula's calm, colorful calendar-first workflow while using the
   available width of a laptop.
+- Preserve event times and overlaps visually instead of snapping blocks to
+  whole-hour slots.
 - Use Material 3 Expressive components, shapes, colors, and motion.
+- Offer light and dark palettes, with a System option that follows the Linux
+  desktop's GTK color preference.
 - Sync with standards-based CalDAV servers such as Radicale.
 - Make conflict handling and offline changes understandable and recoverable.
 - Keep existing server collections untouched during development and testing.
@@ -29,14 +42,31 @@ not yet implemented. Do not use it as the only copy of important calendar data.
 Build and run tests:
 
 ```sh
-./gradlew check
+./gradlew clean check --rerun-tasks
 ```
+
+Core tests use an in-process HTTP mock. They do not write to the local Radicale
+server or to any existing collection.
 
 Run the desktop prototype:
 
 ```sh
 ./gradlew :desktop:run
 ```
+
+Use the settings gear next to CalDAV at the bottom of the sidebar to configure a
+server origin and optional HTTP Basic credentials. Passwords are stored using
+`secret-tool` in the desktop Secret Service, never in the app database. Use the
+adjacent sync control to refresh calendars and flush queued changes. The UI only
+queues remote writes for the exact
+`/collection-root/cresol/calendula-test/` collection. Other discovered
+collections are read-only. Unencrypted HTTP is permitted only for loopback
+servers; use HTTPS for remote CalDAV connections.
+
+Choose **System (GTK)**, **Light**, or **Dark** from the Appearance control in
+the sidebar. System mode follows the desktop portal or GNOME color preference,
+with `GTK_THEME` and GTK `settings.ini` fallbacks; the selection is saved
+between launches.
 
 The project is split into:
 
@@ -53,6 +83,11 @@ Radicale collection. The app should use the local loopback URL
 `http://127.0.0.1:5232` on the laptop and the tailnet-only URL
 `https://nixbook.tailda9e14.ts.net:8443` when connecting from another device.
 Do not expose Radicale or test endpoints through a public tunnel.
+
+The CalDAV core client is read-only by default. Its opt-in write policy accepts
+only the exact `/collection-root/cresol/calendula-test/` collection and uses
+conditional requests; this safety guard is not a substitute for reviewing
+every integration-test target before running it.
 
 The Radicale data and config backup is stored in the `official:` rclone remote
 under `backups/radicale/2026-11-17T2001`. Verify a fresh backup before any
