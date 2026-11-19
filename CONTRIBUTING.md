@@ -2,19 +2,17 @@
 
 ## Development rules
 
-- Use conventional commit messages and focused pull requests.
+- Use conventional commit messages and focused changes.
 - Run `./gradlew check` before every commit.
 - Add or update tests for core behavior and regressions.
 - For every UI change, run the app on Hyprland workspace 6 or another numeric
-  workspace greater than 5, inspect a screenshot, and include the screenshot
-  path in the PR notes. Keep test screenshots outside the repository.
+  workspace greater than 5, inspect a screenshot, and keep the screenshot path
+  in the commit notes. Keep test screenshots outside the repository.
 - Never use real Radicale collections as test fixtures. Use only the
   explicitly provisioned `calendula-test` collection.
-- Update `CHANGELOG.md` for user-visible changes and add release notes for
-  published versions.
+- Update `CHANGELOG.md` for user-visible changes.
 
-## Pull requests
+## Branches and review
 
-Keep `main` releasable. Use a focused branch, let CI pass, and squash-merge.
-Release versions are tagged with SemVer and published with a matching
-`docs/releases/<version>.md` note.
+Work on `main`, or on a focused branch merged back into it. There is no CI and
+no release process: do not add workflows, version tags, or release notes.

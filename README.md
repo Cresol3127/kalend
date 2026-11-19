@@ -18,6 +18,9 @@ follow the pinned Android reference. OAuth, scheduled background sync, reminders
 and recurrence editing remain future work. Do not use this build as the only copy
 of important calendar data.
 
+There is no published release and no packaging pipeline: this is a single local
+repository, and the feature set is developed on `main` until it is complete.
+
 ## Goals
 
 - Preserve Calendula's calm, colorful calendar-first workflow while using the
@@ -84,8 +87,9 @@ between launches.
 
 ## Desktop launcher
 
-The Debian package installs a menu entry named **Calendula** on its own. For a
-manual or user-local install, copy the bundled desktop entry and icon:
+If you build a Debian package, it installs a menu entry named **Calendula** on
+its own. For a manual or user-local install, copy the bundled desktop entry and
+icon:
 
 ```sh
 install -Dm644 desktop/calendula-desktop.desktop \
@@ -103,7 +107,7 @@ The project is split into:
 - `desktop/` — Compose Multiplatform desktop UI and packaging.
 - `core/` — JVM domain, CalDAV, storage, and iCalendar code with unit tests.
 - `upstream/calendula/` — source reference pinned to the Android v2.23.0 tag.
-- `docs/` — design, synchronization, decision, and release documentation.
+- `docs/` — design, synchronization, and decision documentation.
 
 ## Safety and server access
 
@@ -140,6 +144,5 @@ reimplementation is separately maintained and licensed under MIT.
 - [CalDAV and sync safety](docs/SYNC.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
-- [Release notes](docs/releases/)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)

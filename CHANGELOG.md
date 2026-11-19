@@ -1,8 +1,7 @@
 # Changelog
 
-All notable changes to Calendula Desktop are documented here. This project
-follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Notable changes to Calendula Desktop, kept as a running log. There is no
+release process, so every entry lives under `[Unreleased]`.
 
 ## [Unreleased]
 
@@ -66,11 +65,3 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
   date-bounded upcoming range.
 - Timed events no longer snap to the start of an hour or obscure another event
   that overlaps the same time.
-
-## [0.1.0] - 2026-11-19
-
-First published prototype. The desktop can read and write the isolated
-`calendula-test` CalDAV collection; recurrence and reminder editing, background
-sync, and the conflict-resolution UI are still pending. See
-[docs/releases/0.1.0.md](docs/releases/0.1.0.md) for validation evidence and
-known limitations.
