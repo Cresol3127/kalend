@@ -87,11 +87,16 @@ between launches.
 
 ## Desktop launcher
 
-If you build a Debian package, it installs a menu entry named **Calendula** on
-its own. For a manual or user-local install, copy the bundled desktop entry and
-icon:
+This project is not distributed as a distro package. It ships through the
+author's NixOS configuration repository; no Debian, RPM, or AppImage installer
+is built. For a manual or user-local install, build the app image, then copy
+the bundled desktop entry and icon:
 
 ```sh
+./gradlew :desktop:createDistributable
+mkdir -p ~/.local/opt
+cp -r desktop/build/compose/binaries/main/app/calendula-desktop ~/.local/opt/
+
 install -Dm644 desktop/calendula-desktop.desktop \
   ~/.local/share/applications/calendula-desktop.desktop
 install -Dm644 desktop/icons/calendula.png \
@@ -104,7 +109,7 @@ when the launcher script lives outside `~/.local/bin`.
 
 The project is split into:
 
-- `desktop/` — Compose Multiplatform desktop UI and packaging.
+- `desktop/` — Compose Multiplatform desktop UI and app-image packaging.
 - `core/` — JVM domain, CalDAV, storage, and iCalendar code with unit tests.
 - `upstream/calendula/` — source reference pinned to the Android v2.23.0 tag.
 - `docs/` — design, synchronization, and decision documentation.

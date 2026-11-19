@@ -65,3 +65,10 @@ release process, so every entry lives under `[Unreleased]`.
   date-bounded upcoming range.
 - Timed events no longer snap to the start of an hour or obscure another event
   that overlaps the same time.
+
+### Removed
+
+- Debian installer packaging. The app ships through a NixOS configuration
+  repository instead, so only the app image is built.
+- The GitHub remote, CI workflows, and release notes; the project is a single
+  local repository on `main`.

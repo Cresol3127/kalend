@@ -1,5 +1,3 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-
 plugins {
     kotlin("jvm")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -47,7 +45,8 @@ compose.desktop {
 
         nativeDistributions {
             modules("java.sql")
-            targetFormats(TargetFormat.Deb)
+            // No installer targets: the app ships through the NixOS
+            // configuration repository. Only the app image is produced.
             packageName = "calendula-desktop"
             packageVersion = project.version.toString()
             description = "A Material 3 Expressive calendar for the Linux desktop"
