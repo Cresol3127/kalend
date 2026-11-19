@@ -82,6 +82,22 @@ the sidebar. System mode follows the desktop portal or GNOME color preference,
 with `GTK_THEME` and GTK `settings.ini` fallbacks; the selection is saved
 between launches.
 
+## Desktop launcher
+
+The Debian package installs a menu entry named **Calendula** on its own. For a
+manual or user-local install, copy the bundled desktop entry and icon:
+
+```sh
+install -Dm644 desktop/calendula-desktop.desktop \
+  ~/.local/share/applications/calendula-desktop.desktop
+install -Dm644 desktop/icons/calendula.png \
+  ~/.local/share/icons/hicolor/256x256/apps/calendula-desktop.png
+update-desktop-database ~/.local/share/applications
+```
+
+`Exec=calendula-desktop` must resolve on `PATH`; change it to an absolute path
+when the launcher script lives outside `~/.local/bin`.
+
 The project is split into:
 
 - `desktop/` — Compose Multiplatform desktop UI and packaging.

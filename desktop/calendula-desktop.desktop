@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calendula
+GenericName=Calendar
+Comment=A Material 3 Expressive calendar for the Linux desktop
+Exec=calendula-desktop
+Icon=calendula-desktop
+Terminal=false
+Categories=Office;Calendar;
+Keywords=calendar;caldav;events;agenda;schedule;
+StartupNotify=true
+StartupWMClass=de-cresol-calendula-MainKt

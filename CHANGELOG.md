@@ -35,6 +35,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
   stale-ETag conflict, and delete against an empty loopback `calendula-test`
   collection.
 - CalDAV safety and UI test workspace policy documentation.
+- A `.desktop` entry and launcher icon, with user-local install instructions in
+  the README.
 
 ### Changed
 
