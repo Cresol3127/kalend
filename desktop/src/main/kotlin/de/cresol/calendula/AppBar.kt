@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -40,8 +43,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,8 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -242,6 +246,10 @@ private fun titleFor(
  * Full-screen search, matching the Android search screen: a back arrow, an
  * always-focused field, and grouped result rows.
  */
+internal fun List<CalendarEntry>.searchBySeries() =
+    sortedWith(compareBy(CalendarEntry::date, CalendarEntry::start))
+        .distinctBy { it.calendarId to it.id.substringBefore("|occ:") }
+
 @Composable
 internal fun SearchScreen(
     query: String,
@@ -270,51 +278,50 @@ internal fun SearchScreen(
                                     entry.location.contains(needle, ignoreCase = true) ||
                                     entry.description.contains(needle, ignoreCase = true)
                             )
-                    }.sortedWith(compareBy(CalendarEntry::date, CalendarEntry::start))
+                    }.searchBySeries()
             }
         }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(onClick = onClose) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
-                TextField(
+                BasicTextField(
                     value = query,
                     onValueChange = onQueryChange,
                     modifier = Modifier.weight(1f).focusRequester(focusRequester),
                     singleLine = true,
-                    placeholder = { Text("Search events") },
-                    leadingIcon = {
-                        Icon(Icons.Default.Search, null, modifier = Modifier.size(20.dp))
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear search")
+                    textStyle = MaterialTheme.typography.titleMedium.copy(color = Ink),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    decorationBox = { field ->
+                        Box {
+                            if (query.isEmpty()) {
+                                Text(
+                                    "Search events",
+                                    color = Ink.copy(alpha = 0.38f),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
                             }
+                            field()
                         }
                     },
-                    shape = RoundedCornerShape(28.dp),
-                    colors =
-                        TextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent,
-                        ),
                 )
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(Icons.Default.Clear, contentDescription = "Clear", tint = MutedInk)
+                    }
+                }
             }
             if (results.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        if (query.isBlank()) "Search your calendar" else "No events found",
-                        style = MaterialTheme.typography.bodyLarge,
+                        if (query.isBlank()) "Search your events by title, location or notes." else "No events found",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
                     )
                 }
@@ -325,17 +332,33 @@ internal fun SearchScreen(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = CalendulaTokens.GroupedInset, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        itemsIndexed(results, key = { _, it -> it.id }) { index, event ->
-                            SearchResultRow(
-                                event = event,
-                                calendar = calendarSnapshot.firstOrNull { it.id == event.calendarId },
-                                onClick = { onSelectEvent(event.id) },
-                                shape = groupedRowShape(index, results.size),
-                                modifier = Modifier.widthIn(max = 840.dp).animateItem(),
-                            )
+                        results.groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
+                            item(key = "month-$month") {
+                                Text(
+                                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
+                                    modifier =
+                                        Modifier
+                                            .widthIn(
+                                                max = 840.dp,
+                                            ).fillMaxWidth()
+                                            .padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MutedInk,
+                                )
+                            }
+                            itemsIndexed(entries, key = { _, it -> it.id }) { index, event ->
+                                SearchResultRow(
+                                    event = event,
+                                    query = query.trim(),
+                                    calendar = calendarSnapshot.firstOrNull { it.id == event.calendarId },
+                                    onClick = { onSelectEvent(event.id) },
+                                    shape = groupedRowShape(index, entries.size),
+                                    modifier = Modifier.widthIn(max = 840.dp).animateItem(),
+                                )
+                            }
                         }
                     }
                     CalendulaVerticalScrollbar(
@@ -355,43 +378,72 @@ internal fun SearchScreen(
 @Composable
 private fun SearchResultRow(
     event: CalendarEntry,
+    query: String,
     calendar: CalendarItem?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val accent =
+        calendarAccentColor(
+            event.colorOverride ?: calendar?.color ?: Lavender,
+            isDarkPalette,
+            LocalCalendulaPreferences.current.harmoniseCalendarColors,
+        )
+    val match = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+
+    fun highlight(text: String) =
+        buildAnnotatedString {
+            append(text)
+            if (query.isNotEmpty()) {
+                var index = text.indexOf(query, ignoreCase = true)
+                while (index >= 0) {
+                    addStyle(match, index, index + query.length)
+                    index = text.indexOf(query, index + query.length, ignoreCase = true)
+                }
+            }
+        }
     MorphPressSurface(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .heightIn(
+                        min = CalendulaTokens.AgendaRowMinHeight,
+                    ).padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
         ) {
-            CalendarColorChip(
-                color = calendar?.color ?: Lavender,
-                size = 40.dp,
-                glyphSize = 22.dp,
-            )
+            Box(Modifier.width(6.dp).height(36.dp).background(accent, RoundedCornerShape(3.dp)))
             Column(Modifier.weight(1f)) {
                 Text(
-                    displayEventTitle(event.title),
-                    style = MaterialTheme.typography.titleMedium,
+                    highlight(displayEventTitle(event.title)),
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    searchSubtitle(event, use24Hour),
+                    highlight(searchSubtitle(event, use24Hour)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (event.description.contains(query, ignoreCase = true)) {
+                    Text(
+                        highlight(event.description),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedInk,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -401,12 +453,12 @@ private fun searchSubtitle(
     event: CalendarEntry,
     use24Hour: Boolean,
 ): String {
-    val date = event.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
+    val date = event.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
     val time =
         if (event.isAllDay) {
             "All day"
         } else {
-            formatClockRange(event.start, event.end, use24Hour)
+            formatClockTime(event.start, use24Hour)
         }
     return "$date · $time" +
         event.location

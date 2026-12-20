@@ -61,11 +61,11 @@ internal enum class PastEventDisplay(
 
 internal enum class TimelineScale(
     val label: String,
-    val multiplier: Float,
+    val hourHeight: Int,
 ) {
-    COMPACT("Compact", 0.8f),
-    REGULAR("Regular", 1f),
-    COMFORTABLE("Comfortable", 1.25f),
+    COMPACT("Compact", 40),
+    REGULAR("Regular", 56),
+    COMFORTABLE("Comfortable", 80),
 }
 
 internal enum class AppFont(

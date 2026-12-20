@@ -9,7 +9,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1973,12 +1972,20 @@ internal fun CalendulaApp(
                                         onViewSelected = { selectedView = it },
                                         onSearch = { showSearch = true },
                                     )
-                                    BoxWithConstraints(
+                                    Box(
                                         modifier =
                                             Modifier
                                                 .weight(1f)
                                                 .fillMaxWidth()
-                                                .padding(start = 8.dp, end = 8.dp, top = 4.dp),
+                                                .then(
+                                                    if (selectedView ==
+                                                        CalendarView.MONTH
+                                                    ) {
+                                                        Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                ),
                                     ) {
                                         CalendarCanvas(
                                             date = selectedDate,
@@ -1986,7 +1993,6 @@ internal fun CalendulaApp(
                                             events = events,
                                             calendars = calendars,
                                             selectedEventId = selectedEventId,
-                                            compact = maxWidth < 640.dp,
                                             onSelectEvent = {
                                                 selectedEventId = it
                                                 editOnOpen = preferences.tapOpensEditor

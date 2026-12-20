@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
@@ -182,7 +181,7 @@ internal fun AgendaRangePickerScreen(
         Column(Modifier.fillMaxSize()) {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -202,7 +201,7 @@ internal fun AgendaRangePickerScreen(
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                            .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
@@ -213,7 +212,7 @@ internal fun AgendaRangePickerScreen(
                             description,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MutedInk,
-                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp),
+                            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
                         )
 
                         calendarAligned.forEachIndexed { index, option ->
@@ -229,7 +228,7 @@ internal fun AgendaRangePickerScreen(
                             )
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(8.dp))
 
                         val rollingTotalRows = rolling.size + 1 + if (customExpanded) 1 else 0
                         rolling.forEachIndexed { index, option ->
@@ -247,7 +246,7 @@ internal fun AgendaRangePickerScreen(
 
                         val customRowShape = groupedRowShape(rolling.size, rollingTotalRows)
                         AgendaRangeOptionRow(
-                            title = if (customSelected) "Custom (${selected.label()})" else "Custom...",
+                            title = if (customSelected) "Custom (${selected.label()})" else "Custom…",
                             summary = if (customSelected) summaryFor(selected) else null,
                             selected = customSelected,
                             shape = customRowShape,
@@ -266,7 +265,7 @@ internal fun AgendaRangePickerScreen(
                                     ?.takeIf { it in AgendaRange.MIN_CUSTOM_DAYS..AgendaRange.MAX_CUSTOM_DAYS }
                             Surface(
                                 shape = groupedRowShape(rollingTotalRows - 1, rollingTotalRows),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -331,9 +330,9 @@ private fun AgendaRangeOptionRow(
 ) {
     val containerColor =
         if (selected) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainerHigh
         }
     MorphPressSurface(
         onClick = onClick,
@@ -346,16 +345,15 @@ private fun AgendaRangeOptionRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .heightIn(min = CalendulaTokens.AgendaRowMinHeight)
+                    .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -374,7 +372,7 @@ private fun AgendaRangeOptionRow(
                 Icon(
                     Icons.Default.Check,
                     contentDescription = "Selected",
-                    tint = Ink,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
                 )
             }

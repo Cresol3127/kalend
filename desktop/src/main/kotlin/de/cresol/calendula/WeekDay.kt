@@ -80,13 +80,9 @@ private const val TIMELINE_START_MINUTE = TIMELINE_START_HOUR * 60
 private const val TIMELINE_END_MINUTE = TIMELINE_END_HOUR * 60
 private const val TIMELINE_HOUR_COUNT = TIMELINE_END_HOUR - TIMELINE_START_HOUR
 private const val TIMELINE_MINUTE_SPAN = TIMELINE_END_MINUTE - TIMELINE_START_MINUTE
-private const val INITIAL_VISIBLE_HOURS = 15
-private const val INITIAL_SCROLL_HOUR = 7
 
 private val TimelineGutterWidth = 48.dp
 private val TimelineColumnGap = 2.dp
-private val MinimumHourHeight = 44.dp
-private val MaximumHourHeight = 88.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -96,7 +92,6 @@ internal fun CalendarCanvas(
     events: List<CalendarEntry>,
     calendars: List<CalendarItem>,
     selectedEventId: String?,
-    compact: Boolean,
     onSelectEvent: (String) -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
@@ -120,8 +115,7 @@ internal fun CalendarCanvas(
     val standardBoundsTransform = rememberViewMorphBoundsTransform(long = false)
     val longBoundsTransform = rememberViewMorphBoundsTransform(long = true)
     val morphClip = remember { BelowTopBarClip() }
-    val weekStart = LocalWeekStart.current
-    BoxWithConstraints(modifier) {
+    Box(modifier) {
         SharedTransitionLayout(Modifier.fillMaxSize().clipToBounds()) {
             val sharedScope = this@SharedTransitionLayout
             val viewTransition = updateTransition(view, label = "calendar-view-transition")
@@ -151,41 +145,22 @@ internal fun CalendarCanvas(
                 WithViewMorph(viewMorph) {
                     when (selectedView) {
                         CalendarView.WEEK -> {
-                            if (compact && maxWidth < 640.dp) {
-                                AgendaSchedule(
-                                    date = weekDates(date, weekStart).first(),
-                                    events = visibleEvents,
-                                    calendars = calendars,
-                                    selectedEventId = selectedEventId,
-                                    onSelectEvent = onSelectEvent,
-                                    onCreateEventOn = { day -> onCreateEventOn(day, null) },
-                                    rangeDays = 6,
-                                    rangeHeading = "Events this week",
-                                    rangeLabel = "7 days",
-                                    onEditEvent = onEditEvent,
-                                    onDuplicateEvent = onDuplicateEvent,
-                                    onDeleteEvent = onDeleteEvent,
-                                    canMutateCalendar = canMutateCalendar,
-                                    canDuplicate = canDuplicate,
-                                )
-                            } else {
-                                WeekSchedule(
-                                    date = date,
-                                    events = visibleEvents,
-                                    calendars = calendars,
-                                    selectedEventId = selectedEventId,
-                                    onSelectEvent = onSelectEvent,
-                                    onEditEvent = onEditEvent,
-                                    onDuplicateEvent = onDuplicateEvent,
-                                    onDeleteEvent = onDeleteEvent,
-                                    onCreateEventOn = onCreateEventOn,
-                                    canMutateCalendar = canMutateCalendar,
-                                    canDuplicate = canDuplicate,
-                                    dragToReschedule = dragToReschedule,
-                                    onRescheduleEvent = onRescheduleEvent,
-                                    onBlockedReschedule = onBlockedReschedule,
-                                )
-                            }
+                            WeekSchedule(
+                                date = date,
+                                events = visibleEvents,
+                                calendars = calendars,
+                                selectedEventId = selectedEventId,
+                                onSelectEvent = onSelectEvent,
+                                onEditEvent = onEditEvent,
+                                onDuplicateEvent = onDuplicateEvent,
+                                onDeleteEvent = onDeleteEvent,
+                                onCreateEventOn = onCreateEventOn,
+                                canMutateCalendar = canMutateCalendar,
+                                canDuplicate = canDuplicate,
+                                dragToReschedule = dragToReschedule,
+                                onRescheduleEvent = onRescheduleEvent,
+                                onBlockedReschedule = onBlockedReschedule,
+                            )
                         }
 
                         CalendarView.MULTI_DAY ->
@@ -323,7 +298,7 @@ internal fun WeekSchedule(
                     outerMorph?.gated { pageTransition.targetState == EnterExitState.Visible }
                 }
             WithViewMorph(pageMorph) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(end = 8.dp)) {
                     WeekHeader(days = days, today = today, showWeekNumber = displayedDayCount == 7)
                     AllDayStrip(
                         days = days,
@@ -485,7 +460,8 @@ private fun AllDayStrip(
                         }
                     }.sortedWith(
                         compareBy<Raw> { it.startColumn }
-                            .thenBy { it.endColumn }
+                            .thenByDescending { it.endColumn }
+                            .thenBy { it.event.date }
                             .thenBy { it.event.start }
                             .thenBy { it.event.endDate }
                             .thenBy { it.event.title }
@@ -512,7 +488,7 @@ private fun AllDayStrip(
     val laneCount = spans.maxOfOrNull { it.lane + 1 } ?: 0
     val visibleRows = laneCount.coerceAtMost(maxRows)
     if (visibleRows == 0) return
-    val rowPitch = CalendulaTokens.AllDayRowHeight + 2.dp
+    val rowPitch = CalendulaTokens.AllDayRowHeight
     val overflowByColumn =
         remember(days, spans, maxRows) {
             days.map { day ->
@@ -528,7 +504,7 @@ private fun AllDayStrip(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height((rowPitch * visibleRows) - 2.dp),
+                            .height(rowPitch * visibleRows),
                 ) {
                     val totalGap = TimelineColumnGap * (days.size - 1)
                     val columnWidth = (maxWidth - totalGap) / days.size.toFloat()
@@ -615,7 +591,7 @@ private fun AllDayBar(
         modifier =
             modifier
                 .height(CalendulaTokens.AllDayRowHeight)
-                .padding(horizontal = 1.dp)
+                .padding(1.dp)
                 .alpha(if (dimmed) 0.5f else 1f),
     ) {
         Box(Modifier.fillMaxWidth()) {
@@ -693,10 +669,8 @@ private fun TimelineGrid(
     val density = LocalDensity.current
     val preferences = LocalCalendulaPreferences.current
     val hourGridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-    BoxWithConstraints(modifier) {
-        val hourHeight =
-            ((maxHeight / INITIAL_VISIBLE_HOURS.toFloat()) * preferences.timelineScale.multiplier)
-                .coerceIn(MinimumHourHeight * 0.8f, MaximumHourHeight * 1.25f)
+    BoxWithConstraints(modifier.padding(top = 8.dp)) {
+        val hourHeight = preferences.timelineScale.hourHeight.dp
         val totalHeight = hourHeight * TIMELINE_HOUR_COUNT
         val minuteHeightPx = with(density) { (hourHeight / 60f).toPx() }
         val columnGapPx = with(density) { TimelineColumnGap.toPx() }
@@ -718,8 +692,7 @@ private fun TimelineGrid(
         }
         TimelineAutoScrollEffect(dragController = dragController)
         LaunchedEffect(hourHeight) {
-            val target = with(density) { (hourHeight * (INITIAL_SCROLL_HOUR - 0.35f)).roundToPx() }
-            scrollState.scrollTo(target)
+            scrollState.scrollTo(scrollState.maxValue / 2)
         }
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -1103,7 +1076,7 @@ private fun DayHeader(
     ) {
         Spacer(Modifier.width(TimelineGutterWidth))
         Column(
-            modifier = Modifier.padding(start = 8.dp),
+            modifier = Modifier.padding(start = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
@@ -1190,7 +1163,7 @@ private fun DaySchedule(
                     outerMorph?.gated { dayTransition.targetState == EnterExitState.Visible }
                 }
             WithViewMorph(pageMorph) {
-                Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(end = 8.dp)) {
                     DayHeader(day = shownDate, today = today)
                     AllDayStrip(
                         days = listOf(shownDate),
@@ -1283,11 +1256,15 @@ private fun TimedEventsGrid(
                     selected = event.id == selectedEventId,
                     onClick = { onSelectEvent(event.id) },
                     timeLabel =
-                        formatMinuteOfDayRange(
-                            startMinute = placement.startMinute,
-                            endMinute = placement.endMinute,
-                            use24Hour = use24Hour,
-                        ),
+                        if (placement.laneCount > 1) {
+                            null
+                        } else {
+                            formatMinuteOfDayRange(
+                                startMinute = placement.startMinute,
+                                endMinute = placement.endMinute,
+                                use24Hour = use24Hour,
+                            )
+                        },
                     continuesBefore = day.isAfter(event.date),
                     continuesAfter = day.isBefore(event.endDate),
                     canEdit = canEdit,
@@ -1445,9 +1422,8 @@ private fun EventCard(
                     .onSecondaryClick { menuAnchor = it },
         ) {
             val blockMaxHeight = maxHeight
-            val blockMaxWidth = maxWidth
-            val showTime = blockMaxHeight >= 30.dp && blockMaxWidth >= 56.dp && timeLabel != null
-            val titleLines = if (blockMaxHeight < 48.dp) 1 else 2
+            val showTime = blockMaxHeight >= 32.dp && timeLabel != null
+            val titleLines = ((blockMaxHeight - 4.dp) / 16.dp).toInt().minus(if (showTime) 1 else 0).coerceAtLeast(1)
             Column(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(0.dp),

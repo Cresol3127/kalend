@@ -126,7 +126,7 @@ internal fun AgendaSchedule(
         Box(Modifier.fillMaxSize()) {
             if (grouped.isEmpty()) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = CalendulaTokens.GroupedInset),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     AgendaRangeHeader(
@@ -151,7 +151,7 @@ internal fun AgendaSchedule(
                             Modifier
                                 .widthIn(max = 840.dp)
                                 .fillMaxWidth()
-                                .padding(top = 16.dp, bottom = 6.dp),
+                                .padding(start = 12.dp, top = 16.dp, bottom = 12.dp),
                     )
                     EmptyScheduleCard(
                         text = if (date == today) "No more events today" else "No events in this range.",
@@ -166,10 +166,10 @@ internal fun AgendaSchedule(
             } else {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = CalendulaTokens.GroupedInset),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(bottom = 96.dp),
                 ) {
                     item(key = "range-header") {
                         AgendaRangeHeader(
@@ -196,7 +196,7 @@ internal fun AgendaSchedule(
                                     color = if (day == today) Lavender else MutedInk,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 16.dp, bottom = 12.dp),
                                 )
                             }
                         }
@@ -215,9 +215,9 @@ internal fun AgendaSchedule(
                                 animateColorAsState(
                                     targetValue =
                                         if (event.id == selectedEventId) {
-                                            MaterialTheme.colorScheme.surfaceContainerHigh
+                                            MaterialTheme.colorScheme.secondaryContainer
                                         } else {
-                                            MaterialTheme.colorScheme.surfaceContainer
+                                            MaterialTheme.colorScheme.surfaceContainerHigh
                                         },
                                     animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
                                     label = "agenda-row-container",
@@ -254,9 +254,9 @@ internal fun AgendaSchedule(
                                     pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                                        modifier = Modifier.padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
                                     ) {
                                         Box(
                                             Modifier
@@ -269,7 +269,7 @@ internal fun AgendaSchedule(
                                             Text(
                                                 displayEventTitle(event.title),
                                                 style =
-                                                    MaterialTheme.typography.titleMedium.copy(
+                                                    MaterialTheme.typography.bodyLarge.copy(
                                                         fontSize = CalendulaTokens.EventListTitleSize,
                                                     ),
                                                 fontWeight = FontWeight.Normal,
@@ -330,7 +330,7 @@ private fun AgendaRangeHeader(
             Modifier
                 .widthIn(max = 840.dp)
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 6.dp),
+                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -350,13 +350,11 @@ private fun AgendaRangeHeader(
         if (onOpenRangePicker != null) {
             FilledTonalButton(
                 onClick = onOpenRangePicker,
-                shape = MaterialTheme.shapes.large,
                 colors =
                     ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MutedInk,
                     ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
                     activeRangeLabel,
@@ -393,7 +391,7 @@ private fun agendaTimeSummary(
                     event.endDate -> "Ends ${formatClockTime(event.end, use24Hour)}"
                     else -> "All day"
                 }
-            else -> formatClockRange(event.start, event.end, use24Hour)
+            else -> "${formatClockTime(event.start, use24Hour)} – ${formatClockTime(event.end, use24Hour)}"
         }
     return listOfNotNull(time, event.location.takeIf(String::isNotBlank)).joinToString(" · ")
 }
