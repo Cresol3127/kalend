@@ -1,0 +1,78 @@
+# Each state inherits both sizes, themes and a GTK role check. Recipes start
+# on 2027-02-10 unless specified. Select the named parity calendar only.
+sizes: [412x915, 1280x800]
+themes: [dark, light, system]
+states:
+  drawer: {android: Month > Open menu > scroll to top, desktop: Month > hamburger}
+  drawer-bottom: {android: drawer > scroll down, desktop: drawer > scroll down}
+  bar: {android: Month > close menu, desktop: Month > Esc}
+  date: {android: Month > February 2027, desktop: Month > title}
+  jump: {android: drawer > Jump to date, desktop: drawer > Jump to date}
+  month: {android: Month > select 10, desktop: Month > select 10}
+  month-collapsed: {android: month > collapse handle, desktop: month > collapse handle}
+  month-empty: {android: Month > select 13, desktop: Month > select 13}
+  month-overflow: {android: month > inspect day 10 dots and expanded chips, desktop: month > inspect day 10 dots and expanded chips}
+  today: {android: Month > Today, desktop: Month > Today}
+  now: {android: Day > Today, desktop: Day > Today}
+  week: {android: drawer > Week, desktop: drawer > Week}
+  three: {android: drawer > 3 days, desktop: drawer > 3 days}
+  day: {android: 'date:10', desktop: drawer > Day}
+  agenda: {android: drawer > Agenda, desktop: drawer > Agenda}
+  agenda-range: {android: Agenda > range, desktop: Agenda > range}
+  agenda-day: {android: range > Today, desktop: range > Today}
+  agenda-week: {android: range > This week, desktop: range > This week}
+  agenda-month: {android: range > This month, desktop: range > This month}
+  agenda-seven: {android: range > Next 7 days, desktop: range > Next 7 days}
+  agenda-thirty: {android: range > Next 30 days, desktop: range > Next 30 days}
+  agenda-custom: {android: range > Custom > 14, desktop: range > Custom > 14}
+  search: {android: Search, desktop: Ctrl+F}
+  results: {android: Search > review, desktop: Ctrl+F > review}
+  timed: {android: 'event:Lunch', desktop: --event parity-5}
+  all-day: {android: 'event:Workshop', desktop: --event parity-0}
+  recurring: {android: 'event:Weekly review', desktop: --event parity-11}
+  detail: {android: 'event:Design review', desktop: --event parity-2}
+  delete: {android: timed > Delete > cancel, desktop: timed > Delete > cancel}
+  new: {android: Day > New event, desktop: Ctrl+N}
+  edit: {android: detail > Edit, desktop: detail > Edit}
+  calendar: {android: new > calendar, desktop: new > calendar}
+  more: {android: new > More fields, desktop: new > More fields}
+  time-zone: {android: more > Time zone, desktop: more > Time zone}
+  reminder: {android: more > Reminders, desktop: more > Reminders}
+  repeat: {android: more > Repeat, desktop: more > Repeat}
+  availability: {android: more > Availability, desktop: more > Availability}
+  status: {android: more > Status, desktop: more > Status}
+  visibility: {android: more > Visibility, desktop: more > Visibility}
+  colour: {android: more > Colour, desktop: more > Colour}
+  guests: {android: more > Guests, desktop: more > Guests}
+  start-date: {android: new > start date, desktop: new > start date}
+  start-time: {android: new > start time, desktop: new > start time}
+  discard: {android: new > type Draft > Back, desktop: new > type Draft > Esc}
+  settings: {android: drawer > Settings, desktop: 'Ctrl+,'}
+  about: {android: Settings > scroll to About, desktop: Settings > scroll to About}
+  appearance: {android: Settings > Appearance, desktop: Settings > Appearance}
+  theme: {android: Appearance > Theme, desktop: Appearance > Theme pill}
+  headings: {android: Appearance > Headings font, desktop: Appearance > Headings font pill}
+  body: {android: Appearance > Body font, desktop: Appearance > Body font pill}
+  views: {android: Settings > Views, desktop: Settings > Views}
+  default-view: {android: Views > Default view, desktop: Views > Default view pill}
+  week-start: {android: Views > Week starts on, desktop: Views > Week starts on pill}
+  time-format: {android: Views > Time format, desktop: Views > Time format pill}
+  month-style: {android: Views > Month style, desktop: Views > Month view style pill}
+  days: {android: Views > Days shown, desktop: Views > Days shown pill}
+  hours: {android: Views > Hour height, desktop: Views > Hour height pill}
+  past: {android: Views > Past events, desktop: Views > Past events pill}
+  form: {android: Settings > New event form, desktop: Settings > New event form}
+  duration: {android: New event form > Duration, desktop: New event form > duration pill}
+  default-calendar: {android: New event form > Default calendar, desktop: New event form > Default calendar pill}
+  fields: {android: New event form > default fields, desktop: New event form > default fields}
+  notifications: {android: Settings > Notifications, desktop: Settings > Notifications}
+  default-reminder: {android: Notifications > Default reminder, desktop: Notifications > reminder}
+  calendars: {android: Settings > Calendars, desktop: Settings > Calendars}
+  account: {android: Calendars > Calendula, desktop: Calendars > Radicale}
+  backup: {android: Settings > Backup & restore, desktop: Settings > Backup & restore}
+  backup-interval: {android: Backup & restore > interval, desktop: Backup & restore > interval}
+  licenses: {android: About > Open source licenses, desktop: About > Open source licenses}
+  license: {android: licenses > first library, desktop: licenses > first library}
+  contacts: {android: Settings > Contact special dates, desktop: Android only}
+  language: {android: Settings > App language, desktop: Settings > App language disabled}
+  app-name: {android: Appearance > App name, desktop: fixed branding}
