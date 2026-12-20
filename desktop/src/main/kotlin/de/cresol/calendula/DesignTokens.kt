@@ -162,6 +162,7 @@ internal fun calendulaTypography(
     val base = CalendulaTypography
     val headingFamily = headingFont.fontFamily()
     val bodyFamily = bodyFont.fontFamily()
+
     fun TextStyle.withFamily(fontFamily: FontFamily): TextStyle = copy(fontFamily = fontFamily)
     return base.copy(
         displayLarge = base.displayLarge.withFamily(headingFamily),

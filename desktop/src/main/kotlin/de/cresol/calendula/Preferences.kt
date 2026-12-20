@@ -92,7 +92,8 @@ private fun encodePerCalendarDurations(durations: Map<String, Int>): String =
         }
 
 private fun decodePerCalendarDurations(raw: String?): Map<String, Int> =
-    raw.orEmpty()
+    raw
+        .orEmpty()
         .lineSequence()
         .mapNotNull { line ->
             val separator = line.indexOf('=')
@@ -102,7 +103,8 @@ private fun decodePerCalendarDurations(raw: String?): Map<String, Int> =
                     URLDecoder.decode(line.substring(0, separator), StandardCharsets.UTF_8)
                 }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
             val minutes =
-                line.substring(separator + 1)
+                line
+                    .substring(separator + 1)
                     .trim()
                     .toIntOrNull()
                     ?.takeIf { it in MIN_EVENT_DURATION_MINUTES..MAX_EVENT_DURATION_MINUTES }
@@ -201,6 +203,7 @@ internal fun formatClockRange(
 
 internal data class CalendulaPreferences(
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    val followGtkPalette: Boolean = true,
     val headingFont: AppFont = AppFont.SYSTEM,
     val bodyFont: AppFont = AppFont.SYSTEM,
     val defaultView: CalendarView = CalendarView.WEEK,
@@ -248,6 +251,7 @@ internal class DesktopPreferencesStore(
                     preferences.get(KEY_APPEARANCE_MODE, null),
                     defaults.appearanceMode,
                 ),
+            followGtkPalette = preferences.getBoolean(KEY_FOLLOW_GTK_PALETTE, defaults.followGtkPalette),
             headingFont =
                 enumValue(
                     preferences.get(KEY_HEADING_FONT, null),
@@ -429,6 +433,7 @@ internal class DesktopPreferencesStore(
     fun save(value: CalendulaPreferences) {
         runCatching {
             preferences.put(KEY_APPEARANCE_MODE, value.appearanceMode.name)
+            preferences.putBoolean(KEY_FOLLOW_GTK_PALETTE, value.followGtkPalette)
             preferences.put(KEY_HEADING_FONT, value.headingFont.name)
             preferences.put(KEY_BODY_FONT, value.bodyFont.name)
             preferences.put(KEY_DEFAULT_VIEW, value.defaultView.name)
@@ -523,6 +528,7 @@ internal class DesktopPreferencesStore(
         const val MIN_MULTI_DAY_VIEW_DAYS = 2
         const val MAX_MULTI_DAY_VIEW_DAYS = 7
         const val KEY_APPEARANCE_MODE = "appearance-mode"
+        const val KEY_FOLLOW_GTK_PALETTE = "follow-gtk-palette"
         const val KEY_HEADING_FONT = "heading-font"
         const val KEY_BODY_FONT = "body-font"
         const val KEY_DEFAULT_VIEW = "default-view"

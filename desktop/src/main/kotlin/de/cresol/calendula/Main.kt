@@ -948,7 +948,7 @@ private fun CalendulaWindowContent(
             AppearanceMode.DARK -> true
         }
     val activeGtkPalette =
-        if (preferences.appearanceMode == AppearanceMode.SYSTEM) {
+        if (preferences.appearanceMode == AppearanceMode.SYSTEM && preferences.followGtkPalette) {
             systemTheme?.palette
         } else {
             null
