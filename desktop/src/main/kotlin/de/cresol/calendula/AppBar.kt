@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,10 +55,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -123,82 +122,71 @@ internal fun TopBar(
     val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
 
     Surface(color = MaterialTheme.colorScheme.surface) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val narrow = maxWidth < 720.dp
-            val compact = maxWidth < 520.dp
+        Box(Modifier.fillMaxWidth()) {
             Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .height(72.dp)
-                        .padding(horizontal = if (compact) 8.dp else 12.dp),
+                        .height(64.dp)
+                        .padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 IconButton(onClick = onOpenNavigation) {
-                    Icon(Icons.Default.Menu, contentDescription = "Open navigation")
+                    Icon(Icons.Default.Menu, contentDescription = "Open menu")
                 }
-                Row(
-                    modifier =
-                        Modifier
-                            .clip(MaterialTheme.shapes.large)
-                            .clickable(enabled = selectedView != CalendarView.AGENDA) {
-                                showDatePicker = true
-                            }.padding(horizontal = if (compact) 6.dp else 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AnimatedContent(
-                        targetState = titleFor(selectedView, selectedDate),
-                        transitionSpec = {
-                            (fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec))
-                                .using(SizeTransform(clip = false))
-                        },
-                        contentAlignment = Alignment.CenterStart,
-                        label = "topbar-title",
-                        modifier = Modifier.weight(1f, fill = false),
-                    ) { title ->
-                        Text(
-                            title,
-                            style =
-                                if (compact) {
-                                    MaterialTheme.typography.titleMedium
-                                } else {
-                                    MaterialTheme.typography.titleLarge
-                                },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    AnimatedVisibility(
-                        visible = selectedView != CalendarView.AGENDA,
-                        enter = fadeIn(effectsSpec) + expandHorizontally(spatialSpec),
-                        exit = fadeOut(effectsSpec) + shrinkHorizontally(spatialSpec),
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val style = MaterialTheme.typography.titleLarge
+                    val measurer = rememberTextMeasurer()
+                    val title = titleFor(selectedView, selectedDate)
+                    val shortened =
+                        measurer.measure(title, style).size.width >
+                            constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.roundToPx() }
+                    Row(
+                        modifier =
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(MaterialTheme.shapes.large)
+                                .clickable(enabled = selectedView != CalendarView.AGENDA) {
+                                    showDatePicker = true
+                                }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            Icons.Default.ArrowDropDown,
-                            contentDescription = null,
-                            tint = MutedInk,
-                        )
+                        AnimatedContent(
+                            targetState = if (shortened) titleFor(selectedView, selectedDate, abbreviated = true) else title,
+                            transitionSpec = {
+                                (fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec))
+                                    .using(SizeTransform(clip = false))
+                            },
+                            contentAlignment = Alignment.CenterStart,
+                            label = "topbar-title",
+                            modifier = Modifier.weight(1f, fill = false),
+                        ) { shown ->
+                            Text(
+                                shown,
+                                style = style,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        AnimatedVisibility(
+                            visible = selectedView != CalendarView.AGENDA,
+                            enter = fadeIn(effectsSpec) + expandHorizontally(spatialSpec),
+                            exit = fadeOut(effectsSpec) + shrinkHorizontally(spatialSpec),
+                        ) {
+                            Icon(
+                                Icons.Default.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MutedInk,
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onSearch) {
-                    Icon(Icons.Default.Search, contentDescription = "Search events")
+                    Icon(Icons.Default.Search, contentDescription = "Search", tint = MutedInk)
                 }
                 FilledTonalButton(
                     onClick = { onViewSelected(nextView) },
                     shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.heightIn(min = 44.dp),
-                    contentPadding =
-                        PaddingValues(
-                            horizontal =
-                                when {
-                                    compact -> 20.dp
-                                    narrow -> 24.dp
-                                    else -> 30.dp
-                                },
-                            vertical = 8.dp,
-                        ),
                 ) {
                     AnimatedContent(
                         targetState = selectedView.label(preferences.multiDayViewDays),
@@ -208,10 +196,7 @@ internal fun TopBar(
                         },
                         label = "view-pill",
                     ) { label ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp),
-                        )
+                        Text(label)
                     }
                 }
             }
@@ -219,7 +204,7 @@ internal fun TopBar(
     }
     if (showDatePicker) {
         CalendarDatePickerDialog(
-            initial = selectedDate,
+            initial = if (selectedView == CalendarView.MONTH) selectedDate.withDayOfMonth(1) else selectedDate,
             onConfirm = { picked ->
                 onSelectDate(picked)
                 showDatePicker = false
@@ -232,12 +217,13 @@ internal fun TopBar(
 private fun titleFor(
     view: CalendarView,
     date: LocalDate,
+    abbreviated: Boolean = false,
 ): String {
     val includeYear = date.year != LocalDate.now().year
     val locale = Locale.getDefault()
     return when (view) {
         CalendarView.DAY -> {
-            val pattern = if (includeYear) "EEEE, d MMMM yyyy" else "EEEE, d MMMM"
+            val pattern = (if (abbreviated) "MMM d" else "EEE, MMM d") + if (includeYear) ", yyyy" else ""
             date.format(DateTimeFormatter.ofPattern(pattern, locale))
         }
 
@@ -245,7 +231,10 @@ private fun titleFor(
         CalendarView.WEEK,
         CalendarView.MULTI_DAY,
         CalendarView.MONTH,
-        -> date.format(DateTimeFormatter.ofPattern("MMMM", locale))
+        -> {
+            val pattern = (if (abbreviated) "MMM" else "MMMM") + if (includeYear) " yyyy" else ""
+            date.format(DateTimeFormatter.ofPattern(pattern, locale))
+        }
     }
 }
 

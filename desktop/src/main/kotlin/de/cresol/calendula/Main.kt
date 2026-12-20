@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -23,10 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -2028,40 +2025,18 @@ internal fun CalendulaApp(
                                 Column(
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
                                     horizontalAlignment = Alignment.End,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     AnimatedVisibility(
                                         visible = awayFromToday,
                                         enter = scaleIn(fabScaleSpec) + fadeIn(effectsSpec),
                                         exit = scaleOut(fabScaleSpec) + fadeOut(effectsSpec),
                                     ) {
-                                        Button(
+                                        ExtendedFloatingActionButton(
                                             onClick = { selectedDate = today },
-                                            shape = RoundedCornerShape(18.dp),
-                                            colors =
-                                                ButtonDefaults.buttonColors(
-                                                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                                                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                                                ),
-                                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
-                                            elevation =
-                                                ButtonDefaults.buttonElevation(
-                                                    defaultElevation = 3.dp,
-                                                    pressedElevation = 1.dp,
-                                                    hoveredElevation = 4.dp,
-                                                ),
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Refresh,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(
-                                                if (jumpsByWeek) "This week" else "Today",
-                                                style = MaterialTheme.typography.titleMedium,
-                                            )
-                                        }
+                                            icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                                            text = { Text(if (jumpsByWeek) "This week" else "Today") },
+                                        )
                                     }
                                     AnimatedVisibility(
                                         visible = !hasRemoteCalendars || writableCalendarIds.isNotEmpty(),
@@ -2070,14 +2045,10 @@ internal fun CalendulaApp(
                                     ) {
                                         FloatingActionButton(
                                             onClick = { createEventDraft() },
-                                            containerColor = MaterialTheme.colorScheme.inverseSurface,
-                                            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                                            shape = RoundedCornerShape(18.dp),
                                         ) {
                                             Icon(
                                                 Icons.Default.Add,
                                                 contentDescription = "New event",
-                                                modifier = Modifier.size(26.dp),
                                             )
                                         }
                                     }

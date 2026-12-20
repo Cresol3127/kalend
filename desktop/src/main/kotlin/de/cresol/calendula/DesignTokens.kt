@@ -30,7 +30,7 @@ internal object CalendulaTokens {
     val CalendarChipSize = 40.dp
     val CalendarGlyphSize = 22.dp
     val AllDayRowHeight = 20.dp
-    val MonthEventRowHeight = 20.dp
+    val MonthEventRowHeight = 18.dp
     val MonthDayNumberHeight = 22.dp
     val MonthWeekRowHeight = 112.dp
     val AgendaRowMinHeight = 72.dp

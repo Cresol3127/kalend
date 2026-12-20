@@ -21,6 +21,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -56,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -94,7 +98,17 @@ import java.util.Locale
 
 internal const val MONTH_MIN_PILL_TEXT_FIT_RATIO = 0.35f
 private val MonthPanelHandleThickness = 32.dp
-private val MonthNarrowHandleHeight = 32.dp
+private val MonthNarrowHandleHeight = 24.dp
+private val SplitWeekHeight = 48.dp
+private val MonthCellGap = 4.dp
+private val MonthHeaderHeight = 24.dp
+private const val SPLIT_DOT_COUNT = 3
+private val monthOrder =
+    compareByDescending<CalendarEntry> { it.endDate.toEpochDay() - it.date.toEpochDay() }
+        .thenBy { it.date }
+        .thenBy { !it.isAllDay }
+        .thenBy { it.start }
+        .thenBy { it.title }
 private val MonthDayPanelMinHeight = 240.dp
 private val MonthDayPanelMinWidth = 320.dp
 
@@ -170,7 +184,7 @@ internal fun MonthSchedule(
                 val dayEvents =
                     events
                         .filter { it.covers(cursor) }
-                        .sortedWith(compareBy<CalendarEntry>({ !it.isAllDay }, { it.start }, { it.title }))
+                        .sortedWith(monthOrder)
                 // Every day with events, plus today so its empty state is visible.
                 if (dayEvents.isNotEmpty() || cursor == today) {
                     days += cursor to dayEvents
@@ -202,8 +216,8 @@ internal fun MonthSchedule(
             // Laptop layout: the day panel sits beside the grid once the window is
             // wide enough and drops underneath it when the window is narrow.
             val besideGrid = maxWidth >= 1120.dp
-            val narrowPanelHeight =
-                ((maxHeight - MonthNarrowHandleHeight) / 2.45f).coerceAtLeast(0.dp)
+            val gridHeight = MonthHeaderHeight + (SplitWeekHeight + CalendulaTokens.GroupedGap) * weekCount + 2.dp
+            val narrowPanelHeight = (maxHeight - MonthNarrowHandleHeight - gridHeight).coerceAtLeast(0.dp)
             val panelHasRoom =
                 besideGrid ||
                     (
@@ -242,7 +256,7 @@ internal fun MonthSchedule(
                         start = start,
                         weekDays = weekDays,
                         weekCount = weekCount,
-                        selectedDay = dayFilter,
+                        selectedDay = if (panelExpanded) dayFilter else null,
                         events = events,
                         sampleTitles = monthSampleTitles,
                         calendars = calendars,
@@ -316,7 +330,7 @@ internal fun MonthSchedule(
                         start = start,
                         weekDays = weekDays,
                         weekCount = weekCount,
-                        selectedDay = dayFilter,
+                        selectedDay = if (panelExpanded) dayFilter else null,
                         events = events,
                         sampleTitles = monthSampleTitles,
                         calendars = calendars,
@@ -397,6 +411,8 @@ private fun MonthPanelCollapseHandle(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val active = hovered && enabled
+    val threshold = with(LocalDensity.current) { 48.dp.toPx() }
+    var distance by remember { mutableFloatStateOf(0f) }
     val pillThickness by animateDpAsState(if (active) 6.dp else 4.dp, label = "month-handle-pill")
     val surroundAlpha by animateFloatAsState(if (active) 1f else 0f, label = "month-handle-surround")
     val label =
@@ -419,7 +435,15 @@ private fun MonthPanelCollapseHandle(
                         Cursor(if (enabled) Cursor.HAND_CURSOR else Cursor.DEFAULT_CURSOR),
                     ),
                 ).hoverable(interactionSource, enabled = enabled)
-                .clickable(
+                .draggable(
+                    state = rememberDraggableState { distance += it },
+                    orientation = if (horizontal) Orientation.Horizontal else Orientation.Vertical,
+                    enabled = enabled,
+                    onDragStarted = { distance = 0f },
+                    onDragStopped = {
+                        if (if (expanded) distance >= threshold else distance <= -threshold) onToggle()
+                    },
+                ).clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
@@ -449,7 +473,7 @@ private fun MonthPanelCollapseHandle(
                     if (horizontal) {
                         Modifier.width(pillThickness).height(40.dp)
                     } else {
-                        Modifier.width(36.dp).height(pillThickness)
+                        Modifier.width(32.dp).height(pillThickness)
                     },
                 ).clip(CircleShape)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)),
@@ -501,18 +525,16 @@ private fun MonthGridPane(
 
     BoxWithConstraints(modifier) {
         val columnCount = if (showWeekNumbers) 8f else 7f
-        val gap = 4.dp
-        // Labels grow with the tiles so a wide laptop window keeps readable
-        // month type instead of phone-sized text stretched over the grid.
+        val gap = MonthCellGap
         val cellWidth =
-            ((maxWidth - 16.dp - gap * (columnCount - 1)) / columnCount).coerceAtLeast(20.dp)
-        val weekdayFontSize = (cellWidth.value * 0.095f).coerceIn(12.5f, 15f).sp
-        val dayNumberFontSize = (cellWidth.value * 0.115f).coerceIn(14f, 19f).sp
-        val dayBadgeSize = (dayNumberFontSize.value * 1.85f).coerceIn(26f, 36f).dp
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 2.dp)) {
+            (maxWidth / columnCount - gap).coerceAtLeast(20.dp)
+        val weekdayFontSize = MaterialTheme.typography.labelMedium.fontSize
+        val dayNumberFontSize = weekdayFontSize
+        val dayBadgeSize = CalendulaTokens.MonthDayNumberHeight
+        Column(Modifier.fillMaxSize().padding(horizontal = gap / 2)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth().height(MonthHeaderHeight),
+                horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 if (showWeekNumbers) {
                     Text(
@@ -541,7 +563,7 @@ private fun MonthGridPane(
                     )
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 1.dp, bottom = 5.dp)) {
                 val cellHeight =
                     ((maxHeight - gap * (weekCount - 1)) / weekCount).coerceAtLeast(20.dp)
                 Box(Modifier.fillMaxSize()) {
@@ -553,12 +575,13 @@ private fun MonthGridPane(
                             (dayBadgeSize + CalendulaTokens.MonthEventRowHeight + 16.dp).toPx()
                         }
                     val dotsOnly =
-                        shouldCollapseMonthPillsToDots(
-                            pillTextWidthPx = (cellWidthPx - pillChromePx).coerceAtLeast(0f),
-                            fullTextWidthsPx = fullTitleWidthsPx,
-                            cellHeightPx = cellHeightPx,
-                            minCellHeightForPillsPx = minCellHeightForPillsPx,
-                        )
+                        cellHeight <= SplitWeekHeight ||
+                            shouldCollapseMonthPillsToDots(
+                                pillTextWidthPx = (cellWidthPx - pillChromePx).coerceAtLeast(0f),
+                                fullTextWidthsPx = fullTitleWidthsPx,
+                                cellHeightPx = cellHeightPx,
+                                minCellHeightForPillsPx = minCellHeightForPillsPx,
+                            )
                     LaunchedEffect(dotsOnly) { onDotsOnlyChange(dotsOnly) }
 
                     val weekStartSetting = LocalWeekStart.current
@@ -604,11 +627,11 @@ private fun MonthGridPane(
                                 LocalViewMorph provides faceViewMorph,
                                 LocalMonthMorph provides monthMorph,
                             ) {
-                                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
                                     repeat(shownWeekCount) { week ->
                                         Row(
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(gap),
                                         ) {
                                             if (showWeekNumbers) {
                                                 val firstDayOfWeek = shownStart.plusDays((week * 7).toLong())
@@ -733,7 +756,7 @@ private fun MonthDayPanel(
     }
 
     WithViewMorph(outerMorph) {
-        Box(modifier) {
+        Box(modifier.padding(horizontal = 8.dp)) {
             Column(Modifier.fillMaxSize()) {
                 if (filterDay != null) {
                     DayFilterChip(
@@ -759,7 +782,7 @@ private fun MonthDayPanel(
                                     Modifier
                                         .fillMaxWidth()
                                         .weight(1f)
-                                        .padding(bottom = 16.dp),
+                                        .padding(bottom = 4.dp),
                             )
                         }
                     } else {
@@ -768,7 +791,7 @@ private fun MonthDayPanel(
                             modifier = Modifier.fillMaxSize(),
                             // Leave room for the floating Today/New event stack so the last
                             // card can be scrolled clear of it.
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 144.dp),
+                            contentPadding = PaddingValues(bottom = 144.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             days.forEach { (day, dayEvents) ->
@@ -777,7 +800,7 @@ private fun MonthDayPanel(
                                         label = monthDayLabel(day, today, locale),
                                         isToday = day == today,
                                         onClick = { onOpenDay(day) },
-                                        modifier = Modifier.animateItem().fillMaxWidth(),
+                                        modifier = Modifier.animateItem().fillMaxWidth().height(42.dp),
                                     )
                                 }
                                 if (dayEvents.isEmpty()) {
@@ -855,9 +878,8 @@ private fun MonthDayHeader(
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
             color = if (isToday) Ink else MutedInk,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
         )
     }
 }
@@ -913,7 +935,7 @@ private fun MonthPanelEventCard(
             event.endDate == day && event.date.isBefore(day) ->
                 "Ends ${formatClockTime(event.end, use24Hour)}"
             event.date != event.endDate -> "All day"
-            else -> formatClockRange(event.start, event.end, use24Hour)
+            else -> "${formatClockTime(event.start, use24Hour)} – ${formatClockTime(event.end, use24Hour)}"
         }
     val subtitle =
         if (event.location.isNotBlank()) {
@@ -926,7 +948,7 @@ private fun MonthPanelEventCard(
             if (selected) {
                 MaterialTheme.colorScheme.secondaryContainer
             } else {
-                MaterialTheme.colorScheme.surfaceContainer
+                MaterialTheme.colorScheme.surfaceContainerHigh
             }
         MorphPressSurface(
             onClick = { onSelectEvent(event.id) },
@@ -942,15 +964,15 @@ private fun MonthPanelEventCard(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .heightIn(min = CalendulaTokens.AgendaRowMinHeight)
+                        .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
             ) {
                 Box(
                     Modifier
-                        .width(5.dp)
-                        .height(34.dp)
+                        .width(6.dp)
+                        .height(36.dp)
                         .clip(CircleShape)
                         .background(accent),
                 )
@@ -958,7 +980,7 @@ private fun MonthPanelEventCard(
                     Text(
                         displayEventTitle(event.title),
                         style =
-                            MaterialTheme.typography.titleMedium.copy(
+                            MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = CalendulaTokens.EventListTitleSize,
                             ),
                         color = Ink,
@@ -1027,26 +1049,24 @@ private fun DayFilterChip(
 ) {
     Surface(
         onClick = onClear,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).height(32.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = Ink,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Show the whole month",
-                tint = MutedInk,
-                modifier = Modifier.size(18.dp),
+                contentDescription = "Show full month agenda",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }
@@ -1078,10 +1098,7 @@ private fun MonthCell(
     val today = day == LocalDate.now()
     val inMonth = day.month == month.month
     val shape = RoundedCornerShape(CalendulaTokens.MonthCellCorner)
-    val ordered =
-        events.sortedWith(
-            compareBy<CalendarEntry>({ !it.isAllDay }, { it.start }, { it.title }),
-        )
+    val ordered = events.sortedWith(monthOrder)
     val selectionBorderColor by
         animateColorAsState(
             targetValue =
@@ -1125,7 +1142,7 @@ private fun MonthCell(
             BoxWithConstraints(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 3.dp, vertical = if (compactCell) 1.dp else 6.dp),
+                    .padding(horizontal = 1.dp, vertical = if (compactCell) 1.dp else 4.dp),
             ) {
                 if (compactCell) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1141,7 +1158,7 @@ private fun MonthCell(
                     Column(
                         modifier = Modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         DayNumberBadge(
                             day = day,
@@ -1151,11 +1168,10 @@ private fun MonthCell(
                             badgeSize = dayBadgeSize,
                         )
                         if (ordered.isNotEmpty()) {
-                            val maxDots = if (ordered.size > 4) 3 else 4
-                            val dotEvents = ordered.take(maxDots)
+                            val dotEvents = ordered.take(SPLIT_DOT_COUNT)
                             val overflow = ordered.size - dotEvents.size
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 dotEvents.forEach { event ->
@@ -1173,7 +1189,7 @@ private fun MonthCell(
                                         modifier =
                                             Modifier
                                                 .morphMonthBounds(MonthMorphKey.Event(day, event.id))
-                                                .size(6.dp)
+                                                .size(5.dp)
                                                 .clip(CircleShape)
                                                 .background(accent),
                                     )
@@ -1190,7 +1206,7 @@ private fun MonthCell(
                         }
                     }
                 } else {
-                    val rowStep = CalendulaTokens.MonthEventRowHeight + 2.dp
+                    val rowStep = CalendulaTokens.MonthEventRowHeight + CalendulaTokens.GroupedGap
                     val availableHeight =
                         (maxHeight - dayBadgeSize - 2.dp).coerceAtLeast(0.dp)
                     val fullPills = (availableHeight / rowStep).toInt().coerceIn(0, 5)
@@ -1227,7 +1243,7 @@ private fun MonthCell(
                                 badgeSize = dayBadgeSize,
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(6.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             visible.forEach { event ->
                                 MonthEventPill(
@@ -1331,7 +1347,7 @@ private fun DayNumberBadge(
             day.dayOfMonth.toString(),
             style = MaterialTheme.typography.labelMedium,
             fontSize = fontSize,
-            fontWeight = if (today) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (today) FontWeight.Bold else FontWeight.Medium,
             color =
                 when {
                     today -> MaterialTheme.colorScheme.onPrimary

@@ -184,7 +184,7 @@ internal fun CalendarDrawer(
 
     if (showDatePicker) {
         CalendarDatePickerDialog(
-            initial = selectedDate,
+            initial = if (selectedView == CalendarView.MONTH) selectedDate.withDayOfMonth(1) else selectedDate,
             onConfirm = { picked ->
                 onSelectDate(picked)
                 showDatePicker = false

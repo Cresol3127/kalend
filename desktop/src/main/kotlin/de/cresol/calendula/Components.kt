@@ -190,7 +190,7 @@ internal fun EmptyScheduleCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = modifier,
     ) {
         Column(
