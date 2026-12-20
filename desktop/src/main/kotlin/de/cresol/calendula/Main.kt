@@ -1749,7 +1749,7 @@ internal fun CalendulaApp(
                 gesturesEnabled = showCalendar,
                 drawerContent = {
                     ModalDrawerSheet(
-                        modifier = Modifier.width(320.dp),
+                        modifier = Modifier.width(CalendulaTokens.DrawerWidth),
                         drawerShape =
                             RoundedCornerShape(
                                 topEnd = CalendulaTokens.DrawerCorner,

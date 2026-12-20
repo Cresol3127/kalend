@@ -341,9 +341,9 @@ internal fun CalendarRow(
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CalendulaTokens.GroupedInset, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
         ) {
             CalendarColorChip(
                 color = calendar.color,
@@ -353,7 +353,7 @@ internal fun CalendarRow(
             Text(
                 calendar.name,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

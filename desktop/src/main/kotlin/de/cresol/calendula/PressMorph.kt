@@ -43,7 +43,7 @@ internal fun MorphPressSurface(
     shape: Shape,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     pressedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     contentColor: Color = LocalContentColor.current,
     content: @Composable () -> Unit,

@@ -21,11 +21,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarViewDay
+import androidx.compose.material.icons.filled.CalendarViewMonth
 import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,91 +78,75 @@ internal fun CalendarDrawer(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = CalendulaTokens.GroupedInset)
+                    .padding(bottom = 8.dp),
         ) {
             DrawerHeader()
-            Text(
-                "View",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            DrawerSectionHeader("View")
             drawerViews.forEachIndexed { index, entry ->
+                if (index > 0) Spacer(Modifier.size(CalendulaTokens.GroupedGap))
                 DrawerNavigationRow(
                     onClick = { onSelectView(entry.view) },
                     shape = groupedRowShape(index, drawerViews.size),
                     selected = selectedView == entry.view,
-                    modifier = Modifier.padding(horizontal = 8.dp),
                     icon = { Icon(entry.icon, contentDescription = null) },
                     label = {
                         Text(
                             entry.view.label(preferences.multiDayViewDays),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Normal,
                         )
                     },
                 )
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(CalendulaTokens.GroupedInset))
             DrawerNavigationRow(
                 onClick = { showDatePicker = true },
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-                modifier = Modifier.padding(horizontal = 8.dp),
                 icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                 label = {
                     Text(
                         "Jump to date",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Normal,
                     )
                 },
             )
 
-            Text(
-                "Calendars",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            Spacer(Modifier.size(CalendulaTokens.GroupedInset))
+            DrawerSectionHeader("Calendars")
             calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                 Text(
                     owner,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Normal,
-                    color = MutedInk,
-                    modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
                 items.forEachIndexed { index, calendar ->
+                    if (index > 0) Spacer(Modifier.size(CalendulaTokens.GroupedGap))
                     CalendarRow(
                         calendar = calendar,
                         onClick = { onToggleCalendar(calendar.id) },
                         shape = groupedRowShape(index, items.size),
-                        modifier = Modifier.padding(horizontal = 8.dp),
                     )
                 }
             }
 
             Spacer(Modifier.size(16.dp))
-            Text(
-                "Month view",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Normal,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+            DrawerSectionHeader("Month view")
             DrawerNavigationRow(
                 onClick = { showMonthCalendarPicker = true },
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-                modifier = Modifier.padding(horizontal = 8.dp),
                 icon = { Icon(Icons.Default.FilterList, contentDescription = null) },
                 label = {
                     Column {
                         Text(
                             "Hide in “Month” view",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Normal,
                         )
                         Text(
@@ -176,12 +162,11 @@ internal fun CalendarDrawer(
             DrawerNavigationRow(
                 onClick = onOpenSettings,
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-                modifier = Modifier.padding(horizontal = 8.dp),
                 icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                 label = {
                     Text(
                         "Settings",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Normal,
                     )
                 },
@@ -250,6 +235,16 @@ internal fun CalendarDrawer(
 }
 
 @Composable
+private fun DrawerSectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = CalendulaTokens.GroupedInset, bottom = 8.dp),
+    )
+}
+
+@Composable
 private fun DrawerNavigationRow(
     onClick: () -> Unit,
     shape: Shape,
@@ -259,8 +254,8 @@ private fun DrawerNavigationRow(
     label: @Composable () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val container = if (selected) scheme.secondaryContainer else scheme.surfaceContainer
-    val content = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant
+    val container = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh
+    val content = if (selected) scheme.onSecondaryContainer else scheme.onSurface
     MorphPressSurface(
         onClick = onClick,
         shape = shape,
@@ -270,11 +265,15 @@ private fun DrawerNavigationRow(
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = CalendulaTokens.GroupedInset, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
         ) {
-            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { icon() }
+            Box(Modifier.size(CalendulaTokens.CalendarChipSize), contentAlignment = Alignment.Center) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides if (selected) content else scheme.onSurfaceVariant,
+                ) { icon() }
+            }
             Box(Modifier.weight(1f)) { label() }
         }
     }
@@ -299,7 +298,7 @@ private fun DrawerHeader() {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(top = 24.dp, bottom = CalendulaTokens.GroupedInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -326,7 +325,7 @@ private fun DrawerHeader() {
                 )
             }
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(CalendulaTokens.GroupedInset))
         Text(
             text = "Calendula Desktop",
             style = MaterialTheme.typography.titleLarge,
@@ -343,9 +342,9 @@ private data class DrawerView(
 
 private val drawerViews =
     listOf(
-        DrawerView(CalendarView.MONTH, Icons.Default.CalendarMonth),
+        DrawerView(CalendarView.MONTH, Icons.Default.CalendarViewMonth),
         DrawerView(CalendarView.WEEK, Icons.Default.CalendarViewWeek),
-        DrawerView(CalendarView.MULTI_DAY, Icons.Default.DateRange),
+        DrawerView(CalendarView.MULTI_DAY, Icons.Default.ViewColumn),
         DrawerView(CalendarView.DAY, Icons.Default.CalendarViewDay),
         DrawerView(CalendarView.AGENDA, Icons.Default.ViewAgenda),
     )

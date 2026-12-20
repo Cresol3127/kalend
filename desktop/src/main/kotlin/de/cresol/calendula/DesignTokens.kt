@@ -23,6 +23,9 @@ internal object CalendulaTokens {
     val GroupedInnerCorner = 6.dp
     val TimelineCorner = 16.dp
     val DrawerCorner = 16.dp
+    val DrawerWidth = 360.dp
+    val GroupedInset = 16.dp
+    val GroupedGap = 2.dp
     val PopupMenuCorner = 16.dp
     val CalendarChipSize = 40.dp
     val CalendarGlyphSize = 22.dp
@@ -30,9 +33,9 @@ internal object CalendulaTokens {
     val MonthEventRowHeight = 20.dp
     val MonthDayNumberHeight = 22.dp
     val MonthWeekRowHeight = 112.dp
-    val AgendaRowMinHeight = 68.dp
-    val EventListTitleSize = 17.sp
-    val EventListSubtitleSize = 15.sp
+    val AgendaRowMinHeight = 72.dp
+    val EventListTitleSize = 16.sp
+    val EventListSubtitleSize = 14.sp
     val DateSlotSize = 28.dp
     val NowDotSize = 8.dp
     val NowLineWidth = 2.dp

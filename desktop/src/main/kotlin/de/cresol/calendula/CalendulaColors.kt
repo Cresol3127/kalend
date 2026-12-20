@@ -64,12 +64,12 @@ internal fun calendarEventColors(
     )
 }
 
-/** Resolves a calendar's surface accent color, lifting dark-mode lightness for contrast. */
+/** Raw calendar colours are preserved for accents as well as event blocks. */
 internal fun calendarAccentColor(
     color: Color,
     dark: Boolean,
     harmonise: Boolean = false,
-): Color = colorFromArgb(eventTone(color.toArgbInt(), dark, harmonise = dark || harmonise).accent)
+): Color = colorFromArgb(eventTone(color.toArgbInt(), dark, harmonise).accent)
 
 private fun Color.toArgbInt(): Int =
     (alpha * 255f).toInt().coerceIn(0, 255).shl(24) or
