@@ -17,6 +17,23 @@ internal enum class EventTimeKind {
     FLOATING,
 }
 
+internal fun CalendulaPreferences.durationFor(calendar: String) =
+    (perCalendarEventDuration[calendar] ?: defaultEventDurationMinutes).toLong()
+
+internal fun EventEditorDraft.selectCalendar(
+    calendar: String,
+    preferences: CalendulaPreferences,
+    newEvent: Boolean,
+): EventEditorDraft {
+    val changed = copy(calendarId = calendar)
+    if (!newEvent || isAllDay || calendar == calendarId) return changed
+    val start = runCatching { LocalDateTime.parse("${startDate}T$startTime") }.getOrNull() ?: return changed
+    val end = runCatching { LocalDateTime.parse("${endDate}T$endTime") }.getOrNull() ?: return changed
+    if (end != start.plusMinutes(preferences.durationFor(calendarId))) return changed
+    val adjusted = start.plusMinutes(preferences.durationFor(calendar))
+    return changed.copy(endDate = adjusted.toLocalDate().toString(), endTime = adjusted.toLocalTime().toString())
+}
+
 /**
  * Editable values stay as text so an incomplete date/time never mutates the
  * event model. Parsing and interval validation happen only when saving.

@@ -1413,11 +1413,19 @@ internal fun CalendulaApp(
 
     fun createEventDraft(
         date: LocalDate = selectedDate,
-        startTime: LocalTime? = LocalTime.of(16, 0),
+        startTime: LocalTime? = null,
     ) {
-        val resolvedStart = startTime ?: LocalTime.of(16, 0)
-        val start = ZonedDateTime.of(date, resolvedStart, ZoneId.systemDefault())
-        val end = start.plusMinutes(preferences.defaultEventDurationMinutes.toLong())
+        val start =
+            if (startTime == null && date == today) {
+                ZonedDateTime
+                    .now()
+                    .withMinute(0)
+                    .withSecond(0)
+                    .withNano(0)
+                    .plusHours(1)
+            } else {
+                ZonedDateTime.of(date, startTime ?: LocalTime.of(9, 0), ZoneId.systemDefault())
+            }
         val preferredCalendarId =
             preferences.defaultCalendarId?.takeIf { candidate ->
                 if (hasRemoteCalendars) {
@@ -1429,6 +1437,7 @@ internal fun CalendulaApp(
         creationDraft =
             if (hasRemoteCalendars) {
                 val targetCalendarId = preferredCalendarId ?: writableCalendarId ?: return
+                val end = start.plusMinutes(preferences.durationFor(targetCalendarId))
                 CalendarEvent(
                     uid = "${UUID.randomUUID()}@calendula.desktop",
                     calendarId = targetCalendarId,
@@ -1441,11 +1450,12 @@ internal fun CalendulaApp(
                         ?: calendars.firstOrNull { it.visible && it.mutable }?.id
                         ?: calendars.firstOrNull { it.visible }?.id
                         ?: "personal"
+                val end = start.plusMinutes(preferences.durationFor(targetCalendarId))
                 CalendarEntry(
                     id = "draft-${UUID.randomUUID()}",
                     title = "",
-                    date = date,
-                    start = resolvedStart,
+                    date = start.toLocalDate(),
+                    start = start.toLocalTime(),
                     end = end.toLocalTime(),
                     endDate = end.toLocalDate(),
                     calendarId = targetCalendarId,

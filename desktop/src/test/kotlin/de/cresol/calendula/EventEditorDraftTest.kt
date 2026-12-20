@@ -18,6 +18,30 @@ import java.time.ZonedDateTime
 
 class EventEditorDraftTest {
     @Test
+    fun `changing calendar adjusts only the default length of new timed drafts`() {
+        val preferences = CalendulaPreferences(perCalendarEventDuration = mapOf("shift" to 480))
+        val draft =
+            EventEditorDraft
+                .from(
+                    sampleEvent(),
+                ).copy(
+                    calendarId = "home",
+                    startDate = "2027-02-10",
+                    endDate = "2027-02-10",
+                    startTime = "21:00",
+                    endTime = "22:00",
+                    isAllDay = false,
+                )
+        val changed = draft.selectCalendar("shift", preferences, true)
+        assertEquals("2027-02-11", changed.endDate)
+        assertEquals("05:00", changed.endTime)
+        assertEquals(draft, changed.selectCalendar("home", preferences, true))
+        assertEquals("22:00", draft.selectCalendar("shift", preferences, false).endTime)
+        assertEquals("23:00", draft.copy(endTime = "23:00").selectCalendar("shift", preferences, true).endTime)
+        assertEquals("22:00", draft.copy(isAllDay = true).selectCalendar("shift", preferences, true).endTime)
+    }
+
+    @Test
     fun `date and time edits preserve other properties and increment remote sequence`() {
         val source =
             sampleEvent().copy(
