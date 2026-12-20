@@ -42,13 +42,15 @@ internal fun SettingsBackArrowRow(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     contentDescription: String = "Back",
+    title: String? = null,
+    scrollState: ScrollState? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.background,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
@@ -57,6 +59,19 @@ internal fun SettingsBackArrowRow(
                     contentDescription = contentDescription,
                     tint = Ink,
                 )
+            }
+            if (title != null && scrollState != null) {
+                val threshold = with(LocalDensity.current) { 64.dp.toPx() }
+                val collapsed by remember(scrollState, threshold) { derivedStateOf { scrollState.value >= threshold } }
+                if (collapsed) {
+                    Text(
+                        title,
+                        Modifier.padding(start = 12.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
@@ -69,7 +84,7 @@ internal fun SettingsCollapsingTitle(
     subtitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val collapseRangePx = with(LocalDensity.current) { 96.dp.toPx() }
+    val collapseRangePx = with(LocalDensity.current) { 64.dp.toPx() }
     val collapseFraction by remember(scrollState, collapseRangePx) {
         derivedStateOf {
             if (collapseRangePx <= 0f) 0f else (scrollState.value / collapseRangePx).coerceIn(0f, 1f)
@@ -80,7 +95,7 @@ internal fun SettingsCollapsingTitle(
             modifier
                 .fillMaxWidth()
                 .graphicsLayer { alpha = 1f - collapseFraction }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+                .padding(top = 32.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
@@ -106,8 +121,8 @@ internal fun SettingsPageScaffold(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-    titleSpacing: Dp = 12.dp,
+    contentPadding: PaddingValues = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+    titleSpacing: Dp = 28.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
@@ -116,7 +131,7 @@ internal fun SettingsPageScaffold(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxSize()) {
-            SettingsBackArrowRow(onBack = onBack)
+            SettingsBackArrowRow(onBack = onBack, title = title, scrollState = scrollState)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(
                     modifier =

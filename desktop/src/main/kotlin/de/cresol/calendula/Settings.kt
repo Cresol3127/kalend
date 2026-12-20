@@ -35,13 +35,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
@@ -56,13 +51,11 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -116,13 +109,13 @@ internal enum class SettingsSection(
 ) {
     APPEARANCE(
         title = "Appearance",
-        subtitle = "Theme, colours, GTK palette",
+        subtitle = "Theme, colours, fonts",
         icon = Icons.Default.Palette,
         accent = ChipAccent.Secondary,
     ),
     VIEWS(
         title = "Views",
-        subtitle = "Default view, week start, clock and agenda",
+        subtitle = "Default view, layout, order",
         icon = Icons.Default.SwapVert,
         accent = ChipAccent.Tertiary,
     ),
@@ -134,7 +127,7 @@ internal enum class SettingsSection(
     ),
     SYNC_AND_NOTIFICATIONS(
         title = "Notifications",
-        subtitle = "CalDAV sync, reminders and Quickshell",
+        subtitle = "Reminders and delivery",
         icon = Icons.Default.Notifications,
         accent = ChipAccent.Primary,
     ),
@@ -496,7 +489,6 @@ private fun SettingsHubContent(
             SettingsAppCard(shape = groupedRowShape(0, 2))
             SettingsHubRow(
                 title = "Support development",
-                subtitle = "Links will appear once the desktop repository is public.",
                 icon = Icons.Default.Favorite,
                 accent = ChipAccent.Primary,
                 shape = groupedRowShape(1, 2),
@@ -505,7 +497,7 @@ private fun SettingsHubContent(
             )
         }
 
-        SettingsHubGroup(label = "Look & behaviour") {
+        SettingsHubGroup(label = "Look & behaviour", topPadding = 16.dp) {
             SettingsHubSectionRow(
                 section = SettingsSection.APPEARANCE,
                 selected = selectedSection == SettingsSection.APPEARANCE,
@@ -572,7 +564,6 @@ private fun SettingsHubContent(
         SettingsHubGroup(label = "About") {
             SettingsHubRow(
                 title = "Source",
-                subtitle = "Desktop source repository is not published yet.",
                 icon = Icons.Default.Code,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(0, 4),
@@ -581,7 +572,6 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "License",
-                subtitle = "Published together with the desktop repository.",
                 icon = Icons.Default.Gavel,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(1, 4),
@@ -596,7 +586,6 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "Privacy policy",
-                subtitle = "Published together with the desktop repository.",
                 icon = Icons.Default.Security,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(3, 4),
@@ -633,11 +622,11 @@ private fun SettingsAppCard(shape: Shape) {
 
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -686,14 +675,14 @@ private fun SettingsAppCard(shape: Shape) {
 @Composable
 private fun SettingsHubGroup(
     label: String,
+    topPadding: androidx.compose.ui.unit.Dp = 8.dp,
     content: @Composable () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = topPadding),
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
@@ -733,7 +722,7 @@ private fun SettingsHubRow(
         if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainerHigh
         }
     val titleColor =
         if (selected) {
@@ -753,17 +742,18 @@ private fun SettingsHubRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                    .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp)
                     .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
         ) {
             CategoryIcon(icon = icon, accent = accent)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -771,7 +761,7 @@ private fun SettingsHubRow(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = subtitleColor,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -905,15 +895,13 @@ private fun AppearanceSection(
 ) {
     val systemModeSelected = preferences.appearanceMode == AppearanceMode.SYSTEM
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Theme & colour")
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingsDropdownRow(
-                title = "Theme mode",
-                subtitle = "System (GTK) reads the GTK palette from your desktop.",
+                title = "Theme",
+                subtitle = "Whether the app is light or dark. The choice applies immediately.",
                 selectedLabel = preferences.appearanceMode.label,
-                shape = groupedRowShape(0, 2),
-                leading = { SettingsRowIcon(Icons.Default.DarkMode) },
+                shape = groupedRowShape(0, 3),
             ) { dismiss ->
                 AppearanceMode.entries.forEach { mode ->
                     SettingsDropdownItem(
@@ -930,29 +918,67 @@ private fun AppearanceSection(
                 title = "Use GTK theme colors",
                 subtitle =
                     if (systemModeSelected) {
-                        "Reads the GTK palette when Theme mode is set to System (GTK)."
+                        "Reads the GTK palette when Theme is set to System (GTK)."
                     } else {
-                        "Available when Theme mode is set to System (GTK)."
+                        "Available when Theme is set to System (GTK)."
                     },
                 checked = preferences.followGtkPalette,
                 enabled = systemModeSelected,
-                shape = groupedRowShape(1, 2),
-                leading = { SettingsRowIcon(Icons.Default.ColorLens) },
+                shape = groupedRowShape(1, 3),
                 onCheckedChange = { enabled ->
                     onPreferencesChange(preferences.copy(followGtkPalette = enabled))
                 },
             )
+            SettingsSwitchRow(
+                title = "Harmonise calendar colours",
+                subtitle =
+                    "Keep each calendar's hue but even out its brightness, so every event stays legible " +
+                        "and the colours sit together. Turn off to show the raw colours from the calendar source.",
+                checked = preferences.harmoniseCalendarColors,
+                shape = groupedRowShape(2, 3),
+                onCheckedChange = { enabled ->
+                    onPreferencesChange(preferences.copy(harmoniseCalendarColors = enabled))
+                },
+            )
         }
-        SettingsSwitchRow(
-            title = "Harmonise calendar colours",
-            subtitle = "Blend event colours gently with the active theme",
-            checked = preferences.harmoniseCalendarColors,
-            shape = groupedRowShape(0, 1),
-            leading = { SettingsRowIcon(Icons.Default.ColorLens) },
-            onCheckedChange = { enabled ->
-                onPreferencesChange(preferences.copy(harmoniseCalendarColors = enabled))
-            },
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedGap)) {
+            listOf("Headings font" to preferences.headingFont, "Body font" to preferences.bodyFont).forEachIndexed {
+                index,
+                (title, selected),
+                ->
+                SettingsDropdownRow(
+                    title = title,
+                    subtitle = if (index == 0) "Page headings" else "Event details and lists",
+                    selectedLabel = selected.label,
+                    shape = groupedRowShape(index, 2),
+                ) { dismiss ->
+                    AppFont.entries.forEach { font ->
+                        DropdownMenuItem(
+                            text = { Text(font.label, fontFamily = font.fontFamily()) },
+                            leadingIcon = { Text("Ag", style = MaterialTheme.typography.titleLarge, fontFamily = font.fontFamily()) },
+                            trailingIcon =
+                                if (selected == font) {
+                                    { Icon(Icons.Default.Check, null) }
+                                } else {
+                                    null
+                                },
+                            onClick = {
+                                dismiss()
+                                onPreferencesChange(
+                                    if (index ==
+                                        0
+                                    ) {
+                                        preferences.copy(headingFont = font)
+                                    } else {
+                                        preferences.copy(bodyFont = font)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -964,14 +990,13 @@ private fun ViewsSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Calendar views")
+            SectionLabel("All views")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     title = "Default view",
-                    subtitle = "View opened when Calendula Desktop launches",
+                    subtitle = "The view Calendula opens on when you start it.",
                     selectedLabel = preferences.defaultView.label(preferences.multiDayViewDays),
-                    shape = groupedRowShape(0, 3),
-                    leading = { SettingsRowIcon(Icons.Default.CalendarViewWeek) },
+                    shape = groupedRowShape(0, 5),
                 ) { dismiss ->
                     CalendarView.entries.forEach { view ->
                         SettingsDropdownItem(
@@ -988,8 +1013,7 @@ private fun ViewsSection(
                     title = "Week starts on",
                     subtitle = "First column shown in Week and Month views",
                     selectedLabel = preferences.weekStart.label,
-                    shape = groupedRowShape(1, 3),
-                    leading = { SettingsRowIcon(Icons.Default.DateRange) },
+                    shape = groupedRowShape(1, 5),
                 ) { dismiss ->
                     WeekStartOption.entries.forEach { option ->
                         SettingsDropdownItem(
@@ -1006,8 +1030,7 @@ private fun ViewsSection(
                     title = "Time format",
                     subtitle = "Clock format across timelines and details",
                     selectedLabel = preferences.timeFormat.label,
-                    shape = groupedRowShape(2, 3),
-                    leading = { SettingsRowIcon(Icons.Default.Schedule) },
+                    shape = groupedRowShape(2, 5),
                 ) { dismiss ->
                     TimeFormatOption.entries.forEach { option ->
                         SettingsDropdownItem(
@@ -1020,6 +1043,47 @@ private fun ViewsSection(
                         )
                     }
                 }
+                SettingsSwitchRow(
+                    title = "Today button in toolbar",
+                    subtitle = "Show a jump-to-today button in the toolbar instead of a floating button",
+                    checked = preferences.toolbarToday,
+                    onCheckedChange = { onPreferencesChange(preferences.copy(toolbarToday = it)) },
+                    shape = groupedRowShape(3, 5),
+                )
+                SettingsSwitchRow(
+                    title = "Dim completed events",
+                    subtitle = "Fade events that have already ended in month and week view",
+                    checked = preferences.dimCompletedEvents,
+                    onCheckedChange = { onPreferencesChange(preferences.copy(dimCompletedEvents = it)) },
+                    shape = groupedRowShape(4, 5),
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Events")
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SettingsDropdownRow(
+                    "Tapping an event opens",
+                    "Choose what opens first",
+                    if (preferences.tapOpensEditor) "Editor" else "Details",
+                    groupedRowShape(0, 2),
+                ) { dismiss ->
+                    listOf("Details", "Editor").forEachIndexed { index, label ->
+                        SettingsDropdownItem(label, preferences.tapOpensEditor == (index == 1)) {
+                            dismiss()
+                            onPreferencesChange(preferences.copy(tapOpensEditor = index == 1))
+                        }
+                    }
+                }
+                SettingsSwitchRow(
+                    title = "Drag to reschedule",
+                    subtitle = "Move an event by dragging it to another day or time",
+                    checked = preferences.dragToReschedule,
+                    shape = groupedRowShape(1, 2),
+                    onCheckedChange = { enabled ->
+                        onPreferencesChange(preferences.copy(dragToReschedule = enabled))
+                    },
+                )
             }
         }
 
@@ -1031,7 +1095,6 @@ private fun ViewsSection(
                     subtitle = "Full-page grid or grid with a day panel",
                     selectedLabel = preferences.monthViewStyle.label,
                     shape = groupedRowShape(0, 3),
-                    leading = { SettingsRowIcon(Icons.Default.CalendarMonth) },
                 ) { dismiss ->
                     MonthViewStyle.entries.forEach { style ->
                         SettingsDropdownItem(
@@ -1046,10 +1109,9 @@ private fun ViewsSection(
                 }
                 SettingsSwitchRow(
                     title = "Week numbers",
-                    subtitle = "Show calendar-week numbers beside the month grid",
+                    subtitle = "Show calendar-week numbers in month view",
                     checked = preferences.showWeekNumbers,
                     shape = groupedRowShape(1, 3),
-                    leading = { SettingsRowIcon(Icons.Default.DateRange) },
                     onCheckedChange = { enabled ->
                         onPreferencesChange(preferences.copy(showWeekNumbers = enabled))
                     },
@@ -1059,7 +1121,6 @@ private fun ViewsSection(
                     subtitle = "Show event start times in month cells when they fit",
                     checked = preferences.showMonthStartTimes,
                     shape = groupedRowShape(2, 3),
-                    leading = { SettingsRowIcon(Icons.Default.Schedule) },
                     onCheckedChange = { enabled ->
                         onPreferencesChange(preferences.copy(showMonthStartTimes = enabled))
                     },
@@ -1071,11 +1132,10 @@ private fun ViewsSection(
             SectionLabel("Week & day")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
-                    title = "Days shown",
+                    title = "Multi-day view",
                     subtitle = "Number of days shown side by side",
                     selectedLabel = "${preferences.multiDayViewDays} days",
                     shape = groupedRowShape(0, 3),
-                    leading = { SettingsRowIcon(Icons.Default.DateRange) },
                 ) { dismiss ->
                     (2..7).forEach { count ->
                         SettingsDropdownItem(
@@ -1093,7 +1153,6 @@ private fun ViewsSection(
                     subtitle = "Scale the week and day timelines",
                     selectedLabel = preferences.timelineScale.label,
                     shape = groupedRowShape(1, 3),
-                    leading = { SettingsRowIcon(Icons.Default.Schedule) },
                 ) { dismiss ->
                     TimelineScale.entries.forEach { scale ->
                         SettingsDropdownItem(
@@ -1108,10 +1167,9 @@ private fun ViewsSection(
                 }
                 SettingsSwitchRow(
                     title = "Hour grid",
-                    subtitle = "Draw a subtle line at each hour",
+                    subtitle = "Seat each hour in its own cell in week and day view",
                     checked = preferences.showHourGrid,
                     shape = groupedRowShape(2, 3),
-                    leading = { SettingsRowIcon(Icons.Default.CalendarViewWeek) },
                     onCheckedChange = { enabled ->
                         onPreferencesChange(preferences.copy(showHourGrid = enabled))
                     },
@@ -1120,34 +1178,14 @@ private fun ViewsSection(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Events & agenda")
+            SectionLabel("Agenda")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsSwitchRow(
-                    title = "Tapping an event opens the editor",
-                    subtitle = "Turn off to open event details first",
-                    checked = preferences.tapOpensEditor,
-                    shape = groupedRowShape(0, 5),
-                    leading = { SettingsRowIcon(Icons.Default.EditCalendar) },
-                    onCheckedChange = { enabled ->
-                        onPreferencesChange(preferences.copy(tapOpensEditor = enabled))
-                    },
-                )
-                SettingsSwitchRow(
-                    title = "Dim completed events",
-                    subtitle = "Fade events that have already ended in Month, Week, and Day views",
-                    checked = preferences.dimCompletedEvents,
-                    shape = groupedRowShape(1, 5),
-                    leading = { SettingsRowIcon(Icons.Default.CalendarMonth) },
-                    onCheckedChange = { enabled ->
-                        onPreferencesChange(preferences.copy(dimCompletedEvents = enabled))
-                    },
-                )
+                SettingsActionRow("Agenda range", preferences.agendaRange.label(), groupedRowShape(0, 3), onClick = onOpenAgendaRangePicker)
                 SettingsDropdownRow(
                     title = "Past events",
-                    subtitle = "How Agenda displays events that have already ended",
+                    subtitle = "What the agenda does with events that have already ended.",
                     selectedLabel = preferences.pastEventDisplay.label,
-                    shape = groupedRowShape(2, 5),
-                    leading = { SettingsRowIcon(Icons.Default.ViewAgenda) },
+                    shape = groupedRowShape(1, 3),
                 ) { dismiss ->
                     PastEventDisplay.entries.forEach { display ->
                         SettingsDropdownItem(
@@ -1161,23 +1199,12 @@ private fun ViewsSection(
                     }
                 }
                 SettingsSwitchRow(
-                    title = "Drag to reschedule",
+                    title = "Range bar",
                     subtitle =
-                        "Hold and drag timed events in Day, " +
-                            "${CalendarView.MULTI_DAY.label(preferences.multiDayViewDays).lowercase()}, and Week views",
-                    checked = preferences.dragToReschedule,
-                    shape = groupedRowShape(3, 5),
-                    leading = { SettingsRowIcon(Icons.Default.DragIndicator) },
-                    onCheckedChange = { enabled ->
-                        onPreferencesChange(preferences.copy(dragToReschedule = enabled))
-                    },
-                )
-                SettingsActionRow(
-                    title = "Agenda range",
-                    subtitle = preferences.agendaRange.label(),
-                    shape = groupedRowShape(4, 5),
-                    leading = { SettingsRowIcon(Icons.Default.ViewAgenda) },
-                    onClick = onOpenAgendaRangePicker,
+                        "Show a bar at the top of the agenda naming the dates shown, with a button to switch the range for the session",
+                    checked = preferences.agendaRangeBar,
+                    onCheckedChange = { onPreferencesChange(preferences.copy(agendaRangeBar = it)) },
+                    shape = groupedRowShape(2, 3),
                 )
             }
         }
@@ -1195,12 +1222,58 @@ private fun EventFormSection(
         writableCalendars.firstOrNull { it.id == preferences.defaultCalendarId }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                "Fields shown by default — everything else sits behind \"More fields\"",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MutedInk,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                MoreFieldKind.entries.sortedBy { it == MoreFieldKind.STATUS }.forEachIndexed { index, field ->
+                    SettingsSwitchRow(
+                        title = field.title,
+                        checked =
+                            when (field) {
+                                MoreFieldKind.LOCATION -> preferences.showLocation
+                                MoreFieldKind.DESCRIPTION -> preferences.showDescription
+                                else -> field in preferences.defaultFormFields
+                            },
+                        shape = groupedRowShape(index, MoreFieldKind.entries.size),
+                        leading = { SettingsRowIcon(field.icon) },
+                        onCheckedChange = { enabled ->
+                            val fields =
+                                if (enabled) {
+                                    preferences.defaultFormFields + field
+                                } else {
+                                    preferences.defaultFormFields - field
+                                }
+                            onPreferencesChange(
+                                when (field) {
+                                    MoreFieldKind.LOCATION -> preferences.copy(showLocation = enabled)
+                                    MoreFieldKind.DESCRIPTION -> preferences.copy(showDescription = enabled)
+                                    else -> preferences.copy(defaultFormFields = fields)
+                                },
+                            )
+                        },
+                    )
+                }
+            }
+            SettingsSwitchRow(
+                title = "Focus title on new event",
+                subtitle = "When you start a new event, place the cursor in the title field and open the keyboard right away.",
+                checked = preferences.autofocusEventTitle,
+                shape = groupedRowShape(0, 1),
+                leading = { SettingsRowIcon(Icons.Default.EditCalendar) },
+                onCheckedChange = { enabled ->
+                    onPreferencesChange(preferences.copy(autofocusEventTitle = enabled))
+                },
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("New event defaults")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
-                    title = "Default event duration",
-                    subtitle = "Initial length for new timed events",
+                    title = "Default duration",
+                    subtitle = "How long a new event lasts until you change its end time.",
                     selectedLabel = formatDurationLabel(preferences.defaultEventDurationMinutes),
                     shape = groupedRowShape(0, 2),
                     leading = { SettingsRowIcon(Icons.Default.Schedule) },
@@ -1292,43 +1365,55 @@ private fun EventFormSection(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Fields shown by default")
-            Text(
-                "Choose optional fields to open automatically on new events. Their values remain editable.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedInk,
-                modifier = Modifier.padding(horizontal = 4.dp),
+        var expanded by remember { mutableStateOf(false) }
+        Column(verticalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedGap)) {
+            val rows = if (expanded) writableCalendars.size + 1 else 1
+            SettingsActionRow(
+                title = "Per-calendar duration",
+                subtitle = "Give a calendar its own default length — e.g. 8 hours for work shifts.",
+                shape = groupedRowShape(0, rows),
+                enabled = writableCalendars.isNotEmpty(),
+                onClick = { expanded = !expanded },
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                MoreFieldKind.entries.forEachIndexed { index, field ->
-                    SettingsSwitchRow(
-                        title = field.title,
-                        checked = field in preferences.defaultFormFields,
-                        shape = groupedRowShape(index, MoreFieldKind.entries.size),
-                        leading = { SettingsRowIcon(field.icon) },
-                        onCheckedChange = { enabled ->
-                            val fields =
-                                if (enabled) {
-                                    preferences.defaultFormFields + field
-                                } else {
-                                    preferences.defaultFormFields - field
-                                }
-                            onPreferencesChange(preferences.copy(defaultFormFields = fields))
-                        },
-                    )
+            if (expanded) {
+                writableCalendars.forEachIndexed { index, calendar ->
+                    val duration = preferences.perCalendarEventDuration[calendar.id]
+                    val fallback = "Default (${formatDurationLabel(preferences.defaultEventDurationMinutes)})"
+                    SettingsDropdownRow(
+                        title = calendar.name,
+                        subtitle = calendar.owner,
+                        selectedLabel = duration?.let(::formatDurationLabel) ?: fallback,
+                        shape = groupedRowShape(index + 1, rows),
+                        leading = { CalendarColorChip(color = calendar.color) },
+                    ) { dismiss ->
+                        (listOf(null) + eventDurationOptions).forEach { minutes ->
+                            SettingsDropdownItem(
+                                label =
+                                    minutes?.let(
+                                        ::formatDurationLabel,
+                                    ) ?: fallback,
+                                selected = minutes == duration,
+                                onClick = {
+                                    dismiss()
+                                    val overrides = preferences.perCalendarEventDuration
+                                    onPreferencesChange(
+                                        preferences.copy(
+                                            perCalendarEventDuration =
+                                                if (minutes ==
+                                                    null
+                                                ) {
+                                                    overrides - calendar.id
+                                                } else {
+                                                    overrides + (calendar.id to minutes)
+                                                },
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             }
-            SettingsSwitchRow(
-                title = "Focus the title field",
-                subtitle = "Place the cursor in the title when creating an event",
-                checked = preferences.autofocusEventTitle,
-                shape = groupedRowShape(0, 1),
-                leading = { SettingsRowIcon(Icons.Default.EditCalendar) },
-                onCheckedChange = { enabled ->
-                    onPreferencesChange(preferences.copy(autofocusEventTitle = enabled))
-                },
-            )
         }
     }
 }
@@ -1345,11 +1430,31 @@ private fun SyncAndNotificationsSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsDropdownRow(
+                title = "Default reminder",
+                subtitle = "For new timed events",
+                shape = groupedRowShape(0, 1),
+                selectedLabel = preferences.defaultReminder?.let(::formatReminderLeadTime) ?: "None",
+            ) { dismiss ->
+                listOf(null, 0, 10, 30, 60, 1440).forEach { minutes ->
+                    SettingsDropdownItem(
+                        label =
+                            minutes?.let(
+                                ::formatReminderLeadTime,
+                            ) ?: "None",
+                        selected = minutes == preferences.defaultReminder,
+                        onClick = {
+                            dismiss()
+                            onPreferencesChange(preferences.copy(defaultReminder = minutes))
+                        },
+                    )
+                }
+            }
             SectionLabel("CalDAV sync")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Surface(
                     shape = groupedRowShape(0, 4),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1465,7 +1570,8 @@ private fun CalendarsSection(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            "Turn a calendar off to hide it on this device — its events disappear from the app and it stops reminding you. Nothing is deleted, no other device is affected, and you can turn it back on here anytime.",
+            "Turn a calendar off to hide it on this device. Nothing is deleted, no other device is affected, " +
+                "and you can turn it back on here anytime.",
             style = MaterialTheme.typography.bodyMedium,
             color = MutedInk,
             modifier = Modifier.padding(horizontal = 4.dp),
@@ -1480,15 +1586,6 @@ private fun CalendarsSection(
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SectionLabel("Synced calendars")
-                    Text(
-                        "These come from accounts on your device. Turning one off only hides it in Calendula Desktop.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedInk,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
                 calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                     key(owner) {
                         CalendarAccountGroup(
@@ -1545,7 +1642,7 @@ private fun CalendarAccountGroup(
             MorphPressSurface(
                 onClick = { collapsed = !collapsed },
                 shape = groupedRowShape(0, if (collapsed) 1 else items.size + 1),
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1553,7 +1650,7 @@ private fun CalendarAccountGroup(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 64.dp)
+                            .heightIn(min = CalendulaTokens.ListRowMinHeight)
                             .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1562,7 +1659,7 @@ private fun CalendarAccountGroup(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             "$owner · CalDAV",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
                             color = Ink,
                             maxLines = 1,
@@ -1570,7 +1667,7 @@ private fun CalendarAccountGroup(
                         )
                         Text(
                             summary,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MutedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1641,7 +1738,7 @@ private fun SettingsCalendarSwitchRow(
     MorphPressSurface(
         onClick = onToggle,
         shape = shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1649,7 +1746,7 @@ private fun SettingsCalendarSwitchRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = CalendulaTokens.ListRowMinHeight)
                     .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -1662,7 +1759,7 @@ private fun SettingsCalendarSwitchRow(
             Text(
                 calendar.name,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Normal,
                 color = MutedInk,
                 maxLines = 1,
@@ -1708,12 +1805,17 @@ private fun SettingsDropdownRow(
     MorphPressSurface(
         onClick = { expanded = true },
         shape = shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(
+                        min = CalendulaTokens.ListRowMinHeight,
+                    ).padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -1723,28 +1825,25 @@ private fun SettingsDropdownRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             Box {
                 FilledTonalButton(
                     onClick = { expanded = true },
-                    shape = RoundedCornerShape(16.dp),
-                    colors =
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = Ink,
-                        ),
+                    shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.height(36.dp),
+                    modifier = Modifier.widthIn(max = 154.dp).height(40.dp),
                 ) {
                     Text(
                         selectedLabel,
@@ -1805,15 +1904,18 @@ private fun SettingsSwitchRow(
     leading: (@Composable () -> Unit)? = null,
 ) {
     Surface(
+        onClick = { onCheckedChange(!checked) },
+        enabled = enabled,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                    .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 11.dp)
                     .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1824,20 +1926,20 @@ private fun SettingsSwitchRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
                     )
                 }
             }
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 enabled = enabled,
             )
         }
@@ -1857,7 +1959,7 @@ private fun SettingsActionRow(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1865,7 +1967,8 @@ private fun SettingsActionRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                    .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp)
                     .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1876,13 +1979,13 @@ private fun SettingsActionRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
                     )
                 }

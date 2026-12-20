@@ -14,13 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -29,7 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -52,7 +47,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.cresol.calendula.core.domain.CalendarEvent
@@ -83,7 +77,6 @@ internal fun BackupScreen(
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
     var busy by remember { mutableStateOf(false) }
     var showIntervalDialog by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<ParsedRestore?>(null) }
@@ -110,209 +103,174 @@ internal fun BackupScreen(
         color = MaterialTheme.colorScheme.background,
     ) {
         Box(Modifier.fillMaxSize()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .padding(bottom = 96.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(
-                    modifier =
-                        Modifier
-                            .widthIn(max = 720.dp)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(64.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Ink,
-                            )
-                        }
-                    }
-                    Text(
-                        "Backup & restore",
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Normal,
-                        color = Ink,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "Synced calendars live on your CalDAV server, so export them to an .ics file to keep a local copy.",
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MutedInk,
-                    )
-                    Spacer(Modifier.height(16.dp))
+            SettingsPageScaffold(title = "Backup & restore", onBack = onBack) {
+                Text(
+                    "Export your synced calendars to an .ics file.",
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedInk,
+                )
+                Spacer(Modifier.height(20.dp))
 
-                    val autoEnabled = preferences.autoBackupEnabled
-                    val totalRows = if (autoEnabled) 5 else 3
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        BackupRow(
-                            title = "Export as .ics file",
-                            shape = groupedRowShape(0, totalRows),
-                            enabled = !busy,
-                            leading = { BackupIcon(Icons.Default.FileDownload) },
-                            onClick = {
-                                if (busy) return@BackupRow
-                                scope.launch {
-                                    busy = true
-                                    val result = runCatching { onExportBackup() }
-                                    busy = false
-                                    result
-                                        .onSuccess { message -> if (message != null) notify(message) }
-                                        .onFailure { failure ->
-                                            notify(failure.message?.take(120) ?: "Couldn't export the backup.")
+                val autoEnabled = preferences.autoBackupEnabled
+                val totalRows = if (autoEnabled) 5 else 3
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BackupRow(
+                        title = "Export as .ics file",
+                        shape = groupedRowShape(0, totalRows),
+                        enabled = !busy,
+                        leading = { BackupIcon(Icons.Default.FileDownload) },
+                        onClick = {
+                            if (busy) return@BackupRow
+                            scope.launch {
+                                busy = true
+                                val result = runCatching { onExportBackup() }
+                                busy = false
+                                result
+                                    .onSuccess { message -> if (message != null) notify(message) }
+                                    .onFailure { failure ->
+                                        notify(failure.message?.take(120) ?: "Couldn't export the backup.")
+                                    }
+                            }
+                        },
+                    )
+                    BackupRow(
+                        title = "Restore from .ics file",
+                        subtitle = "Import events from a backup or another calendar app.",
+                        shape = groupedRowShape(1, totalRows),
+                        enabled = !busy,
+                        leading = { BackupIcon(Icons.Default.FileUpload) },
+                        onClick = {
+                            if (busy) return@BackupRow
+                            if (writableCalendars.isEmpty()) {
+                                notify("No writable calendar can receive the imported events.")
+                                return@BackupRow
+                            }
+                            scope.launch {
+                                busy = true
+                                val result =
+                                    runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            val path =
+                                                XdgFilePortal.openFile(
+                                                    title = "Restore backup (.ics)",
+                                                    initialDirectory = Path.of(System.getProperty("user.home")),
+                                                ) ?: return@withContext null
+                                            ParsedRestore(
+                                                fileName = path.fileName?.toString() ?: "backup.ics",
+                                                events = CalendarBackup.parseBackupFile(path),
+                                            )
                                         }
-                                }
-                            },
-                        )
+                                    }
+                                busy = false
+                                result
+                                    .onSuccess { parsed ->
+                                        when {
+                                            parsed == null -> Unit
+                                            parsed.events.isEmpty() -> notify("No events found in this file.")
+                                            else -> {
+                                                val target =
+                                                    defaultTargetCalendarId?.takeIf { id ->
+                                                        writableCalendars.any { it.id == id }
+                                                    } ?: writableCalendars.firstOrNull()?.id
+                                                if (target == null) {
+                                                    notify("No writable calendar can receive the imported events.")
+                                                } else {
+                                                    pendingRestore = parsed
+                                                    selectedTargetId = target
+                                                }
+                                            }
+                                        }
+                                    }.onFailure { failure ->
+                                        notify(failure.message?.take(120) ?: "Couldn't read this file.")
+                                    }
+                            }
+                        },
+                    )
+                    BackupRow(
+                        title = "Automatic backup",
+                        subtitle = "Periodically export your synced calendars to a folder as an .ics file.",
+                        shape = groupedRowShape(2, totalRows),
+                        enabled = !busy,
+                        leading = { BackupIcon(Icons.Default.Schedule) },
+                        trailing = {
+                            Switch(
+                                checked = autoEnabled,
+                                onCheckedChange = { checked ->
+                                    onPreferencesChange(preferences.copy(autoBackupEnabled = checked))
+                                },
+                                enabled = !busy,
+                            )
+                        },
+                        onClick = {
+                            if (!busy) {
+                                onPreferencesChange(preferences.copy(autoBackupEnabled = !autoEnabled))
+                            }
+                        },
+                    )
+                    if (autoEnabled) {
+                        val folder = preferences.autoBackupFolder
                         BackupRow(
-                            title = "Restore from .ics file",
-                            subtitle = "Import events from a backup or another calendar app.",
-                            shape = groupedRowShape(1, totalRows),
+                            title = "Backup folder",
+                            subtitle = folder ?: "Choose a folder",
+                            shape = groupedRowShape(3, totalRows),
                             enabled = !busy,
-                            leading = { BackupIcon(Icons.Default.FileUpload) },
                             onClick = {
-                                if (busy) return@BackupRow
-                                if (writableCalendars.isEmpty()) {
-                                    notify("No writable calendar can receive the imported events.")
-                                    return@BackupRow
-                                }
+                                if (busy || pendingRestore != null || showIntervalDialog) return@BackupRow
                                 scope.launch {
                                     busy = true
-                                    val result =
+                                    val chosen =
                                         runCatching {
                                             withContext(Dispatchers.IO) {
-                                                val path =
-                                                    XdgFilePortal.openFile(
-                                                        title = "Restore backup (.ics)",
-                                                        initialDirectory = Path.of(System.getProperty("user.home")),
-                                                    ) ?: return@withContext null
-                                                ParsedRestore(
-                                                    fileName = path.fileName?.toString() ?: "backup.ics",
-                                                    events = CalendarBackup.parseBackupFile(path),
+                                                XdgFilePortal.chooseFolder(
+                                                    title = "Choose backup folder",
+                                                    initialDirectory =
+                                                        folder
+                                                            ?.let { runCatching { Path.of(it) }.getOrNull() }
+                                                            ?.takeIf {
+                                                                java.nio.file.Files
+                                                                    .isDirectory(it)
+                                                            }
+                                                            ?: Path.of(System.getProperty("user.home")),
                                                 )
                                             }
                                         }
                                     busy = false
-                                    result
-                                        .onSuccess { parsed ->
-                                            when {
-                                                parsed == null -> Unit
-                                                parsed.events.isEmpty() -> notify("No events found in this file.")
-                                                else -> {
-                                                    val target =
-                                                        defaultTargetCalendarId?.takeIf { id ->
-                                                            writableCalendars.any { it.id == id }
-                                                        } ?: writableCalendars.firstOrNull()?.id
-                                                    if (target == null) {
-                                                        notify("No writable calendar can receive the imported events.")
-                                                    } else {
-                                                        pendingRestore = parsed
-                                                        selectedTargetId = target
-                                                    }
-                                                }
+                                    chosen
+                                        .onSuccess { path ->
+                                            if (path != null) {
+                                                onPreferencesChange(
+                                                    preferences.copy(autoBackupFolder = path.toAbsolutePath().toString()),
+                                                )
                                             }
                                         }.onFailure { failure ->
-                                            notify(failure.message?.take(120) ?: "Couldn't read this file.")
+                                            notify(failure.message?.take(120) ?: "Couldn't choose that folder.")
                                         }
                                 }
                             },
                         )
                         BackupRow(
-                            title = "Automatic backup",
-                            subtitle = "Periodically export your synced calendars to a folder as an .ics file.",
-                            shape = groupedRowShape(2, totalRows),
+                            title = "Interval",
+                            subtitle = backupIntervalLabel(preferences.autoBackupIntervalMinutes),
+                            shape = groupedRowShape(4, totalRows),
                             enabled = !busy,
-                            leading = { BackupIcon(Icons.Default.Schedule) },
-                            trailing = {
-                                Switch(
-                                    checked = autoEnabled,
-                                    onCheckedChange = { checked ->
-                                        onPreferencesChange(preferences.copy(autoBackupEnabled = checked))
-                                    },
-                                    enabled = !busy,
+                            onClick = { if (!busy) showIntervalDialog = true },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (folder.isNullOrBlank()) {
+                                "Choose a folder to start automatic backups."
+                            } else {
+                                autoBackupStatusText(
+                                    lastRunMillis = preferences.autoBackupLastRunMillis,
+                                    lastSuccess = preferences.autoBackupLastSuccess,
+                                    nowMillis = nowMillis,
                                 )
                             },
-                            onClick = {
-                                if (!busy) {
-                                    onPreferencesChange(preferences.copy(autoBackupEnabled = !autoEnabled))
-                                }
-                            },
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedInk,
                         )
-                        if (autoEnabled) {
-                            val folder = preferences.autoBackupFolder
-                            BackupRow(
-                                title = "Backup folder",
-                                subtitle = folder ?: "Choose a folder",
-                                shape = groupedRowShape(3, totalRows),
-                                enabled = !busy,
-                                onClick = {
-                                    if (busy || pendingRestore != null || showIntervalDialog) return@BackupRow
-                                    scope.launch {
-                                        busy = true
-                                        val chosen =
-                                            runCatching {
-                                                withContext(Dispatchers.IO) {
-                                                    XdgFilePortal.chooseFolder(
-                                                        title = "Choose backup folder",
-                                                        initialDirectory =
-                                                            folder
-                                                                ?.let { runCatching { Path.of(it) }.getOrNull() }
-                                                                ?.takeIf {
-                                                                    java.nio.file.Files
-                                                                        .isDirectory(it)
-                                                                }
-                                                                ?: Path.of(System.getProperty("user.home")),
-                                                    )
-                                                }
-                                            }
-                                        busy = false
-                                        chosen
-                                            .onSuccess { path ->
-                                                if (path != null) {
-                                                    onPreferencesChange(
-                                                        preferences.copy(autoBackupFolder = path.toAbsolutePath().toString()),
-                                                    )
-                                                }
-                                            }.onFailure { failure ->
-                                                notify(failure.message?.take(120) ?: "Couldn't choose that folder.")
-                                            }
-                                    }
-                                },
-                            )
-                            BackupRow(
-                                title = "Interval",
-                                subtitle = backupIntervalLabel(preferences.autoBackupIntervalMinutes),
-                                shape = groupedRowShape(4, totalRows),
-                                enabled = !busy,
-                                onClick = { if (!busy) showIntervalDialog = true },
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (folder.isNullOrBlank()) {
-                                    "Choose a folder to start automatic backups."
-                                } else {
-                                    autoBackupStatusText(
-                                        lastRunMillis = preferences.autoBackupLastRunMillis,
-                                        lastSuccess = preferences.autoBackupLastSuccess,
-                                        nowMillis = nowMillis,
-                                    )
-                                },
-                                modifier = Modifier.padding(horizontal = 4.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedInk,
-                            )
-                        }
                     }
                 }
             }
@@ -393,7 +351,7 @@ private fun BackupRow(
         onClick = onClick,
         enabled = enabled,
         shape = shape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -401,7 +359,7 @@ private fun BackupRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 64.dp)
+                    .heightIn(min = CalendulaTokens.ListRowMinHeight)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
                     .alpha(if (enabled) 1f else 0.55f),
             verticalAlignment = Alignment.CenterVertically,
@@ -411,8 +369,7 @@ private fun BackupRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -420,7 +377,7 @@ private fun BackupRow(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         subtitle,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

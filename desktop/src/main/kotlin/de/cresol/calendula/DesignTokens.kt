@@ -33,7 +33,8 @@ internal object CalendulaTokens {
     val MonthEventRowHeight = 18.dp
     val MonthDayNumberHeight = 22.dp
     val MonthWeekRowHeight = 112.dp
-    val AgendaRowMinHeight = 72.dp
+    val ListRowMinHeight = 72.dp
+    val AgendaRowMinHeight = ListRowMinHeight
     val EventListTitleSize = 16.sp
     val EventListSubtitleSize = 14.sp
     val DateSlotSize = 28.dp
@@ -117,7 +118,7 @@ private val JetBrainsMonoFontFamily: FontFamily =
         ResourceFont("fonts/JetBrainsMono-Bold.ttf", FontWeight.Bold),
     )
 
-private fun AppFont.fontFamily(): FontFamily =
+internal fun AppFont.fontFamily(): FontFamily =
     when (this) {
         AppFont.SYSTEM -> CalendulaFontFamily
         AppFont.ATKINSON -> AtkinsonFontFamily

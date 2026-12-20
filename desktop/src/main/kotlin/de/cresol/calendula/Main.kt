@@ -1443,6 +1443,7 @@ internal fun CalendulaApp(
                     calendarId = targetCalendarId,
                     title = "",
                     schedule = EventSchedule.Timed(start, end),
+                    reminderMinutes = preferences.defaultReminder?.let { listOf(it) },
                 ).toCalendarEntry().copy(isUnsavedDraft = true)
             } else {
                 val targetCalendarId =
@@ -2044,7 +2045,7 @@ internal fun CalendulaApp(
                                     verticalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     AnimatedVisibility(
-                                        visible = awayFromToday,
+                                        visible = awayFromToday && !preferences.toolbarToday,
                                         enter = scaleIn(fabScaleSpec) + fadeIn(effectsSpec),
                                         exit = scaleOut(fabScaleSpec) + fadeOut(effectsSpec),
                                     ) {

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -183,6 +184,11 @@ internal fun TopBar(
                                 tint = MutedInk,
                             )
                         }
+                    }
+                }
+                if (preferences.toolbarToday) {
+                    IconButton(onClick = { onSelectDate(LocalDate.now()) }) {
+                        Icon(Icons.Default.Today, contentDescription = "Today", tint = MutedInk)
                     }
                 }
                 IconButton(onClick = onSearch) {

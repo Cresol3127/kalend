@@ -129,6 +129,8 @@ internal enum class MoreFieldKind(
     val title: String,
     val icon: ImageVector,
 ) {
+    LOCATION("Location", Icons.Default.Place),
+    DESCRIPTION("Description", Icons.AutoMirrored.Filled.Notes),
     TIME_ZONE("Time zone", Icons.Default.Public),
     REMINDERS("Reminders", Icons.Default.Notifications),
     RECURRENCE("Recurrence", Icons.Default.Repeat),
@@ -633,7 +635,24 @@ internal fun Inspector(
                                                     )
                                                     Switch(
                                                         checked = draft.isAllDay,
-                                                        onCheckedChange = { draft = draft.copy(isAllDay = it) },
+                                                        onCheckedChange = { allDay ->
+                                                            val default = listOfNotNull(preferences.defaultReminder)
+                                                            val switchDefault =
+                                                                event.isUnsavedDraft &&
+                                                                    draft.reminderMinutes == if (allDay) default else emptyList<Int>()
+                                                            draft =
+                                                                draft.copy(
+                                                                    isAllDay = allDay,
+                                                                    reminderMinutes =
+                                                                        if (!switchDefault) {
+                                                                            draft.reminderMinutes
+                                                                        } else if (allDay) {
+                                                                            emptyList()
+                                                                        } else {
+                                                                            default
+                                                                        },
+                                                                )
+                                                        },
                                                         modifier = Modifier.semantics { contentDescription = "All-day event" },
                                                         enabled = !saving && scheduleEditable,
                                                     )
@@ -797,54 +816,61 @@ internal fun Inspector(
                                                     onClick = { subScreen = EditorSubScreen.TimeZonePicker },
                                                 )
                                             }
-// 3. Location Card
-                                            GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                                ) {
-                                                    Icon(
-                                                        Icons.Default.Place,
-                                                        contentDescription = null,
-                                                        tint = MutedInk,
-                                                        modifier = Modifier.size(24.dp),
-                                                    )
-                                                    InlineTextField(
-                                                        value = draft.location,
-                                                        onValueChange = { draft = draft.copy(location = it) },
-                                                        placeholder = "Location",
-                                                        singleLine = true,
-                                                        enabled = !saving,
-                                                        modifier = Modifier.weight(1f).heightIn(min = 32.dp),
-                                                    )
+                                            if (preferences.showLocation ||
+                                                !event.isUnsavedDraft ||
+                                                draft.location.isNotBlank() ||
+                                                MoreFieldKind.LOCATION in revealedFields
+                                            ) {
+                                                GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Place,
+                                                            contentDescription = null,
+                                                            tint = MutedInk,
+                                                            modifier = Modifier.size(24.dp),
+                                                        )
+                                                        InlineTextField(
+                                                            value = draft.location,
+                                                            onValueChange = { draft = draft.copy(location = it) },
+                                                            placeholder = "Location",
+                                                            singleLine = true,
+                                                            enabled = !saving,
+                                                            modifier = Modifier.weight(1f).heightIn(min = 32.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
-
-                                            // 4. Description Card
-                                            GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
-                                                Row(
-                                                    verticalAlignment = Alignment.Top,
-                                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                                ) {
-                                                    Icon(
-                                                        Icons.AutoMirrored.Filled.Notes,
-                                                        contentDescription = null,
-                                                        tint = MutedInk,
-                                                        modifier = Modifier.size(24.dp).padding(top = 2.dp),
-                                                    )
-                                                    InlineTextField(
-                                                        value = draft.description,
-                                                        onValueChange = { draft = draft.copy(description = it) },
-                                                        placeholder = "Description",
-                                                        minLines = 3,
-                                                        singleLine = false,
-                                                        enabled = !saving,
-                                                        modifier = Modifier.weight(1f).heightIn(min = 80.dp),
-                                                    )
+                                            if (preferences.showDescription ||
+                                                !event.isUnsavedDraft ||
+                                                draft.description.isNotBlank() ||
+                                                MoreFieldKind.DESCRIPTION in revealedFields
+                                            ) {
+                                                GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.Top,
+                                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                                    ) {
+                                                        Icon(
+                                                            Icons.AutoMirrored.Filled.Notes,
+                                                            contentDescription = null,
+                                                            tint = MutedInk,
+                                                            modifier = Modifier.size(24.dp).padding(top = 2.dp),
+                                                        )
+                                                        InlineTextField(
+                                                            value = draft.description,
+                                                            onValueChange = { draft = draft.copy(description = it) },
+                                                            placeholder = "Description",
+                                                            minLines = 3,
+                                                            singleLine = false,
+                                                            enabled = !saving,
+                                                            modifier = Modifier.weight(1f).heightIn(min = 80.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
-
-                                            // 5. Revealed/Populated More Fields Cards
                                             if (MoreFieldKind.REMINDERS in revealedFields || draft.reminderMinutes.isNotEmpty()) {
                                                 EditorChoice(
                                                     icon = Icons.Default.Notifications,
@@ -1752,7 +1778,13 @@ private fun EditorMoreFieldsMenuPane(
     recurrenceEditable: Boolean,
     onSelectField: (MoreFieldKind) -> Unit,
 ) {
-    val fields = MoreFieldKind.entries.sortedBy { it == MoreFieldKind.STATUS }
+    val preferences = LocalCalendulaPreferences.current
+    val fields =
+        MoreFieldKind.entries
+            .filterNot {
+                (it == MoreFieldKind.LOCATION && preferences.showLocation) ||
+                    (it == MoreFieldKind.DESCRIPTION && preferences.showDescription)
+            }.sortedBy { it == MoreFieldKind.STATUS }
     val scrollState = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -1770,6 +1802,7 @@ private fun EditorMoreFieldsMenuPane(
                 fields.forEachIndexed { index, field ->
                     val subtitle =
                         when (field) {
+                            MoreFieldKind.LOCATION, MoreFieldKind.DESCRIPTION -> null
                             MoreFieldKind.TIME_ZONE ->
                                 if (draft.timeKind == EventTimeKind.FLOATING) {
                                     "Floating"

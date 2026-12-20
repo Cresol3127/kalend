@@ -19,7 +19,7 @@ internal enum class WeekStartOption(
     val label: String,
     val dayOfWeek: DayOfWeek?,
 ) {
-    SYSTEM("System default", null),
+    SYSTEM("Automatic", null),
     MONDAY("Monday", DayOfWeek.MONDAY),
     SATURDAY("Saturday", DayOfWeek.SATURDAY),
     SUNDAY("Sunday", DayOfWeek.SUNDAY),
@@ -29,7 +29,7 @@ internal enum class TimeFormatOption(
     val label: String,
     val use24Hour: Boolean?,
 ) {
-    SYSTEM("System default", null),
+    SYSTEM("Automatic", null),
     TWELVE_HOUR("12-hour", false),
     TWENTY_FOUR_HOUR("24-hour", true),
 }
@@ -218,6 +218,11 @@ internal data class CalendulaPreferences(
     val monthViewStyle: MonthViewStyle = MonthViewStyle.SPLIT,
     val showWeekNumbers: Boolean = false,
     val showMonthStartTimes: Boolean = true,
+    val toolbarToday: Boolean = false,
+    val agendaRangeBar: Boolean = true,
+    val showLocation: Boolean = true,
+    val showDescription: Boolean = true,
+    val defaultReminder: Int? = null,
     val dimCompletedEvents: Boolean = false,
     val tapOpensEditor: Boolean = false,
     val pastEventDisplay: PastEventDisplay = PastEventDisplay.SHOW,
@@ -316,6 +321,11 @@ internal class DesktopPreferencesStore(
                     KEY_SHOW_WEEK_NUMBERS,
                     defaults.showWeekNumbers,
                 ),
+            toolbarToday = preferences.getBoolean(KEY_TOOLBAR_TODAY, defaults.toolbarToday),
+            agendaRangeBar = preferences.getBoolean(KEY_AGENDA_RANGE_BAR, defaults.agendaRangeBar),
+            showLocation = preferences.getBoolean(KEY_LOCATION, defaults.showLocation),
+            showDescription = preferences.getBoolean(KEY_DESCRIPTION, defaults.showDescription),
+            defaultReminder = preferences.getInt(KEY_DEFAULT_REMINDER, -1).takeIf { it >= 0 },
             showMonthStartTimes =
                 preferences.getBoolean(
                     KEY_SHOW_MONTH_START_TIMES,
@@ -465,6 +475,11 @@ internal class DesktopPreferencesStore(
             preferences.put(KEY_MONTH_VIEW_STYLE, value.monthViewStyle.name)
             preferences.putBoolean(KEY_SHOW_WEEK_NUMBERS, value.showWeekNumbers)
             preferences.putBoolean(KEY_SHOW_MONTH_START_TIMES, value.showMonthStartTimes)
+            preferences.putBoolean(KEY_TOOLBAR_TODAY, value.toolbarToday)
+            preferences.putBoolean(KEY_AGENDA_RANGE_BAR, value.agendaRangeBar)
+            preferences.putBoolean(KEY_LOCATION, value.showLocation)
+            preferences.putBoolean(KEY_DESCRIPTION, value.showDescription)
+            preferences.putInt(KEY_DEFAULT_REMINDER, value.defaultReminder ?: -1)
             preferences.putBoolean(KEY_DIM_COMPLETED_EVENTS, value.dimCompletedEvents)
             preferences.putBoolean(KEY_TAP_OPENS_EDITOR, value.tapOpensEditor)
             preferences.put(KEY_PAST_EVENT_DISPLAY, value.pastEventDisplay.name)
@@ -543,6 +558,11 @@ internal class DesktopPreferencesStore(
         const val KEY_MONTH_VIEW_STYLE = "month-view-style"
         const val KEY_SHOW_WEEK_NUMBERS = "show-week-numbers"
         const val KEY_SHOW_MONTH_START_TIMES = "show-month-start-times"
+        const val KEY_TOOLBAR_TODAY = "toolbar-today"
+        const val KEY_AGENDA_RANGE_BAR = "agenda-range-bar"
+        const val KEY_LOCATION = "show-location"
+        const val KEY_DESCRIPTION = "show-description"
+        const val KEY_DEFAULT_REMINDER = "default-reminder-minutes"
         const val KEY_DIM_COMPLETED_EVENTS = "dim-completed-events"
         const val KEY_TAP_OPENS_EDITOR = "tap-opens-editor"
         const val KEY_PAST_EVENT_DISPLAY = "past-event-display"

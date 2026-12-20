@@ -325,6 +325,7 @@ private fun AgendaRangeHeader(
     activeRangeLabel: String,
     onOpenRangePicker: (() -> Unit)?,
 ) {
+    if (!LocalCalendulaPreferences.current.agendaRangeBar) return
     Row(
         modifier =
             Modifier
