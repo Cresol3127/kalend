@@ -57,6 +57,7 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -246,10 +247,6 @@ internal fun Inspector(
                 subScreen = EditorSubScreen.Form
             }
 
-            RegisterOverlayDismiss(visible = editing && subScreen != EditorSubScreen.Form) {
-                stepBackSubScreen()
-            }
-
             // Closing an editor that holds edits asks first, as on the phone.
             var confirmDiscard by remember(event.id) { mutableStateOf(false) }
 
@@ -274,6 +271,17 @@ internal fun Inspector(
                     saveError = null
                 } else {
                     onClose()
+                }
+            }
+
+            RegisterOverlayDismiss(visible = editing) {
+                when {
+                    pickStartDate -> pickStartDate = false
+                    pickEndDate -> pickEndDate = false
+                    pickStartTime -> pickStartTime = false
+                    pickEndTime -> pickEndTime = false
+                    subScreen != EditorSubScreen.Form -> stepBackSubScreen()
+                    else -> cancelEditing()
                 }
             }
 
@@ -1328,13 +1336,12 @@ internal fun Inspector(
                             if (event.isUnsavedDraft) {
                                 "This new event has not been saved."
                             } else {
-                                "This will queue the event for deletion from its calendar."
+                                "The event is removed from your calendar and from every device it syncs to."
                             },
                         )
                     },
                     confirmButton = {
-                        DangerHoverButton(
-                            label = "Delete",
+                        TextButton(
                             enabled = !saving,
                             onClick = {
                                 scope.launch {
@@ -1352,14 +1359,14 @@ internal fun Inspector(
                                     }
                                 }
                             },
-                        )
+                        ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                     },
                     dismissButton = {
                         TextButton(
                             onClick = { confirmDeleteEvent = false },
                             enabled = !saving,
                         ) {
-                            Text("Keep event")
+                            Text("Cancel")
                         }
                     },
                 )
@@ -1879,26 +1886,13 @@ private fun EditorTimeZonePickerPane(
     onSelect: (EventTimeKind, String?) -> Unit,
 ) {
     var search by remember { mutableStateOf("") }
+    val deviceZone = ZoneId.systemDefault()
     val allZones = remember { ZoneId.getAvailableZoneIds().sorted() }
+    val now = remember { java.time.Instant.now() }
     val filtered =
         remember(search, allZones) {
             val needle = search.trim()
-            if (needle.isEmpty()) {
-                val common =
-                    listOf(
-                        ZoneId.systemDefault().id,
-                        "UTC",
-                        "Europe/Berlin",
-                        "Europe/London",
-                        "America/New_York",
-                        "America/Los_Angeles",
-                        "Asia/Kolkata",
-                        "Asia/Tokyo",
-                    ).distinct()
-                (common + allZones).distinct()
-            } else {
-                allZones.filter { it.contains(needle, ignoreCase = true) }
-            }
+            allZones.filter { it.replace('_', ' ').contains(needle.replace('_', ' '), ignoreCase = true) }
         }
     val listState = rememberLazyListState()
     Column(
@@ -1909,33 +1903,52 @@ private fun EditorTimeZonePickerPane(
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                label = { Text("Search time zones") },
+                placeholder = { Text("Search time zones") },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                shape = CircleShape,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            MorphPressSurface(
-                onClick = { onSelect(EventTimeKind.FLOATING, null) },
-                shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Floating (local wall time)", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    if (timeKind == EventTimeKind.FLOATING) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
+                    item {
+                        val selected = timeKind == EventTimeKind.ZONED && timeZoneId == deviceZone.id
+                        MorphPressSurface(
+                            onClick = { onSelect(EventTimeKind.ZONED, deviceZone.id) },
+                            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+                            containerColor =
+                                if (selected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.heightIn(min = CalendulaTokens.ListRowMinHeight).padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Default.Public, null)
+                                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                                    Text("Device time zone", style = MaterialTheme.typography.bodyLarge)
+                                    Text(deviceZone.id, style = MaterialTheme.typography.bodyMedium, color = MutedInk)
+                                }
+                                if (selected) Icon(Icons.Default.Check, null)
+                            }
+                        }
+                    }
+                    if (search.isBlank() || "floating".contains(search, ignoreCase = true)) {
+                        item {
+                            TextButton(onClick = { onSelect(EventTimeKind.FLOATING, null) }) {
+                                if (timeKind == EventTimeKind.FLOATING) Icon(Icons.Default.Check, null)
+                                Text("Floating (local wall time)")
+                            }
+                        }
+                    }
                     itemsIndexed(filtered, key = { _, z -> z }) { index, zone ->
                         val selected = timeKind == EventTimeKind.ZONED && zone == timeZoneId
                         MorphPressSurface(
@@ -1946,10 +1959,19 @@ private fun EditorTimeZonePickerPane(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier.heightIn(min = CalendulaTokens.ListRowMinHeight).padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(zone, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                Column(Modifier.weight(1f)) {
+                                    Text(zone.replace('_', ' '), style = MaterialTheme.typography.bodyLarge)
+                                    val offset =
+                                        ZoneId
+                                            .of(zone)
+                                            .rules
+                                            .getOffset(now)
+                                            .id
+                                    Text("GMT" + offset.removeSuffix("Z"), style = MaterialTheme.typography.bodyMedium, color = MutedInk)
+                                }
                                 if (selected) {
                                     Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 }
@@ -2010,27 +2032,13 @@ private fun EditorColorPickerPane(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MorphPressSurface(
-                onClick = { onSelect(null) },
-                shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Calendar default", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    if (selectedArgb == null) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
+            if (selectedArgb != null) {
+                TextButton(onClick = { onSelect(null) }) { Text("Calendar default") }
             }
-            GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
+            Box(Modifier.fillMaxWidth()) {
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     CalendulaCalendarPalette.all.forEach { swatch ->
                         val argb = swatch.toArgb()

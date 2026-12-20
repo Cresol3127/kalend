@@ -21,6 +21,10 @@ internal enum class WeekStartOption(
 ) {
     SYSTEM("Automatic", null),
     MONDAY("Monday", DayOfWeek.MONDAY),
+    TUESDAY("Tuesday", DayOfWeek.TUESDAY),
+    WEDNESDAY("Wednesday", DayOfWeek.WEDNESDAY),
+    THURSDAY("Thursday", DayOfWeek.THURSDAY),
+    FRIDAY("Friday", DayOfWeek.FRIDAY),
     SATURDAY("Saturday", DayOfWeek.SATURDAY),
     SUNDAY("Sunday", DayOfWeek.SUNDAY),
 }

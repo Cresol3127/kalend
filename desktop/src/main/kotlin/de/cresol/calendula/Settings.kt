@@ -202,7 +202,7 @@ internal fun SettingsScreen(
         if (showingRangePicker) {
             AgendaRangePickerScreen(
                 title = "Agenda range",
-                description = "Default span shown when you open Agenda.",
+                description = "How far ahead the Agenda screen lists events.",
                 selected = preferences.agendaRange,
                 weekStart = preferences.weekStartDay(),
                 onSelect = { chosen ->
@@ -1065,10 +1065,10 @@ private fun ViewsSection(
                 SettingsDropdownRow(
                     "Tapping an event opens",
                     "Choose what opens first",
-                    if (preferences.tapOpensEditor) "Editor" else "Details",
+                    if (preferences.tapOpensEditor) "Edit form" else "Details",
                     groupedRowShape(0, 2),
                 ) { dismiss ->
-                    listOf("Details", "Editor").forEachIndexed { index, label ->
+                    listOf("Details", "Edit form").forEachIndexed { index, label ->
                         SettingsDropdownItem(label, preferences.tapOpensEditor == (index == 1)) {
                             dismiss()
                             onPreferencesChange(preferences.copy(tapOpensEditor = index == 1))
