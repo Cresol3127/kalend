@@ -5,18 +5,20 @@ visual language of [Calendula for Android](https://codeberg.org/jlmakiola/calend
 This is an independent desktop reimplementation; it is not an Android build or
 an official upstream project.
 
-**Status: early development.** The desktop app loads a local SQLite cache and
-can manually discover/read CalDAV calendars and flush queued changes. It still
-falls back to sample events when no cache is available. Sync defaults to
+**Status: active development.** The desktop app loads a local SQLite cache,
+syncs CalDAV collections automatically (pushing edits/creates/deletes
+immediately and polling every 30 seconds), and falls back to sample events when
+no cache or server connection is available. Sync defaults to
 `http://127.0.0.1:5232`; set `CALENDULA_CALDAV_URL` to another server origin if
 needed. Account settings and HTTP Basic authentication are available; passwords
 are stored in the Linux Secret Service. A basic event editor supports title,
-date/time, all-day, calendar, location, and notes. The week and day grids place
-events by their actual minutes and separate overlapping events into lanes. The
-layout adapts to narrow windows, and the slate-blue theme and calendar swatches
-follow the pinned Android reference. OAuth, scheduled background sync, reminders,
-and recurrence editing remain future work. Do not use this build as the only copy
-of important calendar data.
+date/time, all-day, calendar, location, and notes, while recurring events expand
+across calendar views. The week and day grids place events by their actual
+minutes and separate overlapping events into lanes. The layout adapts to narrow
+windows, and the slate-blue theme and calendar swatches follow the pinned
+Android reference (preferring collection colors reported by the server). OAuth,
+recurrence rule editing, and `VALARM` reminders remain future work. Do not use
+this build as the only copy of important calendar data without backups.
 
 There is no published release: this is a single local repository. Packaged
 builds are single-file AppImages, built locally for the author's dotfiles
@@ -24,7 +26,7 @@ repository.
 
 ## Goals
 
-- Preserve Calendula's calm, colorful calendar-first workflow while using the
+- Preserve Calendula Desktop's calm, colorful calendar-first workflow while using the
   available width of a laptop.
 - Preserve event times and overlaps visually instead of snapping blocks to
   whole-hour slots.
@@ -75,11 +77,12 @@ Run the desktop prototype:
 Use the settings gear next to CalDAV at the bottom of the sidebar to configure a
 server origin and optional HTTP Basic credentials. Passwords are stored using
 `secret-tool` in the desktop Secret Service, never in the app database. Use the
-adjacent sync control to refresh calendars and flush queued changes. The UI only
-queues remote writes for the exact
-`/collection-root/cresol/calendula-test/` collection. Other discovered
-collections are read-only. Unencrypted HTTP is permitted only for loopback
-servers; use HTTPS for remote CalDAV connections.
+adjacent sync control to trigger an immediate refresh; saving credentials or
+editing events also syncs automatically and notifies the Quickshell Notification
+Center over IPC. Collections marked writable by the server allow full two-way
+edits, while automated integration tests remain locked to
+`/collection-root/cresol/calendula-test/`. Unencrypted HTTP is permitted only for
+loopback servers; use HTTPS for remote CalDAV connections.
 
 Choose **System (GTK)**, **Light**, or **Dark** from the Appearance control in
 the sidebar. System mode follows the desktop portal or GNOME color preference,
@@ -107,10 +110,19 @@ NixOS cannot execute AppImages directly; run
 For a manual user-local install of the unpacked app image:
 
 ```sh
-./gradlew :desktop:createDistributable
-mkdir -p ~/.local/opt
-cp -r desktop/build/compose/binaries/main/app/calendula-desktop ~/.local/opt/
+scripts/install-local.sh
+```
 
+The script builds the app image, swaps `~/.local/opt/calendula-desktop` (keeping
+a timestamped backup), and dumps an AppCDS archive next to the jars. That
+archive plus C1-only JIT roughly halves the time to a visible window; it records
+the installed jar paths, so rerun the script after every rebuild (a stale or
+missing archive only costs startup time). To install a copy without rebuilding,
+pass `--no-build`.
+
+The desktop entry and icon still need installing by hand:
+
+```sh
 install -Dm644 desktop/calendula-desktop.desktop \
   ~/.local/share/applications/calendula-desktop.desktop
 install -Dm644 desktop/icons/calendula.png \

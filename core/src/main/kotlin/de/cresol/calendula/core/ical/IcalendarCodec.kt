@@ -2,7 +2,12 @@ package de.cresol.calendula.core.ical
 
 import biweekly.Biweekly
 import biweekly.ICalendar
+import biweekly.component.VAlarm
 import biweekly.component.VEvent
+import biweekly.parameter.Related
+import biweekly.property.Attendee
+import biweekly.property.Classification
+import biweekly.property.Color
 import biweekly.property.DateEnd
 import biweekly.property.DateStart
 import biweekly.property.DurationProperty
@@ -10,11 +15,18 @@ import biweekly.property.ExceptionDates
 import biweekly.property.RawProperty
 import biweekly.property.RecurrenceId
 import biweekly.property.RecurrenceRule
+import biweekly.property.Status
+import biweekly.property.Transparency
+import biweekly.property.Trigger
 import biweekly.util.DateTimeComponents
 import biweekly.util.ICalDate
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventAvailability
 import de.cresol.calendula.core.domain.EventDateTime
+import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.EventStatus
+import de.cresol.calendula.core.domain.EventVisibility
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -57,8 +69,25 @@ class IcalendarCodec {
         }
     }
 
-    fun encode(event: CalendarEvent): String {
+    fun encode(event: CalendarEvent): String = encodeCalendar(listOf(event))
+
+    /**
+     * Encodes multiple events into a single VCALENDAR resource, preserving all
+     * supported fields and recurrence relationships. Used for full `.ics`
+     * backup files and multi-component imports.
+     */
+    fun encodeCalendar(events: List<CalendarEvent>): String {
         val calendar = ICalendar()
+        events.forEach { event ->
+            calendar.addEvent(buildEventComponent(calendar, event))
+        }
+        return calendar.write()
+    }
+
+    private fun buildEventComponent(
+        calendar: ICalendar,
+        event: CalendarEvent,
+    ): VEvent {
         val component = VEvent()
         component.setUid(event.uid)
         component.setSummary(event.title)
@@ -112,8 +141,8 @@ class IcalendarCodec {
             configureTimezone(calendar, property, exceptionDate)
         }
 
-        calendar.addEvent(component)
-        return calendar.write()
+        writeOptionalFields(component, event, preserveUnchanged = false)
+        return component
     }
 
     /**
@@ -188,6 +217,8 @@ class IcalendarCodec {
             configureTimezone(calendar, property, exceptionDate)
         }
 
+        writeOptionalFields(component, event, preserveUnchanged = true)
+
         return calendar.write()
     }
 
@@ -225,7 +256,9 @@ class IcalendarCodec {
         val uid =
             uid?.value?.takeIf(String::isNotBlank)
                 ?: throw IcalendarFormatException("VEVENT is missing UID.")
-        val title = summary?.value?.takeIf(String::isNotBlank) ?: "Untitled event"
+        // SUMMARY is optional in iCalendar; keep it blank so the UI can apply
+        // its own "(No title)" label without baking that text into the event.
+        val title = summary?.value?.trim().orEmpty()
         val exceptionDates =
             exceptionDates.flatMap { property ->
                 property.values.map { value -> value.toDomainDateTime(calendar, property) }
@@ -246,8 +279,156 @@ class IcalendarCodec {
                     property.value.toDomainDateTime(calendar, property)
                 },
             exceptionDates = exceptionDates,
+            reminderMinutes = decodeReminderMinutes().takeIf { it.isNotEmpty() },
+            availability = decodeAvailability(),
+            status = decodeStatus(),
+            visibility = decodeVisibility(),
+            colorArgb = decodeColorArgb(),
+            guests = decodeGuests().takeIf { it.isNotEmpty() },
         )
     }
+
+    private fun writeOptionalFields(
+        component: VEvent,
+        event: CalendarEvent,
+        preserveUnchanged: Boolean,
+    ) {
+        if (!preserveUnchanged || component.decodeAvailability() != event.availability) {
+            component.removeProperties(Transparency::class.java)
+            when (event.availability) {
+                EventAvailability.BUSY -> component.transparency = Transparency.opaque()
+                EventAvailability.FREE -> component.transparency = Transparency.transparent()
+                null -> Unit
+            }
+        }
+        if (!preserveUnchanged || component.decodeStatus() != event.status) {
+            component.removeProperties(Status::class.java)
+            when (event.status) {
+                EventStatus.CONFIRMED -> component.status = Status.confirmed()
+                EventStatus.TENTATIVE -> component.status = Status.tentative()
+                EventStatus.CANCELLED -> component.status = Status.cancelled()
+                null -> Unit
+            }
+        }
+        if (!preserveUnchanged || component.decodeVisibility() != event.visibility) {
+            component.removeProperties(Classification::class.java)
+            when (event.visibility) {
+                EventVisibility.PUBLIC -> component.classification = Classification.public_()
+                EventVisibility.PRIVATE -> component.classification = Classification.private_()
+                EventVisibility.CONFIDENTIAL -> component.classification = Classification.confidential()
+                null -> Unit
+            }
+        }
+        if (!preserveUnchanged || component.decodeColorArgb() != event.colorArgb) {
+            component.removeProperties(Color::class.java)
+            event.colorArgb?.let { argb ->
+                val hex = "#%06X".format(argb and 0xFFFFFF)
+                component.setColor(hex)
+            }
+        }
+        val targetReminders = event.reminderMinutes
+        if (targetReminders != null && (!preserveUnchanged || component.decodeReminderMinutes() != targetReminders)) {
+            component.removeComponents(VAlarm::class.java)
+            targetReminders
+                .filter { it >= 0 }
+                .distinct()
+                .sorted()
+                .forEach { totalMinutes ->
+                    val days = totalMinutes / (24 * 60)
+                    val hours = (totalMinutes % (24 * 60)) / 60
+                    val minutes = totalMinutes % 60
+                    val builder = ICalendarDuration.builder().prior(totalMinutes > 0)
+                    if (days > 0) builder.days(days)
+                    if (hours > 0) builder.hours(hours)
+                    if (minutes > 0 || (days == 0 && hours == 0)) builder.minutes(minutes)
+                    val trigger = Trigger(builder.build(), Related.START)
+                    component.addAlarm(VAlarm.display(trigger, event.title))
+                }
+        }
+        val targetGuests = event.guests
+        if (targetGuests != null && (!preserveUnchanged || component.decodeGuests() != targetGuests)) {
+            component.removeProperties(Attendee::class.java)
+            targetGuests
+                .filter { it.email.isNotBlank() }
+                .distinctBy { it.email.trim().lowercase() }
+                .forEach { guest ->
+                    val attendee = component.addAttendee(guest.email.trim())
+                    guest.name
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                        ?.let { attendee.commonName = it }
+                }
+        }
+    }
+
+    private fun VEvent.decodeAvailability(): EventAvailability? =
+        transparency?.let {
+            if (it.isTransparent) EventAvailability.FREE else EventAvailability.BUSY
+        }
+
+    private fun VEvent.decodeStatus(): EventStatus? =
+        when (status?.value?.trim()?.uppercase()) {
+            "CONFIRMED" -> EventStatus.CONFIRMED
+            "TENTATIVE" -> EventStatus.TENTATIVE
+            "CANCELLED" -> EventStatus.CANCELLED
+            else -> null
+        }
+
+    private fun VEvent.decodeVisibility(): EventVisibility? =
+        when (classification?.value?.trim()?.uppercase()) {
+            "PUBLIC" -> EventVisibility.PUBLIC
+            "PRIVATE" -> EventVisibility.PRIVATE
+            "CONFIDENTIAL" -> EventVisibility.CONFIDENTIAL
+            else -> null
+        }
+
+    private fun VEvent.decodeColorArgb(): Int? {
+        val raw = color?.value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        if (!raw.startsWith("#")) return null
+        val hex = raw.removePrefix("#")
+        return when (hex.length) {
+            6 -> hex.toLongOrNull(16)?.let { (0xFF000000L or it).toInt() }
+            8 -> hex.toLongOrNull(16)?.let { (0xFF000000L or (it ushr 8)).toInt() }
+            else -> null
+        }
+    }
+
+    private fun VEvent.decodeReminderMinutes(): List<Int> =
+        alarms
+            .mapNotNull { alarm ->
+                val trigger = alarm.trigger ?: return@mapNotNull null
+                val duration = trigger.duration ?: return@mapNotNull null
+                if (trigger.related != null && trigger.related != Related.START) return@mapNotNull null
+                val totalMinutes =
+                    (duration.weeks ?: 0) * 7 * 24 * 60 +
+                        (duration.days ?: 0) * 24 * 60 +
+                        (duration.hours ?: 0) * 60 +
+                        (duration.minutes ?: 0)
+                if (!duration.isPrior && totalMinutes != 0) return@mapNotNull null
+                totalMinutes.takeIf { it >= 0 }
+            }.distinct()
+            .sorted()
+
+    private fun VEvent.decodeGuests(): List<EventGuest> =
+        attendees.mapNotNull { attendee ->
+            val rawEmail =
+                attendee.email?.trim()?.takeIf(String::isNotEmpty)
+                    ?: attendee.uri
+                        ?.trim()
+                        ?.removePrefix("mailto:")
+                        ?.removePrefix("MAILTO:")
+                        ?.takeIf(String::isNotEmpty)
+                    ?: return@mapNotNull null
+            EventGuest(
+                email = rawEmail,
+                name = attendee.commonName?.trim()?.takeIf(String::isNotEmpty),
+                status =
+                    attendee.participationStatus
+                        ?.value
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty),
+            )
+        }
 
     private fun RecurrenceRule.toRfc5545Value(): String {
         val temporaryCalendar = ICalendar()

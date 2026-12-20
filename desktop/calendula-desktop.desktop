@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Calendula
+Name=Calendula Desktop
 GenericName=Calendar
 Comment=A Material 3 Expressive calendar for the Linux desktop
 Exec=calendula-desktop

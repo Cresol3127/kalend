@@ -45,18 +45,31 @@ internal data class CalendarEventColors(
     val accent: Color,
 )
 
-/** Paints the published Calendula hue directly, choosing readable foreground ink. */
+/**
+ * Paints a published Calendula hue through the upstream event-tone helper.
+ * The F-Droid build keeps the raw, vibrant containers with crisp white text,
+ * so harmonisation is disabled for containers while dark-mode surface accents
+ * raise lightness for contrast.
+ */
 internal fun calendarEventColors(
     color: Color,
     dark: Boolean,
+    harmonise: Boolean = false,
 ): CalendarEventColors {
-    val tone = eventTone(color.toArgbInt(), dark, harmonise = false)
+    val tone = eventTone(color.toArgbInt(), dark, harmonise = harmonise)
     return CalendarEventColors(
         container = colorFromArgb(tone.container),
         onContainer = colorFromArgb(tone.onContainer),
-        accent = colorFromArgb(tone.accent),
+        accent = calendarAccentColor(color, dark, harmonise),
     )
 }
+
+/** Resolves a calendar's surface accent color, lifting dark-mode lightness for contrast. */
+internal fun calendarAccentColor(
+    color: Color,
+    dark: Boolean,
+    harmonise: Boolean = false,
+): Color = colorFromArgb(eventTone(color.toArgbInt(), dark, harmonise = dark || harmonise).accent)
 
 private fun Color.toArgbInt(): Int =
     (alpha * 255f).toInt().coerceIn(0, 255).shl(24) or

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 232">
   <!-- Calendula's upstream mark on its slate launcher background. -->
-  <rect width="232" height="232" rx="66" fill="#5C6B7A"/>
-  <g transform="translate(2 8) translate(114 108) scale(0.5) translate(-114 -108)"
+  <circle cx="116" cy="116" r="116" fill="#5C6B7A"/>
+  <g transform="translate(116 116) scale(0.75) translate(-122.3 -114.8)"
      fill="none" stroke="#FAF6F0" stroke-linecap="round" stroke-linejoin="round">
     <path d="M43 69H185M185 115V63C185 48.64 173.359 37 159 37H69C54.64 37 43 48.64 43 63V153C43 167.359 54.64 179 69 179H124"
           stroke-width="12" stroke-miterlimit="12"/>

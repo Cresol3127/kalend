@@ -60,6 +60,35 @@ sealed interface EventSchedule {
     }
 }
 
+enum class EventAvailability(
+    val label: String,
+) {
+    BUSY("Busy"),
+    FREE("Free"),
+}
+
+enum class EventStatus(
+    val label: String,
+) {
+    CONFIRMED("Confirmed"),
+    TENTATIVE("Tentative"),
+    CANCELLED("Cancelled"),
+}
+
+enum class EventVisibility(
+    val label: String,
+) {
+    PUBLIC("Public"),
+    PRIVATE("Private"),
+    CONFIDENTIAL("Confidential"),
+}
+
+data class EventGuest(
+    val email: String,
+    val name: String? = null,
+    val status: String? = null,
+)
+
 data class CalendarEvent(
     val uid: String,
     val calendarId: String,
@@ -72,11 +101,16 @@ data class CalendarEvent(
     val recurrenceRule: String? = null,
     val recurrenceId: EventDateTime? = null,
     val exceptionDates: List<EventDateTime> = emptyList(),
+    val reminderMinutes: List<Int>? = null,
+    val availability: EventAvailability? = null,
+    val status: EventStatus? = null,
+    val visibility: EventVisibility? = null,
+    val colorArgb: Int? = null,
+    val guests: List<EventGuest>? = null,
 ) {
     init {
         require(uid.isNotBlank()) { "Event UID must not be blank." }
         require(calendarId.isNotBlank()) { "Calendar ID must not be blank." }
-        require(title.isNotBlank()) { "Event title must not be blank." }
         require(sequence >= 0) { "Event sequence must not be negative." }
     }
 }
@@ -103,6 +137,12 @@ data class EventEditSnapshot(
     val recurrenceRule: String?,
     val recurrenceId: EventDateTime?,
     val exceptionDates: List<EventDateTime>,
+    val reminderMinutes: List<Int>? = null,
+    val availability: EventAvailability? = null,
+    val status: EventStatus? = null,
+    val visibility: EventVisibility? = null,
+    val colorArgb: Int? = null,
+    val guests: List<EventGuest>? = null,
 ) {
     companion object {
         fun from(event: CalendarEvent) =
@@ -118,6 +158,12 @@ data class EventEditSnapshot(
                 recurrenceRule = event.recurrenceRule,
                 recurrenceId = event.recurrenceId,
                 exceptionDates = event.exceptionDates,
+                reminderMinutes = event.reminderMinutes,
+                availability = event.availability,
+                status = event.status,
+                visibility = event.visibility,
+                colorArgb = event.colorArgb,
+                guests = event.guests,
             )
     }
 
@@ -132,5 +178,11 @@ data class EventEditSnapshot(
             location == current.location &&
             recurrenceRule == current.recurrenceRule &&
             recurrenceId == current.recurrenceId &&
-            exceptionDates == current.exceptionDates
+            exceptionDates == current.exceptionDates &&
+            reminderMinutes == current.reminderMinutes &&
+            availability == current.availability &&
+            status == current.status &&
+            visibility == current.visibility &&
+            colorArgb == current.colorArgb &&
+            guests == current.guests
 }

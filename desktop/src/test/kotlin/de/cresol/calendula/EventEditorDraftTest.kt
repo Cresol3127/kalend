@@ -1,7 +1,11 @@
 package de.cresol.calendula
 
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventAvailability
+import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.EventStatus
+import de.cresol.calendula.core.domain.EventVisibility
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -131,6 +135,37 @@ class EventEditorDraftTest {
         assertEquals(source.schedule, updated.schedule)
         assertEquals(0, updated.sequence)
         assertFalse(updated.title == source.title)
+    }
+
+    @Test
+    fun `more fields propagate to event while recurrence requires recurrenceEditable`() {
+        val source = sampleEvent().copy(etag = "\"rev-1\"")
+        val draft =
+            EventEditorDraft
+                .from(source)
+                .copy(
+                    timeZoneId = "UTC",
+                    recurrenceRule = "FREQ=WEEKLY",
+                    reminderMinutes = listOf(30, 10, 10),
+                    availability = EventAvailability.FREE,
+                    status = EventStatus.TENTATIVE,
+                    visibility = EventVisibility.CONFIDENTIAL,
+                    colorArgb = 0xFF19938C.toInt(),
+                    guests = listOf(EventGuest(email = " alice@example.test ", name = " Alice ")),
+                )
+
+        val edited = draft.toEvent(source, scheduleEditable = true, calendarEditable = false, recurrenceEditable = false)
+        assertNull(edited.recurrenceRule)
+        assertEquals(listOf(10, 30), edited.reminderMinutes)
+        assertEquals(EventAvailability.FREE, edited.availability)
+        assertEquals(EventStatus.TENTATIVE, edited.status)
+        assertEquals(EventVisibility.CONFIDENTIAL, edited.visibility)
+        assertEquals(0xFF19938C.toInt(), edited.colorArgb)
+        assertEquals(listOf(EventGuest(email = "alice@example.test", name = "Alice")), edited.guests)
+        assertEquals(1, edited.sequence)
+
+        val created = draft.toEvent(source.copy(etag = null), scheduleEditable = true, calendarEditable = true, recurrenceEditable = true)
+        assertEquals("FREQ=WEEKLY", created.recurrenceRule)
     }
 
     private fun sampleEvent() =

@@ -23,8 +23,14 @@ release process, so every entry lives under `[Unreleased]`.
   outbox, including persisted retries, conflicts, and atomic acknowledgements.
 - One-shot sync engine that flushes a calendar's pending outbox and persists
   ETags, retryable HTTP failures, and HTTP 412 conflicts.
-- Desktop sidebar integration for cached events, on-demand CalDAV discovery,
-  test-collection event queueing, and manual sync.
+- Desktop CalDAV sync across writable server collections (`CollectionOnly`
+  write policy alongside `calendar-color` & privilege-set discovery), `lib-recur`
+  recurrence expansion on calendar views, automatic 30s background sync +
+  immediate push on mutation, Quickshell Notification Center IPC refresh, and
+  single-instance UNIX domain socket CLI flags (`--date`, `--new`, `--event`,
+  `--sync`).
+- Desktop sidebar integration for cached events, CalDAV discovery, event
+  queueing, and automatic/manual sync.
 - Persisted System (GTK), Light, and Dark appearance modes; System follows Linux
   desktop portal/GNOME preferences and GTK theme fallbacks.
 - In-process mock-server tests for discovery, reads, write guards, ETags,
@@ -41,6 +47,46 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Changed
 
+- Restyled the entire desktop interface to mirror Calendula for Android's Material 3
+  Expressive grammar and design tokens:
+  - Extracted desktop UI surfaces from `Main.kt` into focused modules (`Theme.kt`,
+    `DesignTokens.kt`, `AppBar.kt`, `Drawer.kt`, `WeekDay.kt`, `Month.kt`,
+    `Agenda.kt`, `Inspector.kt`, `Components.kt`, `Chrome.kt`).
+  - Bundled Apache-2.0 Roboto (`Regular`, `Medium`, `Bold` in
+    `desktop/src/main/resources/fonts/`, attributed in `NOTICE`) across all 15
+    Material 3 type roles with `0.1.sp` `labelMedium`/`labelSmall` tracking, and
+    applied dynamic-blue Light/Dark palettes (`#4C5E8B` / `#B0C6FF`) paired
+    with vibrant F-Droid-matched event swatches (`harmonise = false` by default).
+  - Replaced the persistent sidebar with an M3 navigation drawer (`16.dp` end
+    corners), `"View"` and `"Calendars"` `22.dp`/`6.dp` grouped rows with
+    account headers, `40.dp` circular `surfaceContainerHighest` glyph chips,
+    read-only lock badges, and M3 checkboxes, `"Jump to date"`, and aligned
+    appearance/CalDAV controls in the footer.
+  - Added an Android-style flat top bar with a wrap-content clickable
+    date-picker title, animated Today button/icon when today is out of view,
+    search icon, tooltips, and tonal view pill cycling Month → Week → Day → Agenda.
+  - Built a `16.dp` viewport-clipped Week/Day timeline container outside a
+    `48.dp` transparent time gutter with `2.dp` `background` column gaps, an
+    `8.dp` `secondaryContainer` week number badge, `28.dp` date slots, `20.dp`
+    multi-day all-day continuation bars, `06:39`–`22:00` initial scroll framing,
+    midnight timed-block continuation cuts, and a centered `8.dp` primary now-line.
+  - Upgraded Month view with `12.dp` rounded cells (`2.dp` gaps), `22.dp` day
+    numbers (`primary` circle on today, animated `1.5.dp` primary outline on
+    selected non-today), full-width `20.dp` event pills, and up to 5 pills plus
+    deduplicated `6.dp` colored overflow dots and `+N`.
+  - Redesigned Agenda rows to centered `22.dp`/`6.dp` grouped day cards
+    (`64.dp` minimum height) with `6x36.dp` accent bars, wall-clock today
+    headers, and an interactive range selector (`7`/`14`/`30`/`90` days).
+  - Redesigned Event Detail, Edit, and Search as animated full-screen overlays
+    with `headlineMedium` SemiBold titles over `48x3.dp` accent bars, `22.dp`
+    grouped `surfaceContainer` cards, frameless editor inputs, `16.dp` rounded
+    dropdown menus, and grouped search result rows.
+  - Added desktop polish: cursor-anchored `16.dp` rounded right-click context
+    menus on events and empty slots/cells, pill vertical scrollbars across
+    scrolling panes, password visibility toggle and keyboard navigation in the
+    CalDAV dialog, keyboard shortcuts (`Esc`, `Alt+Left`/`Right`, `PageUp`/`Down`,
+    `Ctrl+F`, `Ctrl+N`), and `640x520` minimum window size with application icon.
+  - Populated the sample dataset to match the F-Droid preview calendars and week/month.
 - README and synchronization docs now distinguish core protocol support from
   the desktop's sample fallback, on-demand sync integration, and remaining
   account/authentication limitations.

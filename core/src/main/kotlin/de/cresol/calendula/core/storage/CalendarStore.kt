@@ -16,6 +16,8 @@ interface CalendarStore : AutoCloseable {
 
     fun calendars(): List<CalDavCalendar>
 
+    fun removeUnusedCalendars(activeCalendarIds: Set<String>)
+
     fun saveRemoteResource(
         calendarId: String,
         resource: CalDavObject,

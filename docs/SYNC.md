@@ -39,18 +39,21 @@ recurrence rules, recurrence IDs, and exception dates. Updates start from the
 server's original resource so unmodeled properties and subcomponents such as
 `VALARM` are retained.
 
-The client is read-only unless constructed with an explicit test-collection
-policy, which accepts only the exact
-`/collection-root/cresol/calendula-test/` path on the configured origin.
-Endpoint and response URLs are constrained to that origin. The desktop provides
-account settings, on-demand discovery/read, and the one-shot sync engine; cached
-events load at startup. The default origin is `http://127.0.0.1:5232`;
+The `CalDavClient` defaults to `CalDavWritePolicy.ReadOnly`. Desktop sessions
+enable `CalDavWritePolicy.CollectionOnly` for server collections whose
+`current-user-privilege-set` permits writes, while automated unit/live
+integration tests remain locked to `CalDavWritePolicy.TestCollectionOnly`
+(accepting only the exact `/collection-root/cresol/calendula-test/` path on the
+configured origin). Endpoint and response URLs are constrained to that origin.
+The desktop provides account settings, periodic 30s and on-demand CalDAV sync,
+immediate mutation push, Quickshell Notification Center IPC refresh (`qs ipc`),
+and single-instance CLI routing (`--date`, `--new`, `--event`, `--sync`);
+cached events load at startup. The default origin is `http://127.0.0.1:5232`;
 `CALENDULA_CALDAV_URL` can provide an initial override. HTTP Basic credentials
 are sent only after a same-origin challenge. The server URL and username are
 stored in Java Preferences; the password is stored in the Linux Secret Service
 through `secret-tool`, never in SQLite, preferences, logs, screenshots, or URLs.
-OAuth and an automatic sync scheduler are not implemented. Existing collections
-remain out of bounds for writes.
+OAuth remains unimplemented.
 
 The SQLite store persists pending create/update/delete commands, their base
 resource and ETag, retry counts, and conflict state. It projects pending

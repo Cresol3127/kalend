@@ -14,3 +14,9 @@ reference; the desktop app does not build or link the Android application.
 
 The desktop project is separately maintained and licensed under the MIT
 License; see `LICENSE`.
+
+The Roboto font files bundled under `desktop/src/main/resources/fonts/`
+(Copyright 2015 Google Inc.) are licensed under the Apache License, Version
+2.0; see `desktop/src/main/resources/fonts/LICENSE-Roboto.txt` for the full
+license text. Roboto is bundled to match the Android application's system
+typeface.

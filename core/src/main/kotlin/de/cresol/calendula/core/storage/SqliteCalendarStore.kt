@@ -49,18 +49,22 @@ class SqliteCalendarStore(
         connection
             .prepareStatement(
                 """
-                INSERT INTO calendars(id, href, display_name, description)
-                VALUES(?, ?, ?, ?)
+                INSERT INTO calendars(id, href, display_name, description, color_hex, writable)
+                VALUES(?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     href = excluded.href,
                     display_name = excluded.display_name,
-                    description = excluded.description
+                    description = excluded.description,
+                    color_hex = excluded.color_hex,
+                    writable = excluded.writable
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, calendar.id)
                 statement.setString(2, calendar.href.toString())
                 statement.setString(3, calendar.displayName)
                 statement.setString(4, calendar.description)
+                statement.setString(5, calendar.colorHex)
+                statement.setInt(6, if (calendar.writable) 1 else 0)
                 statement.executeUpdate()
             }
     }
@@ -69,7 +73,7 @@ class SqliteCalendarStore(
     override fun calendars(): List<CalDavCalendar> =
         connection
             .prepareStatement(
-                "SELECT id, href, display_name, description FROM calendars ORDER BY display_name, href",
+                "SELECT id, href, display_name, description, color_hex, writable FROM calendars ORDER BY display_name, href",
             ).use { statement ->
                 statement.executeQuery().use { result ->
                     buildList {
@@ -79,12 +83,34 @@ class SqliteCalendarStore(
                                     href = result.getString("href").toHttpUrl(),
                                     displayName = result.getString("display_name"),
                                     description = result.getString("description"),
+                                    colorHex = result.getString("color_hex"),
+                                    writable = result.getInt("writable") != 0,
                                 ),
                             )
                         }
                     }
                 }
             }
+
+    @Synchronized
+    override fun removeUnusedCalendars(activeCalendarIds: Set<String>) {
+        val currentIds = calendars().map { it.id }
+        val staleIds = currentIds.filterNot { it in activeCalendarIds }
+        if (staleIds.isEmpty()) return
+        val busyIds = allOutbox().mapTo(hashSetOf()) { it.command.event.calendarId }
+        transaction {
+            connection
+                .prepareStatement("DELETE FROM calendars WHERE id = ?")
+                .use { statement ->
+                    staleIds
+                        .filterNot { it in busyIds }
+                        .forEach { staleId ->
+                            statement.setString(1, staleId)
+                            statement.executeUpdate()
+                        }
+                }
+        }
+    }
 
     @Synchronized
     override fun saveRemoteResource(
@@ -872,6 +898,16 @@ class SqliteCalendarStore(
             "Database schema version $currentVersion is newer than this application supports."
         }
         if (currentVersion == DATABASE_VERSION) return
+        if (currentVersion == 1) {
+            transaction {
+                connection.createStatement().use { statement ->
+                    statement.execute("ALTER TABLE calendars ADD COLUMN color_hex TEXT")
+                    statement.execute("ALTER TABLE calendars ADD COLUMN writable INTEGER NOT NULL DEFAULT 1")
+                    statement.execute("PRAGMA user_version = $DATABASE_VERSION")
+                }
+            }
+            return
+        }
 
         transaction {
             connection.createStatement().use { statement ->
@@ -881,7 +917,9 @@ class SqliteCalendarStore(
                         id TEXT PRIMARY KEY NOT NULL,
                         href TEXT NOT NULL UNIQUE,
                         display_name TEXT,
-                        description TEXT
+                        description TEXT,
+                        color_hex TEXT,
+                        writable INTEGER NOT NULL DEFAULT 1
                     )
                     """.trimIndent(),
                 )
@@ -955,7 +993,7 @@ class SqliteCalendarStore(
     )
 
     companion object {
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val OPERATION_CREATE = "CREATE"
         private const val OPERATION_UPDATE = "UPDATE"
         private const val OPERATION_DELETE = "DELETE"

@@ -1,8 +1,12 @@
 package de.cresol.calendula.core.ical
 
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventAvailability
 import de.cresol.calendula.core.domain.EventDateTime
+import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.EventStatus
+import de.cresol.calendula.core.domain.EventVisibility
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -186,6 +190,93 @@ class IcalendarCodecTest {
         assertThrows(IcalendarFormatException::class.java) {
             codec.decode(noUid, "calendar")
         }
+    }
+
+    @Test
+    fun `optional more-fields properties round trip and preserve unchanged properties`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 11, 26, 16, 30, 0, 0, zone),
+                        ZonedDateTime.of(2026, 11, 26, 17, 0, 0, 0, zone),
+                    ),
+            ).copy(
+                reminderMinutes = listOf(0, 15, 1440),
+                availability = EventAvailability.FREE,
+                status = EventStatus.TENTATIVE,
+                visibility = EventVisibility.PRIVATE,
+                colorArgb = 0xFF3C74C8.toInt(),
+                guests =
+                    listOf(
+                        EventGuest(email = "alex@example.test", name = "Alex"),
+                        EventGuest(email = "sam@example.test"),
+                    ),
+            )
+
+        val encoded = codec.encode(event)
+        val decoded = codec.decode(encoded, event.calendarId).single()
+
+        assertEquals(listOf(0, 15, 1440), decoded.reminderMinutes)
+        assertEquals(EventAvailability.FREE, decoded.availability)
+        assertEquals(EventStatus.TENTATIVE, decoded.status)
+        assertEquals(EventVisibility.PRIVATE, decoded.visibility)
+        assertEquals(0xFF3C74C8.toInt(), decoded.colorArgb)
+        assertEquals(event.guests, decoded.guests)
+
+        val updatedResource =
+            codec.updateResource(
+                encoded,
+                decoded.copy(title = "Updated title"),
+            )
+        val reDecoded = codec.decode(updatedResource, event.calendarId).single()
+        assertEquals("Updated title", reDecoded.title)
+        assertEquals(decoded.reminderMinutes, reDecoded.reminderMinutes)
+        assertEquals(decoded.guests, reDecoded.guests)
+    }
+
+    @Test
+    fun `multi-event calendar round trips a recurrence set`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val master =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 12, 1, 9, 0, 0, 0, zone),
+                        ZonedDateTime.of(2026, 12, 1, 10, 0, 0, 0, zone),
+                    ),
+            ).copy(
+                uid = "series@example.test",
+                recurrenceRule = "FREQ=DAILY;COUNT=3",
+            )
+        val override =
+            master.copy(
+                title = "Design review (moved)",
+                recurrenceId =
+                    EventDateTime.Zoned(
+                        ZonedDateTime.of(2026, 12, 2, 11, 0, 0, 0, zone),
+                    ),
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 12, 2, 11, 0, 0, 0, zone),
+                        ZonedDateTime.of(2026, 12, 2, 12, 0, 0, 0, zone),
+                    ),
+            )
+
+        val encoded = codec.encodeCalendar(listOf(master, override))
+        val decoded = codec.decode(encoded, "calendar")
+
+        assertEquals(2, Regex("BEGIN:VEVENT").findAll(encoded).count())
+        assertEquals(listOf(master, override), decoded)
+    }
+
+    @Test
+    fun `empty backup is a valid empty calendar`() {
+        val encoded = codec.encodeCalendar(emptyList())
+
+        assertTrue(encoded.contains("BEGIN:VCALENDAR"))
+        assertTrue(codec.decode(encoded, "calendar").isEmpty())
     }
 
     private fun sampleEvent(schedule: EventSchedule) =

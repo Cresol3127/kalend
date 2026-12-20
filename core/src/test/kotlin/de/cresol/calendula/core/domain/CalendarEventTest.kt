@@ -78,18 +78,20 @@ class CalendarEventTest {
     }
 
     @Test
-    fun `event title cannot be empty`() {
-        assertThrows<IllegalArgumentException> {
+    fun `event title may be empty`() {
+        // Untitled events are legal: the desktop UI shows "(No title)" and
+        // iCalendar treats SUMMARY as optional.
+        val event =
             CalendarEvent(
                 uid = "event-1",
                 calendarId = "personal",
-                title = " ",
+                title = "",
                 schedule =
                     EventSchedule.AllDay(
                         LocalDate.parse("2026-11-17"),
                         LocalDate.parse("2026-11-18"),
                     ),
             )
-        }
+        assertEquals("", event.title)
     }
 }

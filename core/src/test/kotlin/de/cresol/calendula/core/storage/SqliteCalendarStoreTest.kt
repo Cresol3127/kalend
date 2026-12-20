@@ -345,6 +345,35 @@ class SqliteCalendarStoreTest {
         }
     }
 
+    @Test
+    fun `calendar color writable flags and unused calendar pruning persist cleanly`() {
+        val database = temporaryDirectory.resolve("prune.sqlite")
+        val keep =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/official/".toHttpUrl(),
+                displayName = "Official",
+                description = null,
+                colorHex = "#C89217FF",
+                writable = true,
+            )
+        val stale =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/old/".toHttpUrl(),
+                displayName = "Old",
+                description = null,
+                colorHex = "#CF263FFF",
+                writable = false,
+            )
+        SqliteCalendarStore(database).use { store ->
+            store.saveCalendar(keep)
+            store.saveCalendar(stale)
+            store.removeUnusedCalendars(setOf(keep.id))
+        }
+        SqliteCalendarStore(database).use { reopened ->
+            assertEquals(listOf(keep), reopened.calendars())
+        }
+    }
+
     private fun sampleCalendar() =
         CalDavCalendar(
             href = "http://127.0.0.1:5232/collection-root/cresol/calendula-test/".toHttpUrl(),

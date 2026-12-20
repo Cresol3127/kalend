@@ -87,6 +87,49 @@ class DesktopCalendarSessionTest {
         }
     }
 
+    @Test
+    fun `writable user calendars prefer Official as default while read-only collections reject writes`() {
+        val official =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/official/".toHttpUrl(),
+                displayName = "Official",
+                description = null,
+                colorHex = "#C89217FF",
+                writable = true,
+            )
+        val formula1 =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/f1/".toHttpUrl(),
+                displayName = "Formula 1",
+                description = null,
+                colorHex = "#CF263FFF",
+                writable = true,
+            )
+        val subscribed =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/holidays/".toHttpUrl(),
+                displayName = "Holidays",
+                description = null,
+                writable = false,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("multi-cal.sqlite"))
+        store.saveCalendar(formula1)
+        store.saveCalendar(official)
+        store.saveCalendar(subscribed)
+        val session = testSession(store)
+
+        try {
+            val snapshot = session.cachedSnapshot()
+            assertEquals(official.id, snapshot.writableCalendarId)
+            assertEquals(setOf(official.id, formula1.id), snapshot.writableCalendarIds)
+            assertThrows(IllegalArgumentException::class.java) {
+                session.createEvent(originalEvent(subscribed.id))
+            }
+        } finally {
+            session.close()
+        }
+    }
+
     private fun testSession(store: SqliteCalendarStore) =
         DesktopCalendarSession(
             account =

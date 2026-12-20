@@ -1,11 +1,16 @@
 package de.cresol.calendula
 
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.util.Base64
 import java.util.UUID
 import java.util.prefs.Preferences
 
@@ -83,6 +88,83 @@ class CalDavAccountSettingsTest {
                 settings.save("https://calendar.example/caldav/", "person", "")
             }
         } finally {
+            preferences.removeNode()
+        }
+    }
+
+    @Test
+    fun `checkCalDavSyncConfig verifies saved credentials and surfaces HTTP 401 cleanly`() {
+        val server =
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+                createContext("/") { exchange ->
+                    val expectedAuth =
+                        "Basic " +
+                            Base64.getEncoder().encodeToString("cresol:radicale-pass".toByteArray(StandardCharsets.UTF_8))
+                    val auth = exchange.requestHeaders.getFirst("Authorization")
+                    if (auth != expectedAuth) {
+                        exchange.responseHeaders.add("WWW-Authenticate", "Basic realm=\"Test\"")
+                        exchange.sendResponseHeaders(401, -1)
+                        exchange.close()
+                        return@createContext
+                    }
+                    val body =
+                        when (exchange.requestURI.rawPath) {
+                            "/.well-known/caldav" ->
+                                """<d:multistatus xmlns:d="DAV:"><d:response><d:propstat><d:prop><d:current-user-principal><d:href>/p/</d:href></d:current-user-principal></d:prop></d:propstat></d:response></d:multistatus>"""
+                            "/p/" ->
+                                """<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:propstat><d:prop><c:calendar-home-set><d:href>/cresol/</d:href></c:calendar-home-set></d:prop></d:propstat></d:response></d:multistatus>"""
+                            "/cresol/" ->
+                                """
+                                <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                                  <d:response>
+                                    <d:href>/cresol/official/</d:href>
+                                    <d:propstat><d:prop>
+                                      <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
+                                      <d:displayname>Official</d:displayname>
+                                      <d:current-user-privilege-set><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>
+                                    </d:prop></d:propstat>
+                                  </d:response>
+                                </d:multistatus>
+                                """.trimIndent()
+                            else -> ""
+                        }.toByteArray(StandardCharsets.UTF_8)
+                    exchange.sendResponseHeaders(207, body.size.toLong())
+                    exchange.responseBody.use { it.write(body) }
+                    exchange.close()
+                }
+                start()
+            }
+        val preferences = testPreferences()
+        val secretStore = FakeSecretStore()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/"
+            val settings = CalDavAccountSettings(preferences, secretStore, defaultServiceUrl = null)
+            settings.save(url, "cresol", "radicale-pass")
+
+            val okResult =
+                runBlocking {
+                    checkCalDavSyncConfig(settings, url, "cresol", "")
+                }
+            assertTrue(okResult.ok)
+            assertTrue(okResult.summary.contains("1 calendar(s)"))
+            assertTrue(okResult.summary.contains("keyring password"))
+            assertTrue(okResult.detail.contains("Official (writable)"))
+
+            val badPass =
+                runBlocking {
+                    checkCalDavSyncConfig(settings, url, "cresol", "wrong-pass")
+                }
+            assertFalse(badPass.ok)
+            assertTrue(badPass.summary.contains("rejected") || badPass.detail.contains("401"))
+
+            val badUrl =
+                runBlocking {
+                    checkCalDavSyncConfig(settings, "https://example.com/with/path/", "cresol", "x")
+                }
+            assertFalse(badUrl.ok)
+            assertTrue(badUrl.summary.contains("Invalid"))
+        } finally {
+            server.stop(0)
             preferences.removeNode()
         }
     }

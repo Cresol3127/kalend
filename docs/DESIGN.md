@@ -17,7 +17,7 @@ The desktop UI prioritizes:
 - Keyboard-first navigation and efficient use of horizontal space.
 - Material 3 Expressive typography, shape, color, and motion.
 - Persisted System (GTK), Light, and Dark appearance modes.
-- Calendula's slate-blue fallback theme, launcher mark, calendar swatches, and
+- Calendula Desktop's slate-blue fallback theme, launcher mark, calendar swatches, and
   event-tone rules are adapted from the pinned Android source; they are not a
   new desktop palette.
 

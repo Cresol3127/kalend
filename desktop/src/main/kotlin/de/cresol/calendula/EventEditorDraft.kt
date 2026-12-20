@@ -1,7 +1,11 @@
 package de.cresol.calendula
 
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventAvailability
+import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.EventStatus
+import de.cresol.calendula.core.domain.EventVisibility
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -29,9 +33,16 @@ internal data class EventEditorDraft(
     val description: String,
     val timeKind: EventTimeKind,
     val timeZoneId: String?,
+    val recurrenceRule: String? = null,
+    val reminderMinutes: List<Int> = emptyList(),
+    val availability: EventAvailability? = null,
+    val status: EventStatus? = null,
+    val visibility: EventVisibility? = null,
+    val colorArgb: Int? = null,
+    val guests: List<EventGuest> = emptyList(),
 ) {
     fun validationError(scheduleEditable: Boolean): String? {
-        if (title.isBlank()) return "Add an event title."
+        // An empty title is allowed: the UI shows "(No title)" instead.
         if (calendarId.isBlank()) return "Choose a calendar."
         if (!scheduleEditable) return null
 
@@ -59,6 +70,7 @@ internal data class EventEditorDraft(
         template: CalendarEvent,
         scheduleEditable: Boolean,
         calendarEditable: Boolean,
+        recurrenceEditable: Boolean = false,
     ): CalendarEvent {
         val error = validationError(scheduleEditable)
         require(error == null) { error ?: "Invalid event." }
@@ -69,18 +81,59 @@ internal data class EventEditorDraft(
                 template.schedule
             }
         val updatedCalendarId = if (calendarEditable) calendarId.trim() else template.calendarId
+        val updatedRecurrenceRule =
+            if (recurrenceEditable && scheduleEditable) {
+                recurrenceRule?.trim()?.takeIf(String::isNotEmpty)
+            } else {
+                template.recurrenceRule
+            }
+        val updatedReminders =
+            if (template.reminderMinutes == null && reminderMinutes.isEmpty()) {
+                null
+            } else {
+                reminderMinutes.filter { it >= 0 }.distinct().sorted()
+            }
+        val cleanedGuests =
+            guests
+                .mapNotNull { guest ->
+                    val email = guest.email.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
+                    guest.copy(
+                        email = email,
+                        name = guest.name?.trim()?.takeIf(String::isNotEmpty),
+                    )
+                }.distinctBy { it.email.lowercase() }
+        val updatedGuests =
+            if (template.guests == null && cleanedGuests.isEmpty()) {
+                null
+            } else {
+                cleanedGuests
+            }
         val changed =
             title.trim() != template.title ||
                 updatedSchedule != template.schedule ||
                 updatedCalendarId != template.calendarId ||
                 location.trim() != template.location ||
-                description != template.description
+                description != template.description ||
+                updatedRecurrenceRule != template.recurrenceRule ||
+                updatedReminders != template.reminderMinutes ||
+                availability != template.availability ||
+                status != template.status ||
+                visibility != template.visibility ||
+                colorArgb != template.colorArgb ||
+                updatedGuests != template.guests
         return template.copy(
             calendarId = updatedCalendarId,
             title = title.trim(),
             schedule = updatedSchedule,
             location = location.trim(),
             description = description,
+            recurrenceRule = updatedRecurrenceRule,
+            reminderMinutes = updatedReminders,
+            availability = availability,
+            status = status,
+            visibility = visibility,
+            colorArgb = colorArgb,
+            guests = updatedGuests,
             sequence = if (changed && template.etag != null) template.sequence + 1 else template.sequence,
         )
     }
@@ -180,6 +233,13 @@ internal data class EventEditorDraft(
                 description = event.description,
                 timeKind = kind,
                 timeZoneId = zoneId,
+                recurrenceRule = event.recurrenceRule,
+                reminderMinutes = event.reminderMinutes.orEmpty(),
+                availability = event.availability,
+                status = event.status,
+                visibility = event.visibility,
+                colorArgb = event.colorArgb,
+                guests = event.guests.orEmpty(),
             )
         }
     }

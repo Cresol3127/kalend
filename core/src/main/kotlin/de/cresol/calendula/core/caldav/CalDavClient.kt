@@ -2,8 +2,9 @@ package de.cresol.calendula.core.caldav
 
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.ical.IcalendarCodec
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.Credentials
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -15,14 +16,19 @@ import okhttp3.Response
 import org.w3c.dom.Element
 import org.w3c.dom.NodeList
 import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 data class CalDavCalendar(
     val href: HttpUrl,
     val displayName: String?,
     val description: String?,
+    val colorHex: String? = null,
+    val writable: Boolean = true,
 ) {
     val id: String
         get() = href.toString()
@@ -47,12 +53,18 @@ data class CalDavWriteResult(
 )
 
 /**
- * Writes are disabled unless a caller opts into one explicitly provisioned
- * `calendula-test` collection. This is intentionally not a generic writable
- * CalDAV client.
+ * Write policy for a CalDAV client.
+ *
+ * Defaults to [ReadOnly]. Production desktop sessions use [CollectionOnly] for
+ * user-selected writable collections, while integration/unit tests lock writes
+ * down with [TestCollectionOnly].
  */
 sealed interface CalDavWritePolicy {
     data object ReadOnly : CalDavWritePolicy
+
+    data class CollectionOnly(
+        val collectionUrl: HttpUrl,
+    ) : CalDavWritePolicy
 
     data class TestCollectionOnly(
         val collectionUrl: HttpUrl,
@@ -103,13 +115,25 @@ class CalDavClient(
         require(serviceRoot.encodedPath == "/") {
             "Configure the CalDAV server origin, not a path-specific resource URL."
         }
-        if (writePolicy is CalDavWritePolicy.TestCollectionOnly) {
-            validateEndpoint(writePolicy.collectionUrl)
-            require(sameOrigin(serviceRoot, writePolicy.collectionUrl)) {
-                "The writable test collection must be on the configured CalDAV origin."
+        when (val policy = writePolicy) {
+            CalDavWritePolicy.ReadOnly -> Unit
+            is CalDavWritePolicy.CollectionOnly -> {
+                validateEndpoint(policy.collectionUrl)
+                require(sameOrigin(serviceRoot, policy.collectionUrl)) {
+                    "The writable collection must be on the configured CalDAV origin."
+                }
+                require(normalizeCollectionUrl(policy.collectionUrl).encodedPath != "/") {
+                    "The writable collection URL must identify a calendar collection, not the origin root."
+                }
             }
-            require(isExactTestCollection(writePolicy.collectionUrl)) {
-                "Writes are only permitted to the exact calendula-test collection."
+            is CalDavWritePolicy.TestCollectionOnly -> {
+                validateEndpoint(policy.collectionUrl)
+                require(sameOrigin(serviceRoot, policy.collectionUrl)) {
+                    "The writable test collection must be on the configured CalDAV origin."
+                }
+                require(isExactTestCollection(policy.collectionUrl)) {
+                    "Writes are only permitted to the exact calendula-test collection."
+                }
             }
         }
     }
@@ -173,11 +197,13 @@ class CalDavClient(
                 depth = "1",
                 body =
                     """
-                    <d:propfind xmlns:d="$DAV" xmlns:c="$CALDAV">
+                    <d:propfind xmlns:d="$DAV" xmlns:c="$CALDAV" xmlns:ai="$ICAL_NS">
                       <d:prop>
                         <d:resourcetype/>
                         <d:displayname/>
                         <c:calendar-description/>
+                        <ai:calendar-color/>
+                        <d:current-user-privilege-set/>
                       </d:prop>
                     </d:propfind>
                     """.trimIndent(),
@@ -193,6 +219,22 @@ class CalDavClient(
                         ?.allElements(CALDAV, "calendar")
                         ?.isNotEmpty() == true
                 } ?: return@mapNotNull null
+            val privilegeSet =
+                properties.firstNotNullOfOrNull { it.firstElement(DAV, "current-user-privilege-set") }
+            val privilegeNames =
+                privilegeSet
+                    ?.allElements(DAV, "privilege")
+                    ?.flatMap { privilege ->
+                        (0 until privilege.childNodes.length)
+                            .mapNotNull { privilege.childNodes.item(it) as? Element }
+                            .mapNotNull { it.localName }
+                    }.orEmpty()
+            val writable =
+                if (privilegeSet == null || privilegeNames.isEmpty()) {
+                    true
+                } else {
+                    privilegeNames.any { it in WRITABLE_PRIVILEGES }
+                }
             CalDavCalendar(
                 href = normalizeCollectionUrl(resolveHref(response.url, href)),
                 displayName =
@@ -207,6 +249,13 @@ class CalDavClient(
                         ?.textContent
                         ?.trim()
                         ?.ifEmpty { null },
+                colorHex =
+                    normalizeColorHex(
+                        properties
+                            .firstNotNullOfOrNull { it.firstElement(ICAL_NS, "calendar-color") }
+                            ?.textContent,
+                    ),
+                writable = writable,
             )
         }
     }
@@ -268,13 +317,31 @@ class CalDavClient(
     suspend fun createEvent(
         calendar: CalDavCalendar,
         event: CalendarEvent,
+    ): CalDavWriteResult = createEventGroup(calendar, listOf(event))
+
+    /**
+     * Creates one CalDAV resource containing a recurring master and its
+     * overrides. A recurrence set must stay in a single resource so the server
+     * can keep the master and RECURRENCE-ID components together.
+     */
+    suspend fun createEventGroup(
+        calendar: CalDavCalendar,
+        events: List<CalendarEvent>,
     ): CalDavWriteResult {
-        require(event.calendarId == calendar.id) {
+        require(events.isNotEmpty()) { "At least one event is required." }
+        val uid = events.first().uid
+        require(events.all { it.uid == uid }) {
+            "A CalDAV resource must contain events with the same UID."
+        }
+        require(events.all { it.calendarId == calendar.id }) {
             "Event calendar ID does not match the destination calendar."
         }
-        val target = eventUrl(calendar, event.uid)
+        require(events.map { it.recurrenceId }.distinct().size == events.size) {
+            "A CalDAV resource cannot contain duplicate recurrence IDs."
+        }
+        val target = eventUrl(calendar, uid)
         assertWritable(calendar, target)
-        val calendarData = icalendarCodec.encode(event)
+        val calendarData = icalendarCodec.encodeCalendar(events)
         val response =
             request(
                 url = target,
@@ -380,59 +447,112 @@ class CalDavClient(
                 ).build()
 
         repeat(MAX_REDIRECTS + 1) { redirectCount ->
-            val response =
-                withContext(Dispatchers.IO) {
-                    networkClient.newCall(request).execute()
+            when (val outcome = executeCancellable(request, allowRedirects)) {
+                is CallOutcome.Redirect -> {
+                    if (redirectCount == MAX_REDIRECTS || outcome.locationUrl == null) {
+                        throw CalDavProtocolException("CalDAV redirect limit exceeded or invalid Location header.")
+                    }
+                    requireSameOrigin(serviceRoot, outcome.locationUrl)
+                    validateEndpoint(outcome.locationUrl)
+                    request = request.newBuilder().url(outcome.locationUrl).build()
                 }
-            val location = response.header("Location")
-            if (response.code in REDIRECT_CODES && location != null) {
-                val redirectUrl = response.request.url.resolve(location)
-                response.close()
-                if (!allowRedirects) {
-                    throw CalDavProtocolException("$method to $url was redirected; write redirects are refused.")
-                }
-                if (redirectCount == MAX_REDIRECTS || redirectUrl == null) {
-                    throw CalDavProtocolException("CalDAV redirect limit exceeded or invalid Location header.")
-                }
-                requireSameOrigin(serviceRoot, redirectUrl)
-                validateEndpoint(redirectUrl)
-                request = request.newBuilder().url(redirectUrl).build()
-                return@repeat
-            }
-            return response.use {
-                HttpResponse(
-                    code = it.code,
-                    headers = it.headers,
-                    url = it.request.url,
-                    body = readBounded(it, MAX_RESPONSE_BYTES),
-                )
+                is CallOutcome.Completed -> return outcome.response
             }
         }
         throw CalDavProtocolException("CalDAV redirect limit exceeded.")
     }
 
+    private suspend fun executeCancellable(
+        callRequest: Request,
+        allowRedirects: Boolean,
+    ): CallOutcome =
+        suspendCancellableCoroutine { continuation ->
+            val call = networkClient.newCall(callRequest)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(
+                        call: Call,
+                        e: IOException,
+                    ) {
+                        if (continuation.isActive) {
+                            continuation.resumeWithException(e)
+                        }
+                    }
+
+                    override fun onResponse(
+                        call: Call,
+                        response: Response,
+                    ) {
+                        try {
+                            response.use { res ->
+                                val location = res.header("Location")
+                                val result =
+                                    if (res.code in REDIRECT_CODES && location != null) {
+                                        if (!allowRedirects) {
+                                            throw CalDavProtocolException(
+                                                "${callRequest.method} to ${callRequest.url} was redirected; " +
+                                                    "write redirects are refused.",
+                                            )
+                                        }
+                                        CallOutcome.Redirect(res.request.url.resolve(location))
+                                    } else {
+                                        CallOutcome.Completed(
+                                            HttpResponse(
+                                                code = res.code,
+                                                headers = res.headers,
+                                                url = res.request.url,
+                                                body = readBounded(res, MAX_RESPONSE_BYTES),
+                                            ),
+                                        )
+                                    }
+                                if (continuation.isActive) {
+                                    continuation.resume(result)
+                                }
+                            }
+                        } catch (error: Throwable) {
+                            if (continuation.isActive) {
+                                continuation.resumeWithException(error)
+                            }
+                        }
+                    }
+                },
+            )
+        }
+
     private fun assertWritable(
         calendar: CalDavCalendar,
         objectUrl: HttpUrl,
     ) {
-        val policy = writePolicy
-        require(policy is CalDavWritePolicy.TestCollectionOnly) {
-            "This CalDAV client is read-only. Explicit calendula-test write permission is required."
-        }
-        validateEndpoint(policy.collectionUrl)
+        val rawAllowed =
+            when (val policy = writePolicy) {
+                CalDavWritePolicy.ReadOnly ->
+                    throw IllegalArgumentException(
+                        "This CalDAV client is read-only. Explicit write permission is required.",
+                    )
+                is CalDavWritePolicy.CollectionOnly -> policy.collectionUrl
+                is CalDavWritePolicy.TestCollectionOnly -> policy.collectionUrl
+            }
+        validateEndpoint(rawAllowed)
         validateEndpoint(calendar.href)
         validateEndpoint(objectUrl)
-        val allowedCollection = normalizeCollectionUrl(policy.collectionUrl)
+        val allowedCollection = normalizeCollectionUrl(rawAllowed)
         val requestedCollection = normalizeCollectionUrl(calendar.href)
-        require(requestedCollection == allowedCollection && isExactTestCollection(requestedCollection)) {
-            "Refusing write outside the explicitly configured calendula-test collection."
+        if (writePolicy is CalDavWritePolicy.TestCollectionOnly) {
+            require(requestedCollection == allowedCollection && isExactTestCollection(requestedCollection)) {
+                "Refusing write outside the explicitly configured calendula-test collection."
+            }
+        } else {
+            require(requestedCollection == allowedCollection && allowedCollection.encodedPath != "/") {
+                "Refusing write outside the authorized CalDAV collection."
+            }
         }
         require(sameOrigin(allowedCollection, objectUrl)) {
             "Refusing write to a different CalDAV origin."
         }
         val objectParent = normalizeCollectionUrl(objectUrl.resolve(".") ?: objectUrl)
         require(objectParent == allowedCollection) {
-            "Refusing write to an object outside the configured test collection."
+            "Refusing write to an object outside the authorized CalDAV collection."
         }
         require(objectUrl.encodedPathSegments.lastOrNull()?.endsWith(".ics") == true) {
             "CalDAV event resource URL must end in .ics."
@@ -559,13 +679,21 @@ class CalDavClient(
         }
     }
 
+    private fun normalizeColorHex(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        return if (COLOR_HEX_PATTERN.matches(trimmed)) trimmed.uppercase() else null
+    }
+
     companion object {
         private const val DAV = "DAV:"
         private const val CALDAV = "urn:ietf:params:xml:ns:caldav"
+        private const val ICAL_NS = "http://apple.com/ns/ical/"
         private const val TEST_COLLECTION_PATH = "/collection-root/cresol/calendula-test/"
         private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
         private const val MAX_REDIRECTS = 5
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
+        private val WRITABLE_PRIVILEGES = setOf("write", "write-content", "bind", "all")
+        private val COLOR_HEX_PATTERN = Regex("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
         private val XML_MEDIA_TYPE = "application/xml; charset=utf-8".toMediaType()
         private val ICALENDAR_MEDIA_TYPE = "text/calendar; charset=utf-8".toMediaType()
     }
@@ -608,6 +736,16 @@ private data class XmlResponse(
     val document: org.w3c.dom.Document,
     val url: HttpUrl,
 )
+
+private sealed interface CallOutcome {
+    data class Redirect(
+        val locationUrl: HttpUrl?,
+    ) : CallOutcome
+
+    data class Completed(
+        val response: HttpResponse,
+    ) : CallOutcome
+}
 
 private data class HttpResponse(
     val code: Int,

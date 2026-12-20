@@ -22,6 +22,7 @@ internal data class CalendarSessionSnapshot(
     val events: List<CalendarEvent>,
     val writableCalendarId: String?,
     val pendingCreateIds: Set<String>,
+    val writableCalendarIds: Set<String> = emptySet(),
 )
 
 internal data class CalendarRefreshResult(
@@ -30,9 +31,8 @@ internal data class CalendarRefreshResult(
 )
 
 /**
- * Desktop-facing orchestration for the SQLite cache, CalDAV reader, outbox,
- * and one-shot sync engine. The configured endpoint is read-only by default;
- * only the exact development collection can be used for writes.
+ * Desktop-facing orchestration for the SQLite cache, CalDAV reader/writer,
+ * outbox, and sync engine.
  */
 internal class DesktopCalendarSession(
     private val account: CalDavAccountConfiguration = CalDavAccountSettings().load(),
@@ -48,6 +48,8 @@ internal class DesktopCalendarSession(
 
     suspend fun refreshAndSync(): CalendarRefreshResult {
         val credentials = credentialProvider()
+        val preSyncReport = flushPending(store.calendars(), credentials)
+
         val reader = CalDavClient(serviceUrl, credentials = credentials)
         val discovered = reader.discover()
         discovered.calendars.forEach { calendar ->
@@ -55,25 +57,104 @@ internal class DesktopCalendarSession(
             val resources = reader.listObjects(calendar)
             store.replaceRemoteSnapshot(calendar.id, resources)
         }
+        store.removeUnusedCalendars(discovered.calendars.mapTo(hashSetOf()) { it.id })
 
-        val writableCalendar =
-            discovered.calendars.firstOrNull(::isWritableTestCollection)
-        val syncReport =
-            writableCalendar?.let { calendar ->
-                val writer =
-                    CalDavClient(
-                        serviceUrl = serviceUrl,
-                        writePolicy = CalDavWritePolicy.TestCollectionOnly(calendar.href),
-                        credentials = credentials,
-                    )
-                CalDavSyncEngine(writer, store, calendar).syncPending()
-            }
-        return CalendarRefreshResult(snapshot(), syncReport)
+        val postSyncReport = flushPending(discovered.calendars, credentials)
+        val combinedReport = combineReports(preSyncReport, postSyncReport)
+        return CalendarRefreshResult(snapshot(), combinedReport)
     }
+
+    suspend fun pushPending(): CalendarRefreshResult {
+        val credentials = credentialProvider()
+        val report = flushPending(store.calendars(), credentials)
+        return CalendarRefreshResult(snapshot(), report)
+    }
+
+    private suspend fun flushPending(
+        calendars: List<CalDavCalendar>,
+        credentials: CalDavCredentials?,
+    ): SyncReport? {
+        var acknowledged = 0
+        var conflicts = 0
+        var retryableFailures = 0
+        var ranAny = false
+        for (calendar in calendars) {
+            if (!isWritableCalendar(calendar)) continue
+            if (store.pendingOutbox(calendarId = calendar.id).isEmpty()) continue
+            val writer =
+                CalDavClient(
+                    serviceUrl = serviceUrl,
+                    writePolicy = CalDavWritePolicy.CollectionOnly(calendar.href),
+                    credentials = credentials,
+                )
+            val report = CalDavSyncEngine(writer, store, calendar).syncPending()
+            ranAny = true
+            acknowledged += report.acknowledged
+            conflicts += report.conflicts
+            retryableFailures += report.retryableFailures
+        }
+        return if (ranAny) SyncReport(acknowledged, conflicts, retryableFailures) else null
+    }
+
+    private fun combineReports(
+        first: SyncReport?,
+        second: SyncReport?,
+    ): SyncReport? =
+        when {
+            first == null -> second
+            second == null -> first
+            else ->
+                SyncReport(
+                    acknowledged = first.acknowledged + second.acknowledged,
+                    conflicts = first.conflicts + second.conflicts,
+                    retryableFailures = first.retryableFailures + second.retryableFailures,
+                )
+        }
 
     fun createEvent(event: CalendarEvent) {
         requireWritableCalendar(event.calendarId)
         store.enqueue(OutboxCommand.Create(event))
+    }
+
+    /**
+     * Creates a recurrence set in one CalDAV resource. Restored backups can
+     * contain a master plus RECURRENCE-ID overrides, which must be written
+     * together instead of as separate creates for the same UID.
+     */
+    suspend fun createEventGroup(events: List<CalendarEvent>) {
+        require(events.isNotEmpty()) { "At least one event is required." }
+        val calendarId = events.first().calendarId
+        require(events.all { it.calendarId == calendarId }) {
+            "All events in a group must target the same calendar."
+        }
+        requireWritableCalendar(calendarId)
+        require(events.map { it.uid to it.recurrenceId }.distinct().size == events.size) {
+            "An event group cannot contain duplicate identities."
+        }
+        val calendar =
+            store.calendars().firstOrNull { it.id == calendarId }
+                ?: throw IllegalStateException("The target calendar is no longer available.")
+        val outboxId = store.enqueue(OutboxCommand.Create(events.first()))
+        try {
+            val writer =
+                CalDavClient(
+                    serviceUrl = serviceUrl,
+                    writePolicy = CalDavWritePolicy.CollectionOnly(calendar.href),
+                    credentials = credentialProvider(),
+                )
+            val result = writer.createEventGroup(calendar, events)
+            store.acknowledge(
+                outboxId,
+                de.cresol.calendula.core.caldav.CalDavObject(
+                    href = result.href,
+                    etag = result.etag,
+                    calendarData = result.calendarData,
+                ),
+            )
+        } catch (failure: Exception) {
+            store.deletePendingChange(events.first())
+            throw failure
+        }
     }
 
     fun updateEvent(
@@ -93,7 +174,6 @@ internal class DesktopCalendarSession(
         ) {
             "Recurrence editing is not supported yet."
         }
-        require(updated.title.isNotBlank()) { "Event title must not be blank." }
 
         val current =
             store
@@ -118,6 +198,31 @@ internal class DesktopCalendarSession(
             "The event has no current ETag. Refresh it before saving changes."
         }
         store.enqueue(OutboxCommand.Update(update, resource))
+    }
+
+    /**
+     * Re-files an event into another calendar: the original copy is deleted and
+     * re-created in the target calendar. Both steps land in the outbox, so a
+     * half-applied move is retried instead of being lost.
+     */
+    fun moveEvent(
+        original: CalendarEvent,
+        updated: CalendarEvent,
+    ) {
+        require(updated.calendarId != original.calendarId) {
+            "moveEvent needs a different target calendar."
+        }
+        require(updated.uid == original.uid && updated.recurrenceId == original.recurrenceId) {
+            "An event move cannot change its identity."
+        }
+        require(
+            updated.recurrenceRule == original.recurrenceRule &&
+                updated.exceptionDates == original.exceptionDates,
+        ) {
+            "Recurrence editing is not supported yet."
+        }
+        deleteEvent(original)
+        createEvent(updated.copy(etag = null))
     }
 
     fun updateTitle(
@@ -154,21 +259,31 @@ internal class DesktopCalendarSession(
                 .filter { it.status == OutboxStatus.PENDING && it.command is OutboxCommand.Create }
                 .map { it.command.event.uiIdentity() }
                 .toSet()
+        val writableCalendars = calendars.filter(::isWritableCalendar)
+        val writableCalendarIds = writableCalendars.mapTo(hashSetOf()) { it.id }
         val writableCalendarId =
-            calendars
-                .firstOrNull(::isWritableTestCollection)
-                ?.id
-        return CalendarSessionSnapshot(calendars, events, writableCalendarId, pendingCreateIds)
+            (
+                writableCalendars.firstOrNull {
+                    it.displayName.equals(DEFAULT_WRITABLE_CALENDAR_NAME, ignoreCase = true)
+                } ?: writableCalendars.firstOrNull()
+            )?.id
+        return CalendarSessionSnapshot(
+            calendars = calendars,
+            events = events,
+            writableCalendarId = writableCalendarId,
+            pendingCreateIds = pendingCreateIds,
+            writableCalendarIds = writableCalendarIds,
+        )
     }
 
     private fun requireWritableCalendar(calendarId: String) {
-        require(snapshot().writableCalendarId == calendarId) {
-            "Only the explicit calendula-test collection can be edited."
+        require(calendarId in snapshot().writableCalendarIds) {
+            "This calendar is read-only and cannot be modified."
         }
     }
 
-    private fun isWritableTestCollection(calendar: CalDavCalendar): Boolean =
-        calendar.href.encodedPath == TEST_COLLECTION_PATH &&
+    private fun isWritableCalendar(calendar: CalDavCalendar): Boolean =
+        calendar.writable &&
             calendar.href.scheme == serviceUrl.scheme &&
             calendar.href.host == serviceUrl.host &&
             calendar.href.port == serviceUrl.port
@@ -191,7 +306,7 @@ internal class DesktopCalendarSession(
     }
 
     companion object {
-        private const val TEST_COLLECTION_PATH = "/collection-root/cresol/calendula-test/"
+        private const val DEFAULT_WRITABLE_CALENDAR_NAME = "Official"
         private const val DEFAULT_SERVICE_URL = "http://127.0.0.1:5232/"
 
         private fun defaultDatabasePath(account: CalDavAccountConfiguration): Path {

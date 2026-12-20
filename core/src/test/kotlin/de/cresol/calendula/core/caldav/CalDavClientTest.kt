@@ -2,6 +2,7 @@ package de.cresol.calendula.core.caldav
 
 import com.sun.net.httpserver.HttpServer
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventSchedule
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
@@ -215,6 +216,37 @@ class CalDavClientTest {
         }
 
     @Test
+    fun `createEventGroup writes a master and override in one resource`() =
+        withServer { baseUrl, requests, respond ->
+            respond { request ->
+                assertEquals("PUT", request.method)
+                assertEquals("*", request.ifNoneMatch)
+                assertEquals(2, Regex("BEGIN:VEVENT").findAll(request.body).count())
+                assertTrue(request.body.contains("UID:series-event"))
+                assertTrue(request.body.contains("RECURRENCE-ID"))
+                FakeResponse(201, headers = mapOf("ETag" to "\"group-1\""))
+            }
+
+            val calendar = testCalendar(baseUrl)
+            val client = testWritableClient(baseUrl, calendar.href)
+            val master = sampleEvent(calendar.id, "series-event")
+            val override =
+                master.copy(
+                    title = "Moved occurrence",
+                    recurrenceId = EventDateTime.Date(LocalDate.parse("2026-11-18")),
+                )
+
+            val result =
+                runBlocking {
+                    client.createEventGroup(calendar, listOf(master, override))
+                }
+
+            assertEquals("\"group-1\"", result.etag)
+            assertEquals(2, Regex("BEGIN:VEVENT").findAll(result.calendarData).count())
+            assertEquals(1, requests.size)
+        }
+
+    @Test
     fun `default client is read-only and sends no write request`() =
         withServer { baseUrl, requests, _ ->
             val calendar = testCalendar(baseUrl)
@@ -372,6 +404,74 @@ class CalDavClientTest {
             }
             assertTrue(requests.isEmpty())
         }
+
+    @Test
+    fun `discover reads calendar colors and read-only privilege sets while CollectionOnly permits non-test collections`() {
+        withServer { baseUrl, requests, setResponder ->
+            setResponder { request ->
+                when {
+                    request.path == "/.well-known/caldav" ->
+                        FakeResponse(
+                            207,
+                            """<d:multistatus xmlns:d="DAV:"><d:response><d:propstat><d:prop><d:current-user-principal><d:href>/principals/cresol/</d:href></d:current-user-principal></d:prop></d:propstat></d:response></d:multistatus>""",
+                        )
+                    request.path == "/principals/cresol/" ->
+                        FakeResponse(
+                            207,
+                            """<d:multistatus xmlns:d="DAV:"><d:response><d:propstat><d:prop><c:calendar-home-set xmlns:c="$CALDAV"><d:href>/cresol/</d:href></c:calendar-home-set></d:prop></d:propstat></d:response></d:multistatus>""",
+                        )
+                    request.path == "/cresol/" ->
+                        FakeResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="$CALDAV" xmlns:ai="http://apple.com/ns/ical/">
+                              <d:response>
+                                <d:href>/cresol/official/</d:href>
+                                <d:propstat>
+                                  <d:prop>
+                                    <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
+                                    <d:displayname>Official</d:displayname>
+                                    <ai:calendar-color>#c89217ff</ai:calendar-color>
+                                    <d:current-user-privilege-set><d:privilege><d:write/></d:privilege></d:current-user-privilege-set>
+                                  </d:prop>
+                                </d:propstat>
+                              </d:response>
+                              <d:response>
+                                <d:href>/cresol/readonly/</d:href>
+                                <d:propstat>
+                                  <d:prop>
+                                    <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
+                                    <d:displayname>Readonly</d:displayname>
+                                    <d:current-user-privilege-set><d:privilege><d:read/></d:privilege></d:current-user-privilege-set>
+                                  </d:prop>
+                                </d:propstat>
+                              </d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+                    request.method == "PUT" -> FakeResponse(201, headers = mapOf("ETag" to "\"new-etag\""))
+                    else -> FakeResponse(404)
+                }
+            }
+            val client = CalDavClient(baseUrl)
+            val discovery = runBlocking { client.discover() }
+            assertEquals(2, discovery.calendars.size)
+            val official = discovery.calendars.first { it.displayName == "Official" }
+            val readonly = discovery.calendars.first { it.displayName == "Readonly" }
+            assertEquals("#C89217FF", official.colorHex)
+            assertTrue(official.writable)
+            assertEquals(false, readonly.writable)
+
+            val writableClient =
+                CalDavClient(
+                    serviceUrl = baseUrl,
+                    writePolicy = CalDavWritePolicy.CollectionOnly(official.href),
+                )
+            val created = runBlocking { writableClient.createEvent(official, sampleEvent(official.id)) }
+            assertEquals("\"new-etag\"", created.etag)
+            assertTrue(requests.any { it.method == "PUT" && it.path.startsWith("/cresol/official/") })
+        }
+    }
 
     private fun testWritableClient(
         baseUrl: HttpUrl,
