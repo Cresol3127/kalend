@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -585,7 +584,7 @@ internal fun Inspector(
                                     transitionSpec = {
                                         fadeThroughTransition(effectsSpec)
                                     },
-                                    modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth(),
                                     label = "inspector-body",
                                 ) { isEditing ->
                                     Column(
@@ -1637,7 +1636,7 @@ private fun EditorCalendarPickerPane(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 editable.groupBy(CalendarItem::owner).forEach { (owner, groupCalendars) ->
@@ -1803,7 +1802,7 @@ private fun EditorMoreFieldsMenuPane(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 fields.forEachIndexed { index, field ->
@@ -1896,19 +1895,28 @@ private fun EditorTimeZonePickerPane(
         }
     val listState = rememberLazyListState()
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = CalendulaTokens.GroupedInset, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                placeholder = { Text("Search time zones") },
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                shape = CircleShape,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape)
+                        .padding(horizontal = CalendulaTokens.GroupedInset),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Default.Search, null, tint = MutedInk)
+                InlineTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = "Search time zones",
+                    modifier = Modifier.weight(1f).padding(vertical = 14.dp),
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(
                     state = listState,
@@ -1926,7 +1934,7 @@ private fun EditorTimeZonePickerPane(
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainerHigh
                                 },
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
                                 modifier = Modifier.heightIn(min = CalendulaTokens.ListRowMinHeight).padding(horizontal = 16.dp),
@@ -1941,11 +1949,21 @@ private fun EditorTimeZonePickerPane(
                             }
                         }
                     }
-                    if (search.isBlank() || "floating".contains(search, ignoreCase = true)) {
-                        item {
-                            TextButton(onClick = { onSelect(EventTimeKind.FLOATING, null) }) {
-                                if (timeKind == EventTimeKind.FLOATING) Icon(Icons.Default.Check, null)
-                                Text("Floating (local wall time)")
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("All time zones", style = MaterialTheme.typography.titleSmall, color = MutedInk)
+                            if (search.isBlank() || "floating".contains(search, ignoreCase = true)) {
+                                TextButton(
+                                    modifier = Modifier.height(36.dp),
+                                    onClick = { onSelect(EventTimeKind.FLOATING, null) },
+                                ) {
+                                    if (timeKind == EventTimeKind.FLOATING) Icon(Icons.Default.Check, null)
+                                    Text("Floating (local wall time)")
+                                }
                             }
                         }
                     }
@@ -2031,7 +2049,7 @@ private fun EditorColorPickerPane(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (selectedArgb != null) {
                 TextButton(onClick = { onSelect(null) }) { Text("Calendar default") }
             }
@@ -2086,7 +2104,7 @@ private fun EditorGuestsPane(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
