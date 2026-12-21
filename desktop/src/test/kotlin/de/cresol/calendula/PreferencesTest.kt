@@ -118,6 +118,14 @@ class PreferencesTest {
     }
 
     @Test
+    fun `badge shows the ISO week of the displayed start even across New Year`() {
+        val date = LocalDate.of(2027, 2, 10)
+        assertEquals(5, weekDates(date, DayOfWeek.SUNDAY).first().weekBadgeNumber())
+        assertEquals(6, weekDates(date, DayOfWeek.MONDAY).first().weekBadgeNumber())
+        assertEquals(53, LocalDate.of(2027, 1, 3).weekBadgeNumber())
+    }
+
+    @Test
     fun `clock formatting supports 12 and 24 hour`() {
         assertEquals("13:05", formatClockTime(java.time.LocalTime.of(13, 5), true))
         assertEquals("1:05 PM", formatClockTime(java.time.LocalTime.of(13, 5), false))

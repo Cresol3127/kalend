@@ -142,6 +142,9 @@ internal fun CalendulaPreferences.use24HourFormat(): Boolean = timeFormat.use24H
 
 internal fun CalendulaPreferences.weekStartDay(): DayOfWeek = weekStart.dayOfWeek ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
 
+/** Calendula labels a row by the ISO week of its first visible day. */
+internal fun LocalDate.weekBadgeNumber(): Int = get(WeekFields.ISO.weekOfWeekBasedYear())
+
 /** The seven dates of the week containing [date], starting at [weekStart]. */
 internal fun weekDates(
     date: LocalDate,

@@ -93,7 +93,6 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 internal const val MONTH_MIN_PILL_TEXT_FIT_RATIO = 0.35f
@@ -634,18 +633,12 @@ private fun MonthGridPane(
                                         ) {
                                             if (showWeekNumbers) {
                                                 val firstDayOfWeek = shownStart.plusDays((week * 7).toLong())
-                                                val localeFields = WeekFields.of(Locale.getDefault())
-                                                val weekFields =
-                                                    WeekFields.of(
-                                                        weekDays.first(),
-                                                        localeFields.minimalDaysInFirstWeek,
-                                                    )
                                                 Box(
                                                     modifier = Modifier.weight(1f).fillMaxHeight(),
                                                     contentAlignment = Alignment.TopCenter,
                                                 ) {
                                                     Text(
-                                                        firstDayOfWeek.get(weekFields.weekOfWeekBasedYear()).toString(),
+                                                        firstDayOfWeek.weekBadgeNumber().toString(),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MutedInk,
                                                         modifier = Modifier.padding(top = 8.dp),

@@ -71,7 +71,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 private const val TIMELINE_START_HOUR = 0
@@ -82,6 +81,7 @@ private const val TIMELINE_HOUR_COUNT = TIMELINE_END_HOUR - TIMELINE_START_HOUR
 private const val TIMELINE_MINUTE_SPAN = TIMELINE_END_MINUTE - TIMELINE_START_MINUTE
 
 private val TimelineGutterWidth = 48.dp
+private val TimelineGutterInset = 8.dp
 private val TimelineColumnGap = 2.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
@@ -346,11 +346,11 @@ private fun WeekHeader(
         verticalAlignment = Alignment.Bottom,
     ) {
         Box(
-            modifier = Modifier.width(TimelineGutterWidth).height(CalendulaTokens.DateSlotSize),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier.width(TimelineGutterWidth).height(CalendulaTokens.DateSlotSize).padding(start = TimelineGutterInset),
+            contentAlignment = Alignment.TopCenter,
         ) {
             if (showWeekNumber) {
-                val weekNumber = days.first().get(WeekFields.of(Locale.getDefault()).weekOfWeekBasedYear())
+                val weekNumber = days.first().weekBadgeNumber()
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer,
@@ -924,7 +924,7 @@ private fun TimeGutter(
         with(LocalDensity.current) {
             (labelStyle.lineHeight.takeIf { it.isSp } ?: labelStyle.fontSize).toDp()
         } / 2
-    Box(modifier.width(TimelineGutterWidth)) {
+    Box(modifier.width(TimelineGutterWidth).padding(start = TimelineGutterInset)) {
         Column(Modifier.fillMaxWidth().height(hourHeight * TIMELINE_HOUR_COUNT)) {
             repeat(TIMELINE_HOUR_COUNT) { hour ->
                 Box(Modifier.fillMaxWidth().weight(1f)) {
