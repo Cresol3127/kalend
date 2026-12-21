@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -149,7 +148,6 @@ internal fun AgendaSchedule(
                         fontWeight = FontWeight.Medium,
                         modifier =
                             Modifier
-                                .widthIn(max = 840.dp)
                                 .fillMaxWidth()
                                 .padding(start = 12.dp, top = 16.dp, bottom = 12.dp),
                     )
@@ -158,7 +156,6 @@ internal fun AgendaSchedule(
                         onClick = { onCreateEventOn(date) },
                         modifier =
                             Modifier
-                                .widthIn(max = 840.dp)
                                 .fillMaxWidth()
                                 .padding(bottom = 16.dp),
                     )
@@ -183,7 +180,7 @@ internal fun AgendaSchedule(
                         item(key = "day-$day") {
                             Surface(
                                 color = MaterialTheme.colorScheme.background,
-                                modifier = Modifier.widthIn(max = 840.dp).fillMaxWidth().animateItem(),
+                                modifier = Modifier.fillMaxWidth().animateItem(),
                             ) {
                                 val relativeDay =
                                     when (day) {
@@ -233,7 +230,6 @@ internal fun AgendaSchedule(
                             Box(
                                 modifier =
                                     Modifier
-                                        .widthIn(max = 840.dp)
                                         .fillMaxWidth()
                                         .alpha(if (pastAndDimmed) 0.5f else 1f)
                                         .animateItem()
@@ -329,7 +325,6 @@ private fun AgendaRangeHeader(
     Row(
         modifier =
             Modifier
-                .widthIn(max = 840.dp)
                 .fillMaxWidth()
                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

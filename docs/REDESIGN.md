@@ -77,8 +77,8 @@ The CalDAV safety rules apply at every window size.
   gutter alignment.
 - **Month**: a rounded grid with `22.dp` date slots. Split mode shows event
   dots and an overflow count above a draggable day panel. The expanded grid
-  uses event bars when they fit. The day panel can sit beside the grid.
-- **Agenda**: centered `840.dp` max-width list with range heading, interactive
+  uses event bars when they fit. Short, wide windows can place the panel beside the grid.
+- **Agenda**: full-width list with range heading, interactive
   range selector (Today, This week, This month, Next 7 days, Next 30 days or Custom),
   a highlighted today header and `22.dp`/`6.dp`
   grouped day cards (`72.dp` minimum height) with `6x36.dp` accent bars.
@@ -89,7 +89,7 @@ The CalDAV safety rules apply at every window size.
   colour and guests have dedicated pickers.
 - **Search**: full-screen with a back arrow, a focused search
   field, calendar-visibility filtering, and `22.dp`/`6.dp` grouped result rows
-  centered up to `840.dp`. Closing search clears the query cleanly and does not
+  spanning the content width. Closing search clears the query cleanly and does not
   filter the calendar canvas.
 - **Desktop interactions**: cursor-anchored `16.dp` rounded right-click context
   menus on event cards/rows (`View details`, `Edit`, `Duplicate`, `Delete`) and

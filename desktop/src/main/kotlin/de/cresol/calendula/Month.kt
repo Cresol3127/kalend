@@ -213,11 +213,10 @@ internal fun MonthSchedule(
     val panelFadeSpec = rememberCalendarFadeSpec()
     Surface(color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Laptop layout: the day panel sits beside the grid once the window is
-            // wide enough and drops underneath it when the window is narrow.
-            val besideGrid = maxWidth >= 1120.dp
             val gridHeight = MonthHeaderHeight + (SplitWeekHeight + CalendulaTokens.GroupedGap) * weekCount + 2.dp
             val narrowPanelHeight = (maxHeight - MonthNarrowHandleHeight - gridHeight).coerceAtLeast(0.dp)
+            // Reserve the side panel for short windows that can't fit the split grid and list.
+            val besideGrid = maxWidth >= 1120.dp && narrowPanelHeight < MonthDayPanelMinHeight
             val panelHasRoom =
                 besideGrid ||
                     (

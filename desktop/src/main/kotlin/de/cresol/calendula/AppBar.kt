@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -347,9 +346,7 @@ internal fun SearchScreen(
                                     month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
                                     modifier =
                                         Modifier
-                                            .widthIn(
-                                                max = 840.dp,
-                                            ).fillMaxWidth()
+                                            .fillMaxWidth()
                                             .padding(start = 12.dp, top = 16.dp, bottom = 6.dp),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MutedInk,
@@ -362,7 +359,7 @@ internal fun SearchScreen(
                                     calendar = calendarSnapshot.firstOrNull { it.id == event.calendarId },
                                     onClick = { onSelectEvent(event.id) },
                                     shape = groupedRowShape(index, entries.size),
-                                    modifier = Modifier.widthIn(max = 840.dp).animateItem(),
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
                         }
