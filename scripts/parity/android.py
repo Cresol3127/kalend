@@ -75,15 +75,16 @@ def capture(name, root):
             node.set("text", "redacted")
     # Accessibility can expose just the popup while the underlying account
     # list is still painted. Carry forward the list's redaction rectangles.
-    if name.endswith("-account"):
-        mask_account(image, name)
+    for suffix, source in (("-account", "-calendars"), ("-jump", "-drawer")):
+        if name.endswith(suffix):
+            mask_backdrop(image, name.removesuffix(suffix) + source)
     image.save(OUT / f"{name}.android.png")
     ET.ElementTree(root).write(OUT / f"{name}.xml", encoding="utf-8")
 
 
-def mask_account(image, name):
+def mask_backdrop(image, source):
     from PIL import ImageDraw
-    previous = ET.parse(OUT / f"{name.removesuffix('-account')}-calendars.xml")
+    previous = ET.parse(OUT / f"{source}.xml")
     for node in previous.iter("node"):
         if node.get("text") == "redacted":
             ImageDraw.Draw(image).rectangle(tuple(map(int, re.findall(r"\d+", node.get("bounds")))), "#606060")

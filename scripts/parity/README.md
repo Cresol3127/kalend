@@ -56,6 +56,9 @@ Inspect the labeled previews and heatmaps. SSIM and the percentage of pixels
 with CIEDE2000 above 3 are diagnostic; compare matching geometry and roles
 directly. Avoid scoring GTK colours. `capture_android.sh NAME` also writes XML
 bounds; `capture_desktop.sh NAME` checks the Xvfb PID before capture.
+Capture `PREFIX-drawer` before `PREFIX-jump` and `PREFIX-calendars` before
+`PREFIX-account` without scrolling between them. Dialogs may hide the underlying
+accessibility tree, so these pairs reuse the first capture's label masks.
 
 `states.yaml` lists manual paths. `python3 reference.py nl settings form data detail
 editor shell month search current agenda` starts on Android Appearance. `python3 sweep.py nl
