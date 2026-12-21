@@ -1011,7 +1011,7 @@ private fun ViewsSection(
                 }
                 SettingsDropdownRow(
                     title = "Week starts on",
-                    subtitle = "First column shown in Week and Month views",
+                    subtitle = "The day every week begins on, in all views.",
                     selectedLabel = preferences.weekStart.label,
                     shape = groupedRowShape(1, 5),
                 ) { dismiss ->
@@ -1028,7 +1028,7 @@ private fun ViewsSection(
                 }
                 SettingsDropdownRow(
                     title = "Time format",
-                    subtitle = "Clock format across timelines and details",
+                    subtitle = "How times are written throughout the app. Automatic follows your system setting.",
                     selectedLabel = preferences.timeFormat.label,
                     shape = groupedRowShape(2, 5),
                 ) { dismiss ->
@@ -1064,7 +1064,7 @@ private fun ViewsSection(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     "Tapping an event opens",
-                    "Choose what opens first",
+                    "Events you can't edit always open the details.",
                     if (preferences.tapOpensEditor) "Edit form" else "Details",
                     groupedRowShape(0, 2),
                 ) { dismiss ->
@@ -1133,7 +1133,7 @@ private fun ViewsSection(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     title = "Multi-day view",
-                    subtitle = "Number of days shown side by side",
+                    subtitle = "How many days the multi-day view shows side by side. Today opens in the first column.",
                     selectedLabel = "${preferences.multiDayViewDays} days",
                     shape = groupedRowShape(0, 3),
                 ) { dismiss ->
@@ -1150,7 +1150,7 @@ private fun ViewsSection(
                 }
                 SettingsDropdownRow(
                     title = "Hour height",
-                    subtitle = "Scale the week and day timelines",
+                    subtitle = "How much vertical space one hour takes in week and day view. Both views share this setting.",
                     selectedLabel = preferences.timelineScale.label,
                     shape = groupedRowShape(1, 3),
                 ) { dismiss ->
@@ -1273,7 +1273,7 @@ private fun EventFormSection(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     title = "Default duration",
-                    subtitle = "How long a new event lasts until you change its end time.",
+                    subtitle = "How long a new event lasts until you change its end time. All-day events aren't affected.",
                     selectedLabel = formatDurationLabel(preferences.defaultEventDurationMinutes),
                     shape = groupedRowShape(0, 2),
                     leading = { SettingsRowIcon(Icons.Default.Schedule) },

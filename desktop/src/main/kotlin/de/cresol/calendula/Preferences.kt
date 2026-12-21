@@ -34,8 +34,8 @@ internal enum class TimeFormatOption(
     val use24Hour: Boolean?,
 ) {
     SYSTEM("Automatic", null),
-    TWELVE_HOUR("12-hour", false),
-    TWENTY_FOUR_HOUR("24-hour", true),
+    TWELVE_HOUR("12-hour (2:00 PM)", false),
+    TWENTY_FOUR_HOUR("24-hour (14:00)", true),
 }
 
 internal enum class AutoSyncInterval(
