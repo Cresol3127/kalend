@@ -3,6 +3,7 @@ import os
 import signal
 import socket
 import sqlite3
+import struct
 import subprocess as sp
 import sys
 import tempfile
@@ -11,6 +12,37 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from fixture import EVENTS, OUT, URL, seed
+
+
+def free_display():
+    # Xvfb -displayfd can take :0 on Hyprland: a live Xwayland server may
+    # have only filesystem listeners, without the Linux abstract socket.
+    sockets = {line.split()[-1].lstrip("@") for line in Path("/proc/net/unix").read_text().splitlines()}
+    for number in range(100, 1000):
+        path = f"/tmp/.X11-unix/X{number}"
+        if any(os.path.lexists(p) or p in sockets for p in (path, path + "_", f"/tmp/.X{number}-lock")):
+            continue
+        return f":{number}"
+    raise RuntimeError("No free high-numbered X display")
+
+
+def owns_display(display, pid):
+    if not display.startswith(":") or not display[1:].isdigit() or not 100 <= int(display[1:]) < 1000:
+        return False
+    if (Path("/proc") / str(pid) / "exe").resolve().name != "Xvfb":
+        return False
+    # X clients can use either transport. Refuse to run any GUI command
+    # unless both lead to the exact Xvfb we launched.
+    path = "/tmp/.X11-unix/X" + display[1:]
+    for address in (path, "\0" + path):
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(1)
+            if sock.connect_ex(address) != 0:
+                return False
+            creds = sock.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("iII"))
+            if struct.unpack("iII", creds)[:2] != (int(pid), os.getuid()):
+                return False
+    return True
 
 
 def wait_for(test, proc, seconds=24):
@@ -114,13 +146,11 @@ def run(stack, mode="DARK", size="412x915", view="MONTH", *flags):
             return sock.connect_ex(("127.0.0.1", 5299)) == 0
     wait_for(ready, dav)
     seed()
-    rd, wr = os.pipe()
-    xserver = launch(["Xvfb", "-displayfd", str(wr), "-nolisten", "tcp", "-screen", "0",
-                      f"{width}x{height}x24", "-dpi", "96"], pass_fds=(wr,))
-    os.close(wr)
-    with os.fdopen(rd) as result:
-        display = int(result.readline())
-    env["DISPLAY"] = f":{display}"
+    display = free_display()
+    xserver = launch(["Xvfb", display, "-noreset", "-nolisten", "tcp", "-screen", "0",
+                      f"{width}x{height}x24", "-dpi", "96"])
+    wait_for(lambda: owns_display(display, xserver.pid), xserver)
+    env["DISPLAY"] = display
     app = launch(["java", "-Dsun.java2d.uiScale=1", f"-Duser.home={root}",
                   f"-Djava.util.prefs.userRoot={root}", "-Duser.language=en", "-Duser.country=US",
                   f"-Djava.io.tmpdir={root}/tmp", "-cp", (OUT / "classpath").read_text(),
@@ -143,7 +173,7 @@ def run(stack, mode="DARK", size="412x915", view="MONTH", *flags):
 
 def xenv():
     display, pid, _, _ = (OUT / "display").read_text().split()
-    if (Path("/proc") / pid / "exe").resolve().name != "Xvfb" or not display[1:].isdigit():
+    if not owns_display(display, pid):
         raise RuntimeError("No isolated Xvfb")
     return dict(DISPLAY=display, PATH=os.environ["PATH"], HOME=str(OUT / "env"))
 

@@ -20,7 +20,11 @@ cd scripts/parity
 python3 desktop.py DARK 412x915 MONTH --date 2027-02-10
 ```
 
-The last command stays in the foreground. It uses a private Xvfb, XDG
+The last command stays in the foreground. It uses a private Xvfb on an
+unused display from `:100` to `:999`. It checks both Linux socket endpoints
+against the Xvfb PID before starting Java or driving the display. Avoid
+`Xvfb -displayfd`: it can select a display already used by Xwayland.
+The session uses separate XDG
 directories, JVM home, preferences, IPC socket, stubs for `qs` and
 `secret-tool`, no session bus and a disposable local Radicale on port 5299.
 An occupied port is an error. The three `parity-*` calendars contain 12 events
