@@ -112,6 +112,9 @@ def run(stack, mode="DARK", size="412x915", view="MONTH", *flags):
     sp.check_call(["xdotool", "windowsize", window, str(width), str(height), "windowmove", window,
                    "0", "0", "windowfocus", window, "mousemove", "0", str(height - 1)], env=env)
     marker = OUT / "display"
+    ipc = OUT / f"socket-{os.getpid()}"
+    ipc.write_text(str(root / "runtime/calendula-desktop.sock"))
+    stack.callback(ipc.unlink, missing_ok=True)
     marker.write_text(f"{env['DISPLAY']} {xserver.pid} {os.getpid()} {window}")
     stack.callback(marker.unlink, missing_ok=True)
     print("Isolated Xvfb ready", marker.read_text(), flush=True)

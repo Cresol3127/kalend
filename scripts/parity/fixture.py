@@ -146,7 +146,7 @@ def seed():
                 lines.append("EXDATE:20270209T110000Z")
         if title == "Design review":
             lines += ["LOCATION:Studio 4", "DESCRIPTION:Review the paper prototypes",
-                      "ATTENDEE;CN=Alex:mailto:alex@example.invalid", "BEGIN:VALARM", "TRIGGER:-PT15M",
+                      "ATTENDEE;CN=Alex;PARTSTAT=ACCEPTED:mailto:alex@example.invalid", "BEGIN:VALARM", "TRIGGER:-PT15M",
                       "ACTION:DISPLAY", "DESCRIPTION:Design review", "END:VALARM"]
         lines += ["END:VEVENT", "END:VCALENDAR", ""]
         send(f"{list(CALENDARS)[index]}/{uid}.ics", "PUT", "\r\n".join(lines), "text/calendar")

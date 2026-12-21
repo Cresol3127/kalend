@@ -24,14 +24,14 @@ states:
   agenda-month: {android: range > This month, desktop: range > This month}
   agenda-seven: {android: range > Next 7 days, desktop: range > Next 7 days}
   agenda-thirty: {android: range > Next 30 days, desktop: range > Next 30 days}
-  agenda-custom: {android: range > Custom > 14, desktop: range > Custom > 14}
+  agenda-custom: {android: range > Custom, desktop: range > Custom}
   search: {android: Search, desktop: Ctrl+F}
   results: {android: Search > review, desktop: Ctrl+F > review}
   timed: {android: 'event:Lunch', desktop: --event parity-5}
   all-day: {android: 'event:Workshop', desktop: --event parity-0}
   recurring: {android: 'event:Weekly review', desktop: --event parity-11}
   detail: {android: 'event:Design review', desktop: --event parity-2}
-  delete: {android: timed > Delete > cancel, desktop: timed > Delete > cancel}
+  delete: {android: detail > Delete > cancel, desktop: detail > Delete > cancel}
   new: {android: Day > New event, desktop: Ctrl+N}
   edit: {android: detail > Edit, desktop: detail > Edit}
   calendar: {android: new > calendar, desktop: new > calendar}
@@ -40,7 +40,7 @@ states:
   reminder: {android: more > Reminders, desktop: more > Reminders}
   repeat: {android: more > Repeat, desktop: more > Repeat}
   availability: {android: more > Availability, desktop: more > Availability}
-  status: {android: more > Status, desktop: more > Status}
+  status: {android: unavailable on local calendars, desktop: more > Status}
   visibility: {android: more > Visibility, desktop: more > Visibility}
   colour: {android: more > Colour, desktop: more > Colour}
   guests: {android: more > Guests, desktop: more > Guests}
@@ -63,7 +63,7 @@ states:
   past: {android: Views > Past events, desktop: Views > Past events pill}
   form: {android: Settings > New event form, desktop: Settings > New event form}
   duration: {android: New event form > Duration, desktop: New event form > duration pill}
-  default-calendar: {android: New event form > Default calendar, desktop: New event form > Default calendar pill}
+  default-calendar: {android: unavailable on New event form, desktop: New event form > Default calendar pill}
   fields: {android: New event form > default fields, desktop: New event form > default fields}
   notifications: {android: Settings > Notifications, desktop: Settings > Notifications}
   default-reminder: {android: Notifications > Default reminder, desktop: Notifications > reminder}
@@ -72,7 +72,18 @@ states:
   backup: {android: Settings > Backup & restore, desktop: Settings > Backup & restore}
   backup-interval: {android: Backup & restore > interval, desktop: Backup & restore > interval}
   licenses: {android: About > Open source licenses, desktop: About > Open source licenses}
-  license: {android: licenses > first library, desktop: licenses > first library}
+  license: {android: external source link only, desktop: external license link only}
   contacts: {android: Settings > Contact special dates, desktop: Android only}
   language: {android: Settings > App language, desktop: Settings > App language disabled}
   app-name: {android: Appearance > App name, desktop: fixed branding}
+  views2: {android: Views > scroll to Agenda, desktop: Views > scroll to Agenda}
+  tap: {android: Views > Tapping an event opens, desktop: Views > Tapping an event opens pill}
+  views-range: {android: Views > Agenda range, desktop: Views > Agenda range}
+  per-duration: {android: New event form > Per-calendar duration, desktop: New event form > Per-calendar duration}
+  per-duration-picker: {android: Per-calendar duration > parity-blue, desktop: Per-calendar duration > parity-blue pill}
+  all-reminder: {android: Notifications > All-day events, desktop: unsupported}
+  reminder-time: {android: Notifications > All-day reminder time, desktop: unsupported}
+  snooze: {android: Notifications > Snooze duration, desktop: unsupported}
+  per-reminder: {android: Notifications > Per-calendar reminders, desktop: unsupported}
+  auto-sync: {android: system sync, desktop: Notifications > Auto-sync interval}
+  backup-expanded: {android: Backup & restore > Automatic backup, desktop: Backup & restore > Automatic backup}
