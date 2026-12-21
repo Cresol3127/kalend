@@ -16,21 +16,24 @@ def run(prefix, section):
         for name, y in entries:
             go(f"{x},{y}", "@" + name, "Escape")
 
+    def settings_hub():
+        # A fresh IPC date closes nested settings and clears any prior hub scroll.
+        go("date:2027-02-10", "28,32", "wait:0.35", "Escape", "wait:0.5",
+           "ctrl+comma", "wait:0.65")
+
     if section == "shell":
         go("date:2027-02-10", "28,32", "@drawer", "move:153,552", "+10",
            "@drawer-bottom", "-12", "153,461", "@jump", "Escape", "Escape",
            "121,32", "@date", "Escape")
-        day = "456,246" if wide else "204,163"
-        go("850,246" if wide else "372,165", day, "@bar", "@month", "@month-overflow")
-        if not wide:
-            go("206,356", "@month-collapsed", "206,902", "372,165", "@month-empty", day)
-        else:
-            go("938,426", "@month-collapsed", "1263,426", "850,246", "@month-empty", day)
+        day = f"{cx},163"
+        empty = "1182,165" if wide else "372,165"
+        go(empty, day, "@bar", "@month", "@month-overflow", f"{cx},356", "wait:1.0", "@month-collapsed",
+           f"{cx},{787 if wide else 902}", "wait:1.0", empty, "@month-empty", day)
         go("ctrl+f", "@search", "text:review", "@results", "Escape",
            pill, "@week", pill, "@three", pill, "@day",
            "date:" + datetime.date.today().isoformat(), "@now", pill, "@agenda")
     elif section == "agenda":
-        button = "1000,102" if wide else "315,108"
+        button = "1202,102" if wide else "315,108"
         go(button, "@agenda-range")
         for name, y in zip(("day", "week", "month", "seven", "thirty"), (156, 228, 302, 386, 460)):
             go(f"{cx},{y}", "@agenda-" + name, button)
@@ -43,14 +46,14 @@ def run(prefix, section):
     elif section == "editor":
         go("new", "wait:0.5", "@new")
         menus(cx, [("calendar", 360)])
-        go("333,237" if not wide else "991,237", "@start-time", "Escape",
-           "233,237" if not wide else "880,237", "@start-date", "Escape", f"{cx},641", "@more")
+        go("333,237" if not wide else "1202,237", "@start-time", "Escape",
+           "233,237" if not wide else "1110,237", "@start-date", "Escape", f"{cx},641", "@more")
         for index, name in enumerate(("time-zone", "reminder", "repeat", "availability",
                                       "visibility", "colour", "guests", "status")):
             if index:
                 go("new", f"{cx},641")
             go(f"{cx},{108+74*index}", f"{cx},{435 if index == 0 else 630}", "@" + name, "Escape", "Escape")
-        go("new", "350,183" if not wide else "1018,189", "Escape", "@discard")
+        go("new", "350,183" if not wide else "1218,189", "Escape", "@discard")
     elif section == "settings" and wide:
         go("Escape", "ctrl+comma", "wait:0.6", "@settings", "@appearance")
         menus(1083, [("theme", 206), ("headings", 458), ("body", 532)])
@@ -80,15 +83,18 @@ def run(prefix, section):
                     ("tap", 696), ("month-style", 901)])
         go("move:170,610", "+24", "@views2")
         menus(324, [("days", 380), ("hours", 455), ("past", 748), ("views-range", 674)])
-        go("Escape", "Escape", "Escape", "wait:0.5", "ctrl+comma", "wait:0.6", "123,561", "@form", "move:170,610", "+24", "@fields")
+        settings_hub()
+        go("123,561", "@form", "move:170,610", "+24", "@fields")
         menus(324, [("duration", 676), ("default-calendar", 752)])
-        go("325,846", "move:182,619", "+15", "@per-duration", "318,703", "@per-duration-picker",
-           "Escape", "Escape", "Escape", "ctrl+comma", "123,633", "@notifications")
+        go("325,846", "move:182,619", "+15", "@per-duration", "318,703", "@per-duration-picker", "Escape")
+        settings_hub()
+        go("123,633", "@notifications")
         menus(326, [("default-reminder", 196), ("auto-sync", 388)])
         go("Escape", "123,752", "@calendars", "369,274", "@account", "Escape", "Escape",
            "123,827", "@backup", "335,409", "@backup-expanded", "144,562", "@backup-interval",
-           "Escape", "Escape", "Escape", "wait:0.5", "ctrl+comma", "wait:0.6",
-           "move:208,574", "+24", "@about", "133,741", "@licenses", "Escape", "Escape")
+           "Escape")
+        settings_hub()
+        go("move:208,574", "+24", "@about", "133,741", "@licenses", "Escape", "Escape")
     elif section == "dialogs":
         go("date:2027-02-10", "new", f"{cx},641", f"{cx},105", f"{cx},436",
            "@time-zone", "Escape", "Escape", "new", f"{cx},641", f"{cx},478", f"{cx},632",

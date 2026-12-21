@@ -56,8 +56,8 @@ with CIEDE2000 above 3 are diagnostic; compare matching geometry and roles
 directly. Avoid scoring GTK colours. `capture_android.sh NAME` also writes XML
 bounds; `capture_desktop.sh NAME` checks the Xvfb PID before capture.
 
-`states.yaml` lists manual paths. `reference.py nl settings form data detail
-editor shell month search agenda` starts on Android Appearance. `sweep.py nl
+`states.yaml` lists manual paths. `python3 reference.py nl settings form data detail
+editor shell month search current agenda` starts on Android Appearance. `python3 sweep.py nl
 shell agenda detail settings editor` starts in a fresh desktop Month window.
 Use `nd`/`nl` for narrow dark/light, `wd`/`wl` for wide and `ng` for GTK.
 These are coordinate- and version-sensitive recipes, not assertions: check
@@ -66,6 +66,11 @@ each page, especially scroll positions, keyboard visibility and popups.
 `move:x,y`, `+5`/`-5` wheel steps, `text:review`, `event:parity-2`, `new`,
 `date:2027-02-10` and `@NAME` captures. Never save an edit or approve a
 deletion. Do not enable Android automatic backups or choose a folder.
+Skip `current` if the current month is not synthetic. The Android editor
+recipe assumes the keyboard opens on wide screens. Set `PARITY_HEADLESS=1`
+to require a Waydroid session on the `parity-private` Wayland socket for each
+UI action. `fixture.py` uses the IP from `waydroid status`; check that session
+before creating or cleaning up calendars.
 
 Always clean up, including after a failed run:
 

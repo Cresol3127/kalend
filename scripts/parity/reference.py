@@ -25,8 +25,6 @@ def run(prefix, section):
         if prefix.startswith("w"):
             go("more")
         go("Month view style", "@month-style", "back", "back")
-    elif section == "style":
-        go("more", "Month view style", "@month-style", "back", "back")
     elif section == "form":
         go("New event form", "@form", "down", "@fields", "Default duration", "@duration",
            "back", "Per-calendar duration", "@per-duration", "parity-blue", "@per-duration-picker",
@@ -49,17 +47,20 @@ def run(prefix, section):
                             ("detail", "Design review")):
             go("event:" + title, "@" + name)
         go("Delete", "@delete", "back", "Edit", "@edit", "Close")
-    elif section in ("editor", "pickers"):
-        if section == "editor":
-            go("date:10", "New event")
-            if prefix.startswith("w"):
-                go("back")
+    elif section == "editor":
+        go("date:10", "New event")
+        if prefix.startswith("w"):
+            go("back")
         go("Calendar", "@calendar", "parity-blue", "@new",
            "Feb 10, 2027", "@start-date", "back", "9:00 AM", "@start-time", "back",
            "More fields", "@more", "Time zone", "Device time zone", "@time-zone", "back",
-           "More fields", "Reminders", "Add reminder", "@reminder", "back",
-           "More fields", "Recurrence", "Does not repeat", "@repeat", "back", "More fields",
-           "Availability", "down", "@availability", "More fields", "Visibility", "down",
+           "More fields", "Reminders", "Add reminder", "@reminder", "back")
+        if prefix.startswith("w"):
+            go("down")
+        go("More fields", "Recurrence", "down", "Does not repeat", "@repeat", "back")
+        run(prefix, "extras")
+    elif section == "extras":
+        go("down", "More fields", "Availability", "down", "@availability", "More fields", "Visibility", "down",
            "Visibility", "@visibility", "back", "More fields", "Color", "down",
            "Calendar color", "@colour", "back", "More fields", "Guests", "down", "@guests",
            "Close", "@discard", "Discard changes")
@@ -76,7 +77,7 @@ def run(prefix, section):
     elif section == "search":
         go("date:10", "Search", "back", "@search", "text:review", "@results", "back")
     elif section == "current":
-        go("today", "@now", "Open menu", "Month", "@today")
+        go("today", "@now", "Open menu", "up", "Month", "@today")
     elif section == "agenda":
         go("date:10", "Open menu", "Agenda", "@agenda", "Next 30 days", "@agenda-range")
         for name, label in [("day", "Today"), ("week", "This week"), ("month", "This month"),

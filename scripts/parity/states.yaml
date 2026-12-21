@@ -1,7 +1,8 @@
-# Each state inherits both sizes, themes and a GTK role check. Recipes start
+# Each state inherits both sizes and static themes, plus one GTK check. Recipes start
 # on 2027-02-10 unless specified. Select the named parity calendar only.
 sizes: [412x915, 1280x800]
-themes: [dark, light, system]
+themes: [dark, light]
+role_check: {theme: system, size: 412x915}
 states:
   drawer: {android: Month > Open menu > scroll to top, desktop: Month > hamburger}
   drawer-bottom: {android: drawer > scroll down, desktop: drawer > scroll down}
@@ -42,7 +43,7 @@ states:
   availability: {android: more > Availability, desktop: more > Availability}
   status: {android: unavailable on local calendars, desktop: more > Status}
   visibility: {android: more > Visibility, desktop: more > Visibility}
-  colour: {android: more > Colour, desktop: more > Colour}
+  colour: {android: more > Color, desktop: more > Color}
   guests: {android: more > Guests, desktop: more > Guests}
   start-date: {android: new > start date, desktop: new > start date}
   start-time: {android: new > start time, desktop: new > start time}
@@ -57,8 +58,8 @@ states:
   default-view: {android: Views > Default view, desktop: Views > Default view pill}
   week-start: {android: Views > Week starts on, desktop: Views > Week starts on pill}
   time-format: {android: Views > Time format, desktop: Views > Time format pill}
-  month-style: {android: Views > Month style, desktop: Views > Month view style pill}
-  days: {android: Views > Days shown, desktop: Views > Days shown pill}
+  month-style: {android: Views > Month view style, desktop: Views > Month view style pill}
+  days: {android: Views > Multi-day view, desktop: Views > Multi-day view pill}
   hours: {android: Views > Hour height, desktop: Views > Hour height pill}
   past: {android: Views > Past events, desktop: Views > Past events pill}
   form: {android: Settings > New event form, desktop: Settings > New event form}
@@ -70,7 +71,7 @@ states:
   calendars: {android: Settings > Calendars, desktop: Settings > Calendars}
   account: {android: Calendars > Calendula, desktop: Calendars > Radicale}
   backup: {android: Settings > Backup & restore, desktop: Settings > Backup & restore}
-  backup-interval: {android: Backup & restore > interval, desktop: Backup & restore > interval}
+  backup-interval: {android: Automatic backup > Interval (disposable Android profile only), desktop: Automatic backup > Interval}
   licenses: {android: About > Open source licenses, desktop: About > Open source licenses}
   license: {android: external source link only, desktop: external license link only}
   contacts: {android: Settings > Contact special dates, desktop: Android only}
@@ -85,5 +86,5 @@ states:
   reminder-time: {android: Notifications > All-day reminder time, desktop: unsupported}
   snooze: {android: Notifications > Snooze duration, desktop: unsupported}
   per-reminder: {android: Notifications > Per-calendar reminders, desktop: unsupported}
-  auto-sync: {android: system sync, desktop: Notifications > Auto-sync interval}
+  auto-sync: {android: unavailable in app, desktop: Notifications > Auto-sync interval}
   backup-expanded: {android: Backup & restore > Automatic backup, desktop: Backup & restore > Automatic backup}
