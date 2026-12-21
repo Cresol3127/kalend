@@ -6,14 +6,11 @@ Calendula Desktop is a laptop-first companion inspired by the Android
 Calendula application's calm, color-coded, calendar-centric workflow. It is a
 separate desktop reimplementation, not an official upstream port.
 
-The desktop UI prioritizes:
+The current interaction model is described in [REDESIGN.md](REDESIGN.md).
 
-- A persistent calendar sidebar and a compact month navigator.
-- A wide Day/Week/Month/Agenda canvas.
-- A docked event inspector that keeps context visible while editing.
-- A split-style **New event** action rather than a floating action button.
-- A compact, drawer-navigated shell below 1120 dp; timed events retain exact
-  minute positions and use side-by-side lanes when they overlap.
+- A navigation drawer, a full-width calendar and a floating **New event** action.
+- Month, Week, multi-day, Day and Agenda views down to a 360 × 320 dp window.
+- Full-screen event details, editor, search and settings.
 - Keyboard-first navigation and efficient use of horizontal space.
 - Material 3 Expressive typography, shape, color, and motion.
 - Persisted System (GTK), Light, and Dark appearance modes.
@@ -45,9 +42,8 @@ operations directly. Sync and storage must remain independently testable.
 
 ## Interaction and motion
 
-View changes use a short fade/scale transition. The inspector slides in from
-the side with a low-bounce spring, and selected controls/content animate size
-instead of jumping. Motion should clarify state changes, not delay them:
+View changes use short transitions. Full-screen destinations slide into place
+and selected controls animate size. To keep navigation responsive,
 respect reduced-motion preferences when platform support is available and keep
 short transitions around 150–250 ms.
 
@@ -55,12 +51,11 @@ short transitions around 150–250 ms.
 
 The light/dark fallback role tokens, Oklch conversion, and calendar swatch hues
 follow the pinned Calendula Android source at `upstream/calendula`. Desktop
-surface/container roles are explicitly filled from the same slate-blue identity,
-so Material defaults do not introduce an unrelated lavender palette. System mode
+surfaces use the reference app's Material 3 container roles. System mode
 follows the Linux desktop appearance setting. Event blocks preserve the source
 calendar hue and choose contrasting ink; small calendar markers use the same hue.
 
-Week and day grids use a minute-based timeline from 08:00 to 20:00. Events are
+Week, multi-day and day grids use a full 24-hour timeline. Events are
 clipped to each day and visible range, then placed in the minimum number of
 side-by-side lanes needed by each overlap cluster. Event height follows its
 actual duration, with a minimum tap target for very short events.
@@ -68,13 +63,8 @@ actual duration, with a minimum tap target for very short events.
 ## Current prototype status
 
 The desktop shell still uses sample events when no local cache is available.
-Its sidebar CalDAV action is wired to on-demand discovery/read and one-shot
-outbox sync; cached events load from SQLite on startup. A basic event editor
-supports title, date/time, all-day, calendar selection for local/new events,
-location, and notes. Remote writes are restricted to the explicit development
-collection, and stale event edits are rejected before queueing. Account
-configuration and HTTP Basic credentials are supported, with passwords stored
-through Linux Secret Service. OAuth, automatic sync scheduling,
-conflict-resolution UI, recurrence editing, and reminder editing remain roadmap
-work. The design document is intentionally the source for UI review; update it
-when changing the primary navigation model.
+Cached events load from SQLite on startup. Sync runs automatically or on
+demand. The app supports writes to writable calendars; integration tests have
+stricter limits described in [SYNC.md](SYNC.md). HTTP Basic passwords live in
+Linux Secret Service. The editor supports reminder offsets and new event
+recurrence presets. OAuth, series editing and alarm delivery remain future work.

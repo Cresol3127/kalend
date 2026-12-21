@@ -20,7 +20,7 @@ pinned submodule for behavior and attribution, not a build dependency.
 
 ## ADR 0003 — Laptop navigation
 
-**Status:** accepted
+**Status:** superseded by [REDESIGN.md](REDESIGN.md). The following describes the original prototype.
 
 Keep calendars visible in a left sidebar, switch Day/Week/Month/Agenda in the
 main canvas, and use a docked right inspector for event details. Do not copy

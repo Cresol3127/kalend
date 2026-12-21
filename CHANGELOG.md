@@ -7,6 +7,25 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Settings hub with a two-pane layout on wide screens, collapsing headings,
+  separate heading and body fonts, and inline preference menus.
+- Backup & restore for iCalendar import, export and automatic backups.
+  Calendars settings now group calendars by account with visibility controls.
+- New event form preferences for field visibility, title focus, default
+  calendar and duration, per-calendar durations and timed reminders.
+- Configurable multi-day timeline (3 days by default) alongside Week and Day.
+- Isolated Android/Desktop screenshot and measurement harness in `scripts/parity`.
+
+### Changed
+
+- Matched the static Android 2.23.0 palettes, drawer glyphs, grouped rows,
+  top bar, floating buttons and split Month grid. Drag the day-panel handle
+  to collapse or expand the panel.
+- Tuned timeline spacing, Agenda range selection, grouped search results,
+  full-screen event details and editor pickers. Short choices use anchored menus.
+
+### Earlier additions
+
 - Initial laptop-oriented Compose Desktop prototype with Day, Week, Month, and
   Agenda views, calendar visibility controls, and a docked event inspector.
 - Animated view transitions, inspector reveal, and calendar selection changes

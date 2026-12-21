@@ -7,17 +7,17 @@ an official upstream project.
 
 **Status: active development.** The desktop app loads a local SQLite cache,
 syncs CalDAV collections automatically (pushing edits/creates/deletes
-immediately and polling every 30 seconds), and falls back to sample events when
+immediately and polling every 30 seconds by default), and falls back to sample events when
 no cache or server connection is available. Sync defaults to
 `http://127.0.0.1:5232`; set `CALENDULA_CALDAV_URL` to another server origin if
 needed. Account settings and HTTP Basic authentication are available; passwords
-are stored in the Linux Secret Service. A basic event editor supports title,
-date/time, all-day, calendar, location, and notes, while recurring events expand
-across calendar views. The week and day grids place events by their actual
-minutes and separate overlapping events into lanes. The layout adapts to narrow
-windows, and the slate-blue theme and calendar swatches follow the pinned
-Android reference (preferring collection colors reported by the server). OAuth,
-recurrence rule editing, and `VALARM` reminders remain future work. Do not use
+are stored in the Linux Secret Service. Use the drawer or view button to switch
+between Month, Week, 3 days (configurable), Day and Agenda. The timeline places
+overlapping events in separate lanes. The minimum window size is 360 × 320 dp.
+The full-screen editor supports reminder offsets and repeat presets for new
+events. Desktop alarm delivery, changing existing series rules and OAuth
+remain future work. Use **Settings → Backup & restore** for iCalendar exports,
+imports and scheduled backups. Do not use
 this build as the only copy of important calendar data without backups.
 
 There is no published release: this is a single local repository. Packaged
@@ -74,7 +74,7 @@ Run the desktop prototype:
 ./gradlew :desktop:run
 ```
 
-Use the settings gear next to CalDAV at the bottom of the sidebar to configure a
+Open **Settings → Notifications → CalDAV account** to configure a
 server origin and optional HTTP Basic credentials. Passwords are stored using
 `secret-tool` in the desktop Secret Service, never in the app database. Use the
 adjacent sync control to trigger an immediate refresh; saving credentials or
@@ -84,8 +84,8 @@ edits, while automated integration tests remain locked to
 `/collection-root/cresol/calendula-test/`. Unencrypted HTTP is permitted only for
 loopback servers; use HTTPS for remote CalDAV connections.
 
-Choose **System (GTK)**, **Light**, or **Dark** from the Appearance control in
-the sidebar. System mode follows the desktop portal or GNOME color preference,
+Choose **System (GTK)**, **Light**, or **Dark** in **Settings → Appearance**
+(`Ctrl+,` opens Settings). System mode follows the desktop portal or GNOME color preference,
 with `GTK_THEME` and GTK `settings.ini` fallbacks; the selection is saved
 between launches.
 
@@ -158,9 +158,9 @@ The Radicale data and config backup is stored in the `official:` rclone remote
 under `backups/radicale/2026-11-17T2001`. Verify a fresh backup before any
 future operation that could mutate existing server data.
 
-GUI smoke tests run in Hyprland workspace 6 (or a numeric workspace greater
-than 5) and capture screenshots outside the repository under `/tmp/opencode/`.
-Do not move or close the user's existing windows.
+Run GUI parity checks in a private Xvfb display with disposable preferences,
+cache and Radicale storage. See [the capture harness](scripts/parity/README.md).
+Screenshots belong under `/tmp/opencode/parity/`. Leave host windows untouched.
 
 ## Upstream attribution and license
 
@@ -172,6 +172,7 @@ reimplementation is separately maintained and licensed under MIT.
 ## Project documentation
 
 - [Design and architecture](docs/DESIGN.md)
+- [Current navigation and UI](docs/REDESIGN.md)
 - [CalDAV and sync safety](docs/SYNC.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
