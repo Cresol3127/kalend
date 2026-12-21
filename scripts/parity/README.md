@@ -24,7 +24,8 @@ The last command stays in the foreground. It uses a private Xvfb, XDG
 directories, JVM home, preferences, IPC socket, stubs for `qs` and
 `secret-tool`, no session bus and a disposable local Radicale on port 5299.
 An occupied port is an error. The three `parity-*` calendars contain 12 events
-in February 2027, including an excluded occurrence on the 9th. Wait for sync.
+in February 2027, including an excluded occurrence on the 9th. Wait for
+`Isolated Xvfb ready`, emitted after all 12 events reach the sandbox database.
 Use `LIGHT` or `SYSTEM` for the other modes; SYSTEM uses a synthetic GTK theme.
 
 In a second shell with the same dependencies, in `scripts/parity`:

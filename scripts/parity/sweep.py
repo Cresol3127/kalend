@@ -55,7 +55,8 @@ def run(prefix, section):
             go(f"{cx},{108+74*index}", f"{cx},{435 if index == 0 else 630}", "@" + name, "Escape", "Escape")
         go("new", "350,183" if not wide else "1218,189", "Escape", "@discard")
     elif section == "settings" and wide:
-        go("Escape", "ctrl+comma", "wait:0.6", "@settings", "@appearance")
+        settings_hub()
+        go("@settings", "@appearance")
         menus(1083, [("theme", 206), ("headings", 458), ("body", 532)])
         go("236,484", "@views")
         menus(1083, [("default-view", 246), ("week-start", 319), ("time-format", 393),
@@ -75,7 +76,8 @@ def run(prefix, section):
            "968,399", "@backup-expanded", "561,550", "@backup-interval",
            "Escape", "Escape", "Escape")
     elif section == "settings":
-        go("Escape", "ctrl+comma", "wait:0.6", "@settings")
+        settings_hub()
+        go("@settings")
         go("123,410", "@appearance")
         menus(325, [("theme", 194), ("headings", 487), ("body", 562)])
         go("Escape", "123,485", "@views")

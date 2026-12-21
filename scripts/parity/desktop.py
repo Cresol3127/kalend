@@ -2,6 +2,7 @@
 import os
 import signal
 import socket
+import sqlite3
 import subprocess as sp
 import sys
 import tempfile
@@ -9,17 +10,34 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
-from fixture import OUT, URL, seed
+from fixture import EVENTS, OUT, URL, seed
 
 
-def wait_for(test, proc):
-    for _ in range(240):
+def wait_for(test, proc, seconds=24):
+    for _ in range(seconds * 10):
         if proc.poll() is not None:
             raise RuntimeError(f"{proc.args[0]} exited early")
         if value := test():
             return value
         time.sleep(.1)
     raise TimeoutError(proc.args[0])
+
+
+def synced(root):
+    # The first frame may still show the built-in demo while DAV sync runs.
+    # Only inspect this launch's private database, and never create a file.
+    for db in (root / "data/calendula-desktop/accounts").glob("*.sqlite"):
+        if not db.resolve().is_relative_to(root.resolve()):
+            raise RuntimeError("Database outside fixture directory")
+        try:
+            with ExitStack() as files:
+                con = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=.1)
+                files.callback(con.close)
+                if con.execute("SELECT count(*) FROM events").fetchone()[0] == len(EVENTS):
+                    return True
+        except sqlite3.OperationalError:
+            pass  # Schema creation or transaction still in progress.
+    return False
 
 
 def stop(proc):
@@ -111,6 +129,8 @@ def run(stack, mode="DARK", size="412x915", view="MONTH", *flags):
                                      env=env, capture_output=True, text=True).stdout.strip(), app)
     sp.check_call(["xdotool", "windowsize", window, str(width), str(height), "windowmove", window,
                    "0", "0", "windowfocus", window, "mousemove", "0", str(height - 1)], env=env)
+    wait_for(lambda: synced(root), app, seconds=60)
+    time.sleep(.8)
     marker = OUT / "display"
     ipc = OUT / f"socket-{os.getpid()}"
     ipc.write_text(str(root / "runtime/calendula-desktop.sock"))
