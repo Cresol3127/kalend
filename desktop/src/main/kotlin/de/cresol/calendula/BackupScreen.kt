@@ -439,7 +439,7 @@ private fun RestoreTargetDialog(
                         )
                         Text(
                             calendar.name,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.pickerOption,
                             color = Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -491,7 +491,8 @@ private fun BackupIntervalDialog(
                             if (updated.length <= 5 && updated.all(Char::isDigit)) amount = updated
                         },
                         singleLine = true,
-                        placeholder = { Text("1") },
+                        textStyle = MaterialTheme.typography.titleMedium,
+                        placeholder = { Text("1", style = MaterialTheme.typography.titleMedium) },
                         modifier = Modifier.width(96.dp),
                     )
                     Box {
@@ -504,7 +505,7 @@ private fun BackupIntervalDialog(
                                     contentColor = Ink,
                                 ),
                         ) {
-                            Text(intervalUnitLabels[unitIndex])
+                            Text(intervalUnitLabels[unitIndex], style = MaterialTheme.typography.titleMedium)
                             Spacer(Modifier.width(4.dp))
                             Icon(
                                 Icons.Default.KeyboardArrowDown,

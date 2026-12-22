@@ -99,6 +99,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -890,6 +891,7 @@ internal fun Inspector(
                                                 EditorChoice(
                                                     icon = Icons.Default.EventAvailable,
                                                     title = "Availability",
+                                                    optionStyle = MaterialTheme.typography.labelLarge,
                                                     value = draft.availability?.label ?: "Calendar default",
                                                     enabled = !saving,
                                                     options =
@@ -1421,7 +1423,7 @@ private fun DiscardChoiceRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = if (enabled) Ink else MutedInk,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
         )
@@ -2004,6 +2006,7 @@ private fun <T> EditorChoice(
     enabled: Boolean,
     selected: (T) -> Boolean,
     onSelect: (T) -> Unit,
+    optionStyle: TextStyle = MaterialTheme.typography.pickerOption,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
@@ -2011,7 +2014,7 @@ private fun <T> EditorChoice(
         CalendulaDropdownMenu(expanded, { expanded = false }) {
             options.forEach { (option, label) ->
                 DropdownMenuItem(
-                    text = { Text(label) },
+                    text = { Text(label, style = optionStyle) },
                     trailingIcon =
                         if (selected(option)) {
                             { Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) }
@@ -2144,7 +2147,7 @@ private fun EditorGuestsPane(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(guest.name ?: guest.email, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                                        Text(guest.name ?: guest.email, style = MaterialTheme.typography.titleMedium, color = Ink)
                                         if (!guest.name.isNullOrBlank()) {
                                             Text(guest.email, style = MaterialTheme.typography.bodySmall, color = MutedInk)
                                         }

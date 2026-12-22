@@ -192,6 +192,10 @@ internal fun calendulaTypography(
     )
 }
 
+/** Inline equivalents of Android's grouped picker rows, distinct from menu actions. */
+internal val Typography.pickerOption: TextStyle
+    get() = bodyLarge
+
 /** Keep the time lighter than the title even when the font has no medium face. */
 private val EventTimeStyle = SpanStyle(fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
 

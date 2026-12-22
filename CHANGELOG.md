@@ -21,6 +21,9 @@ release process, so every entry lives under `[Unreleased]`.
 - Regular-weight settings rows and account names, clearer event titles and
   lighter times in Month and timeline chips. Calendars now explains synced
   calendar visibility below Backup & restore.
+- Picker menus use regular-weight text for list choices. Font names follow
+  the body font, with a separate sample of each face. Guest names in the
+  editor use medium weight, and restore targets match the calendar picker.
 - Matched the static Android 2.23.0 palettes, drawer glyphs, grouped rows,
   top bar, floating buttons and split Month grid. Drag the day-panel handle
   to collapse or expand the panel.

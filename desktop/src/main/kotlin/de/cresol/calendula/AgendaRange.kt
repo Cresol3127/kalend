@@ -278,12 +278,13 @@ internal fun AgendaRangePickerScreen(
                                             amountText = raw.filter(Char::isDigit).take(3)
                                         },
                                         singleLine = true,
-                                        placeholder = { Text("30") },
+                                        textStyle = MaterialTheme.typography.titleMedium,
+                                        placeholder = { Text("30", style = MaterialTheme.typography.titleMedium) },
                                         modifier = Modifier.width(88.dp),
                                     )
                                     Text(
                                         if (parsedDays == 1) "Day" else "Days",
-                                        style = MaterialTheme.typography.titleMedium,
+                                        style = MaterialTheme.typography.bodyLarge,
                                         color = Ink,
                                     )
                                     Spacer(Modifier.weight(1f))

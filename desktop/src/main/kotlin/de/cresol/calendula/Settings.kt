@@ -951,7 +951,7 @@ private fun AppearanceSection(
                 ) { dismiss ->
                     AppFont.entries.forEach { font ->
                         DropdownMenuItem(
-                            text = { Text(font.label, fontFamily = font.fontFamily()) },
+                            text = { Text(font.label, style = MaterialTheme.typography.pickerOption) },
                             leadingIcon = { Text("Ag", style = MaterialTheme.typography.titleLarge, fontFamily = font.fontFamily()) },
                             trailingIcon =
                                 if (selected == font) {
@@ -1326,6 +1326,7 @@ private fun EventFormSection(
                                 Column {
                                     Text(
                                         calendar.name,
+                                        style = MaterialTheme.typography.pickerOption,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -1878,7 +1879,7 @@ private fun SettingsDropdownItem(
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = { Text(label) },
+        text = { Text(label, style = MaterialTheme.typography.pickerOption) },
         trailingIcon =
             if (selected) {
                 {
