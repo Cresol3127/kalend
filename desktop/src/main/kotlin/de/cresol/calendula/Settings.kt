@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -245,12 +246,18 @@ internal fun SettingsScreen(
                         )
                     } else {
                         val activeSection = selectedSection ?: SettingsSection.APPEARANCE
+                        val detailScrollState = rememberScrollState()
                         Column(Modifier.fillMaxSize()) {
-                            SettingsBackArrowRow(onBack = onClose)
+                            SettingsBackArrowRow(
+                                onBack = onClose,
+                                title = activeSection.title,
+                                scrollState = detailScrollState,
+                            )
                             Box(Modifier.weight(1f).fillMaxWidth()) {
                                 WideSettingsLayout(
                                     activeSection = activeSection,
                                     onSelectSection = { selectedSection = it },
+                                    detailScrollState = detailScrollState,
                                     preferences = preferences,
                                     onPreferencesChange = onPreferencesChange,
                                     calendars = calendars,
@@ -278,6 +285,7 @@ internal fun SettingsScreen(
 private fun WideSettingsLayout(
     activeSection: SettingsSection,
     onSelectSection: (SettingsSection) -> Unit,
+    detailScrollState: ScrollState,
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
@@ -294,7 +302,6 @@ private fun WideSettingsLayout(
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
     val railScrollState = rememberScrollState()
-    val detailScrollState = rememberScrollState()
 
     LaunchedEffect(activeSection) {
         detailScrollState.scrollTo(0)
