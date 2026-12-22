@@ -84,7 +84,6 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -659,7 +658,6 @@ private fun SettingsAppCard(shape: Shape) {
                 Text(
                     "Calendula Desktop",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
                     color = Ink,
                 )
                 Text(
@@ -752,8 +750,7 @@ private fun SettingsHubRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    style = if (selected) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1472,7 +1469,7 @@ private fun SyncAndNotificationsSection(
                         ) {
                             Text(
                                 "CalDAV sync",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.bodyLarge,
                                 color = Ink,
                             )
                             Text(
@@ -1572,9 +1569,8 @@ private fun CalendarsSection(
         Text(
             "Turn a calendar off to hide it on this device. Nothing is deleted, no other device is affected, " +
                 "and you can turn it back on here anytime.",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MutedInk,
-            modifier = Modifier.padding(horizontal = 4.dp),
         )
         if (calendars.isEmpty()) {
             GroupedCard {
@@ -1614,6 +1610,14 @@ private fun CalendarsSection(
             leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
             onClick = onOpenBackup,
         )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionLabel("Synced calendars")
+            Text(
+                "These come from accounts on your device. Turning one off only hides it in Calendula Desktop.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MutedInk,
+            )
+        }
     }
 }
 
@@ -1660,7 +1664,6 @@ private fun CalendarAccountGroup(
                         Text(
                             "$owner · CalDAV",
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
                             color = Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -1760,8 +1763,7 @@ private fun SettingsCalendarSwitchRow(
                 calendar.name,
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Normal,
-                color = MutedInk,
+                color = Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

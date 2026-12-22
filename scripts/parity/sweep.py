@@ -92,7 +92,7 @@ def run(prefix, section):
         settings_hub()
         go("123,633", "@notifications")
         menus(326, [("default-reminder", 196), ("auto-sync", 388)])
-        go("Escape", "123,752", "@calendars", "369,274", "@account", "Escape", "Escape",
+        go("Escape", "123,752", "@calendars", "369,244", "@account", "Escape", "Escape",
            "123,827", "@backup", "335,409", "@backup-expanded", "144,562", "@backup-interval",
            "Escape")
         settings_hub()
