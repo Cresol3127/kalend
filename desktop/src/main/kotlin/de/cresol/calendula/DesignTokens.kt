@@ -2,12 +2,17 @@ package de.cresol.calendula
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.ResourceFont
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -187,8 +192,25 @@ internal fun calendulaTypography(
     )
 }
 
-/** Medium-weight title used inside event chips, mirroring the Android label style. */
-internal val EventChipTitleWeight = FontWeight.Medium
+/** Keep the time lighter than the title even when the font has no medium face. */
+private val EventTimeStyle = SpanStyle(fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+
+internal fun TextStyle.eventTime(): TextStyle = merge(EventTimeStyle)
+
+internal fun Color.eventTimeInk(): Color = copy(alpha = alpha * 0.8f)
+
+internal fun eventChipLabel(
+    title: String,
+    time: String?,
+    ink: Color,
+): AnnotatedString =
+    buildAnnotatedString {
+        if (time != null) {
+            withStyle(EventTimeStyle.copy(color = ink.eventTimeInk())) { append(time) }
+            append(' ')
+        }
+        append(title)
+    }
 
 private val TrimmedLines =
     LineHeightStyle(

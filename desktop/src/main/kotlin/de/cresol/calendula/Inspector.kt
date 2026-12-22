@@ -637,8 +637,7 @@ internal fun Inspector(
                                                     Text(
                                                         "All day",
                                                         modifier = Modifier.weight(1f),
-                                                        style = MaterialTheme.typography.bodyLarge,
-                                                        fontWeight = FontWeight.Medium,
+                                                        style = MaterialTheme.typography.titleMedium,
                                                     )
                                                     Switch(
                                                         checked = draft.isAllDay,
@@ -665,55 +664,22 @@ internal fun Inspector(
                                                     )
                                                 }
 
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                ) {
-                                                    Spacer(Modifier.width(36.dp))
-                                                    Text(
-                                                        "Starts",
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MutedInk,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                    DatePickerFieldButton(
-                                                        isoDate = draft.startDate,
-                                                        enabled = !saving && scheduleEditable,
-                                                        onClick = { pickStartDate = true },
-                                                    )
-                                                    if (!draft.isAllDay) {
-                                                        TimePickerFieldButton(
-                                                            hhMmTime = draft.startTime,
-                                                            enabled = !saving && scheduleEditable,
-                                                            onClick = { pickStartTime = true },
-                                                        )
-                                                    }
-                                                }
-
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                ) {
-                                                    Spacer(Modifier.width(36.dp))
-                                                    Text(
-                                                        "Ends",
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = MutedInk,
-                                                        modifier = Modifier.weight(1f),
-                                                    )
-                                                    DatePickerFieldButton(
-                                                        isoDate = draft.endDate,
-                                                        enabled = !saving && scheduleEditable,
-                                                        onClick = { pickEndDate = true },
-                                                    )
-                                                    if (!draft.isAllDay) {
-                                                        TimePickerFieldButton(
-                                                            hhMmTime = draft.endTime,
-                                                            enabled = !saving && scheduleEditable,
-                                                            onClick = { pickEndTime = true },
-                                                        )
-                                                    }
-                                                }
+                                                ScheduleRow(
+                                                    label = "Starts",
+                                                    date = draft.startDate,
+                                                    time = draft.startTime.takeUnless { draft.isAllDay },
+                                                    enabled = !saving && scheduleEditable,
+                                                    onDate = { pickStartDate = true },
+                                                    onTime = { pickStartTime = true },
+                                                )
+                                                ScheduleRow(
+                                                    label = "Ends",
+                                                    date = draft.endDate,
+                                                    time = draft.endTime.takeUnless { draft.isAllDay },
+                                                    enabled = !saving && scheduleEditable,
+                                                    onDate = { pickEndDate = true },
+                                                    onTime = { pickEndTime = true },
+                                                )
                                                 if (!draft.isAllDay &&
                                                     draft.timeZoneId != null &&
                                                     draft.timeZoneId != ZoneId.systemDefault().id
@@ -792,8 +758,7 @@ internal fun Inspector(
                                                     Column(Modifier.weight(1f)) {
                                                         Text(
                                                             displayedCalendar?.name ?: "Choose calendar",
-                                                            style = MaterialTheme.typography.bodyLarge,
-                                                            fontWeight = FontWeight.Medium,
+                                                            style = MaterialTheme.typography.titleMedium,
                                                         )
                                                         Text(
                                                             displayedCalendar?.owner ?: "Calendula Desktop",
@@ -1012,7 +977,7 @@ internal fun Inspector(
                                                 Text(
                                                     displayEventTitle(event.title),
                                                     style = MaterialTheme.typography.headlineMedium,
-                                                    fontWeight = FontWeight.Medium,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     color = Ink,
                                                 )
                                                 Box(
@@ -1068,7 +1033,7 @@ internal fun Inspector(
                                                     )
                                                     Text(
                                                         calendar?.name ?: "Personal",
-                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        style = MaterialTheme.typography.titleMedium,
                                                         color = Ink,
                                                         modifier = Modifier.weight(1f),
                                                     )
@@ -1088,7 +1053,7 @@ internal fun Inspector(
                                                         )
                                                         Text(
                                                             event.location,
-                                                            style = MaterialTheme.typography.bodyLarge,
+                                                            style = MaterialTheme.typography.titleMedium,
                                                             color = MaterialTheme.colorScheme.primary,
                                                             modifier = Modifier.weight(1f).padding(vertical = 2.dp),
                                                         )
@@ -1123,6 +1088,7 @@ internal fun Inspector(
                                                         DetailInfoRow(
                                                             icon = Icons.Default.Group,
                                                             title = guest.name ?: guest.email,
+                                                            titleStyle = MaterialTheme.typography.bodyMedium,
                                                             subtitle = guest.email.takeIf { guest.name != null },
                                                             trailing = {
                                                                 guest.status?.let {
@@ -1504,6 +1470,30 @@ private fun DangerHoverButton(
     }
 }
 
+/** Wrap the pair of pickers as a unit when a wide font leaves too little space for the label. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScheduleRow(
+    label: String,
+    date: String,
+    time: String?,
+    enabled: Boolean,
+    onDate: () -> Unit,
+    onTime: () -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MutedInk)
+        Row {
+            DatePickerFieldButton(date, enabled, onDate)
+            if (time != null) TimePickerFieldButton(time, enabled, onTime)
+        }
+    }
+}
+
 @Composable
 private fun DatePickerFieldButton(
     isoDate: String,
@@ -1533,7 +1523,7 @@ private fun DatePickerFieldButton(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = if (enabled) MaterialTheme.colorScheme.primary else MutedInk,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             maxLines = 1,
@@ -1571,7 +1561,7 @@ private fun TimePickerFieldButton(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = if (enabled) MaterialTheme.colorScheme.primary else MutedInk,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
             maxLines = 1,
@@ -1606,7 +1596,7 @@ private fun EditorFieldSummaryCard(
                 Text(title, style = MaterialTheme.typography.bodySmall, color = MutedInk)
                 Text(
                     value,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1669,7 +1659,6 @@ private fun EditorCalendarPickerPane(
                                 Text(
                                     owner,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
                                     color = Ink,
                                 )
                             }

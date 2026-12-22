@@ -1406,14 +1406,12 @@ private fun MonthEventPill(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val showTime = showStartTime && !event.isAllDay && !continuesLeft && maxWidth >= 96.dp
-                val label =
-                    if (showTime) {
-                        "${formatClockTime(event.start, use24Hour)} ${displayEventTitle(event.title)}"
-                    } else {
-                        displayEventTitle(event.title)
-                    }
                 Text(
-                    label,
+                    eventChipLabel(
+                        title = displayEventTitle(event.title),
+                        time = if (showTime) formatClockTime(event.start, use24Hour) else null,
+                        ink = eventColors.onContainer,
+                    ),
                     style = MaterialTheme.typography.labelSmall.trimmedLines(),
                     color = eventColors.onContainer,
                     maxLines = 1,

@@ -126,7 +126,7 @@ internal fun InlineTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
     singleLine: Boolean = true,
     minLines: Int = 1,
     enabled: Boolean = true,
@@ -239,6 +239,7 @@ internal fun DetailInfoRow(
     title: String,
     subtitle: String? = null,
     tint: Color = MutedInk,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -250,7 +251,7 @@ internal fun DetailInfoRow(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = titleStyle,
                 color = Ink,
             )
             if (!subtitle.isNullOrBlank()) {

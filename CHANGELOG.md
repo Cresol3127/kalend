@@ -18,6 +18,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Changed
 
+- Regular-weight settings rows and account names, clearer event titles and
+  lighter times in Month and timeline chips. Calendars now explains synced
+  calendar visibility below Backup & restore.
 - Matched the static Android 2.23.0 palettes, drawer glyphs, grouped rows,
   top bar, floating buttons and split Month grid. Drag the day-panel handle
   to collapse or expand the panel.

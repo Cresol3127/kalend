@@ -870,7 +870,6 @@ private fun TimelineDragPreview(
                     maxLines = titleLines,
                     overflow = TextOverflow.Clip,
                     style = MaterialTheme.typography.labelMedium.trimmedLines(),
-                    fontWeight = FontWeight.Medium,
                     color = eventColors.onContainer,
                 )
                 if (showTimeInside) {
@@ -878,8 +877,11 @@ private fun TimelineDragPreview(
                         timeLabel,
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
-                        style = MaterialTheme.typography.labelSmall.trimmedLines(),
-                        color = eventColors.onContainer.copy(alpha = 0.85f),
+                        style =
+                            MaterialTheme.typography.labelSmall
+                                .eventTime()
+                                .trimmedLines(),
+                        color = eventColors.onContainer.eventTimeInk(),
                     )
                 }
             }
@@ -903,7 +905,10 @@ private fun TimelineDragPreview(
             ) {
                 Text(
                     timeLabel,
-                    style = MaterialTheme.typography.labelSmall.trimmedLines(),
+                    style =
+                        MaterialTheme.typography.labelSmall
+                            .eventTime()
+                            .trimmedLines(),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -1433,7 +1438,6 @@ private fun EventCard(
                     maxLines = titleLines,
                     overflow = TextOverflow.Clip,
                     style = MaterialTheme.typography.labelMedium.trimmedLines(),
-                    fontWeight = FontWeight.Medium,
                     color = eventColors.onContainer,
                 )
                 if (showTime) {
@@ -1441,8 +1445,11 @@ private fun EventCard(
                         timeLabel.orEmpty(),
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
-                        style = MaterialTheme.typography.labelSmall.trimmedLines(),
-                        color = eventColors.onContainer.copy(alpha = 0.8f),
+                        style =
+                            MaterialTheme.typography.labelSmall
+                                .eventTime()
+                                .trimmedLines(),
+                        color = eventColors.onContainer.eventTimeInk(),
                     )
                 }
             }
