@@ -5,6 +5,7 @@ import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.ical.IcalendarCodec
+import de.cresol.calendula.core.ical.IcalendarFormatException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.nio.file.Files
@@ -132,15 +133,26 @@ class SqliteCalendarStore(
         resources: List<CalDavObject>,
     ) {
         val calendar = requireCalendar(calendarId)
-        val decoded =
-            resources.map { resource ->
-                assertResourceInCalendar(calendar.href, resource.href)
-                resource to codec.decode(resource.calendarData, calendarId, resource.etag)
-            }
         val hrefs = resources.map { it.href.toString() }
         require(hrefs.distinct().size == hrefs.size) {
             "A remote snapshot contains duplicate resource URLs."
         }
+        val previousResources = this.resources(calendarId)
+        val previousByHref = previousResources.associateBy { it.href.toString() }
+        val decoded =
+            buildList {
+                resources.forEach { resource ->
+                    assertResourceInCalendar(calendar.href, resource.href)
+                    try {
+                        add(resource to codec.decode(resource.calendarData, calendarId, resource.etag))
+                    } catch (_: IcalendarFormatException) {
+                        // Keep a previously cached copy so one corrupt resource
+                        // cannot abort a refresh or wipe what was already known.
+                        // A new corrupt resource is ignored until it becomes valid.
+                        if (resource.href.toString() !in previousByHref) return@forEach
+                    }
+                }
+            }
         val allEventIds =
             decoded.flatMap { (_, events) ->
                 events.map { it.uid to recurrenceKey(it.recurrenceId) }
@@ -149,7 +161,6 @@ class SqliteCalendarStore(
             "A remote snapshot contains duplicate UID and RECURRENCE-ID pairs."
         }
         decoded.forEach { (_, events) -> requireUniqueEventIds(events) }
-        val previousResources = this.resources(calendarId)
         val hrefSet = hrefs.toSet()
 
         transaction {

@@ -7,6 +7,8 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- A corrupt or undecodable CalDAV resource no longer aborts a refresh:
+  valid resources still update and an existing cached copy is kept.
 - Recurrence expansion caps the number of occurrences inside the requested
   window instead of counting from the series start; long-running daily events
   no longer disappear from far-future windows.

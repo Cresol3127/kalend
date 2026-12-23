@@ -221,7 +221,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Open `.ics` files via MIME | — | missing | No `MimeType=text/calendar` in desktop file/handler. |
 | Calendar provider sync | `core/.../CalDavClient.kt` | different | CalDAV replaces Android provider; discovery/REPORT/PUT/DELETE/ETag. |
 | Incremental sync | `DesktopCalendarSession.kt` | missing | Every refresh downloads all events; no sync-token/ETag change check. |
-| Corrupt event isolation | `SqliteCalendarStore.kt` | missing | One undecodable resource aborts whole refresh. |
+| Corrupt event isolation | `SqliteCalendarStore.kt` | different | Undecodable resources are skipped during a snapshot refresh, retaining any cached copy, while valid resources still apply. |
 | Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt`, `DesktopCalendarSession.kt`, `Main.kt` | different | Conflicted entries stay out of the server cache and have keep-mine/discard-mine resolution; no re-queue action from the UI beyond saving. |
 | Sync retry scheduling | `DesktopCalendarSession.kt` | different | Explicit/periodic refresh; no automatic retry backoff for failed outbox beyond next sync. |
 | Local calendars | — | missing | No local calendars without CalDAV account. |

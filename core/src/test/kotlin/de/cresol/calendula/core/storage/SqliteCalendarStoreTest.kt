@@ -418,6 +418,44 @@ class SqliteCalendarStoreTest {
         }
     }
 
+    @Test
+    fun `refresh snapshot keeps cached copy of an undecodable resource and updates valid ones`() {
+        val database = temporaryDirectory.resolve("corrupt-resource.sqlite")
+        val calendar = sampleCalendar()
+        val valid = sampleEvent(calendar.id).copy(uid = "valid@example.test", title = "Valid old", etag = "\"v1\"")
+        val corruptCached =
+            sampleEvent(calendar.id).copy(uid = "corrupt@example.test", title = "Cached title", etag = "\"c1\"")
+        val validResource = resource(calendar, "valid.ics", "\"v1\"", codec.encode(valid))
+        val corruptResource = resource(calendar, "corrupt.ics", "\"c1\"", codec.encode(corruptCached))
+
+        SqliteCalendarStore(database, clock = fixedClock()).use { store ->
+            store.saveCalendar(calendar)
+            store.replaceRemoteSnapshot(calendar.id, listOf(validResource, corruptResource))
+            val updatedValid = valid.copy(title = "Valid new", etag = "\"v2\"")
+            val brokenResource = resource(calendar, "corrupt.ics", "\"c2\"", "BEGIN:VCALENDAR\nBEGIN:VEVENT\nBROKEN\n")
+            val newBrokenResource = resource(calendar, "new-broken.ics", "\"n1\"", "not an ics")
+
+            store.replaceRemoteSnapshot(
+                calendar.id,
+                listOf(
+                    resource(calendar, "valid.ics", "\"v2\"", codec.encode(updatedValid)),
+                    brokenResource,
+                    newBrokenResource,
+                ),
+            )
+
+            assertEquals(
+                setOf("Valid new", "Cached title"),
+                store.events(calendar.id).map { it.title }.toSet(),
+            )
+            assertEquals(
+                setOf(validResource.href.toString(), corruptResource.href.toString()),
+                store.resources(calendar.id).map { it.href.toString() }.toSet(),
+            )
+            assertEquals(corruptResource, store.resources(calendar.id).first { it.href == corruptResource.href })
+        }
+    }
+
     private fun sampleCalendar() =
         CalDavCalendar(
             href = "http://127.0.0.1:5232/collection-root/cresol/calendula-test/".toHttpUrl(),
