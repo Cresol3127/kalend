@@ -5,6 +5,12 @@ release process, so every entry lives under `[Unreleased]`.
 
 ## [Unreleased]
 
+### Parity
+
+- Moved the upstream reference to Calendula v2.27.0 (including floret-kit and
+  floret-core) and added `docs/PARITY.md` with the full screen, setting,
+  dialog, behaviour and string inventory against Android 2.27.0.
+
 ### Added
 
 - Settings hub with a two-pane layout on wide screens, collapsing headings,

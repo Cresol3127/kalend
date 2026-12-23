@@ -1,0 +1,305 @@
+# Calendula Desktop parity inventory
+
+Reference: Calendula for Android **v2.27.0** (`upstream/calendula`, commit
+`ca1236fa`), including `floret-kit` `da968ebf` and nested `floret-core`
+`fc5d99a7`. Desktop lives in `desktop/` and `core/`. Status values:
+
+- **same** — verified against the upstream implementation at v2.27.0.
+- **different** — implemented on desktop, but layout, wording, behaviour or
+  mechanism differs from Android.
+- **missing** — upstream feature has no desktop equivalent yet.
+- **Android-only** — intentionally out of scope for desktop (allowed
+  differences: system calendar provider, notifications, widgets, home screen).
+- **unverified** — cannot be checked visually here (no Waydroid/APK).
+
+Baseline `./gradlew clean check` at the start of parity work: **passed**
+(`BUILD SUCCESSFUL`, core and desktop tests and ktlint all green).
+
+## Screens and navigation
+
+| Upstream file | Desktop file | Status | Notes |
+| --- | --- | --- | --- |
+| `ui/RootScreen.kt` | `desktop/.../Main.kt` | different | Root navigation exists; no Android permission flow. |
+| `ui/CalendarHost.kt` | `desktop/.../Main.kt` | different | Compose host with drawer, top bar and views; shares single-window state. |
+| `ui/CalendarHostViewModel.kt` | `desktop/.../DesktopCalendarSession.kt` | different | CalDAV + SQLite session instead of Android provider repository. |
+| `ui/month/MonthScreen.kt` | `desktop/.../Month.kt` | different | Pages and Split implemented; Continuous and Dense missing; no drag or popup style. |
+| `ui/month/MonthViewStyle.kt` | `desktop/.../Settings.kt`, `Month.kt` | different | Only Pages/Split in prefs; upstream exposes Paged, Continuous, Dense, Popup. |
+| `ui/month/MonthDayPopup.kt` | `desktop/.../Month.kt` | missing | Month popup style not implemented. |
+| `ui/month/MonthDrag.kt` | `desktop/.../Month.kt` | missing | Dragging events in Month missing. |
+| `ui/month/MonthChipGeometry.kt` | `desktop/.../Month.kt` | different | Approximated chip layout. |
+| `ui/month/MonthChipTime.kt` | `desktop/.../Month.kt` | different | Start-time labels exist, setting wiring partial. |
+| `ui/month/MonthStylePreview.kt` | — | missing | Month style preview cards not ported. |
+| `ui/month/MonthMorph.kt` | `desktop/.../Motion.kt` | different | Motion approximated. |
+| `ui/week/WeekScreen.kt` | `desktop/.../WeekDay.kt` | different | Day/Week/Multi-day timeline; paging, visible hours, fit-day and zoom missing. |
+| `ui/week/ColumnGeometry.kt` | `desktop/.../TimedEventPlacement.kt` | different | Column overlap geometry implemented separately. |
+| `ui/week/DayCountPinch.kt` | — | missing | Multi-day pinch count; desktop has setting only. |
+| `ui/week/WeekPaging.kt` | `desktop/.../WeekDay.kt` | missing | Swipe/trackpad paging missing. |
+| `ui/week/TimelineActions.kt` | `desktop/.../TimelineDrag.kt` | different | Drag-to-move/resize exists; scoped recurring moves blocked. |
+| `ui/week/WeekViewPreview.kt` | — | missing | Preview not ported. |
+| `ui/agenda/AgendaScreen.kt` | `desktop/.../Agenda.kt` | different | Forward multi-day agenda implemented. |
+| `ui/agenda/AgendaRange.kt` | `desktop/.../AgendaRange.kt` | same | Range model matches upstream values. |
+| `ui/agenda/AgendaRows.kt` | `desktop/.../Agenda.kt` | different | Row visuals approximate Android; past-event handling partial. |
+| `ui/agenda/AgendaViewPreview.kt` | — | missing | Preview not ported. |
+| `ui/detail/EventDetailScreen.kt` | `desktop/.../Inspector.kt` | different | Detail + editor combined; many fields present. |
+| `ui/detail/InvitationResponseCard.kt` | — | missing | Guest accept/maybe/decline response UI missing. |
+| `ui/detail/PhoneLinks.kt` | — | missing | Phone links in description not detected. |
+| `ui/detail/WebLinks.kt` | `desktop/.../Inspector.kt` | different | Web links partially handled. |
+| `ui/edit/EventEditScreen.kt` | `desktop/.../Inspector.kt` | different | Editor is full-screen; scope dialog and conflict/gone dialogs missing. |
+| `ui/edit/WhenCard.kt` | `desktop/.../Inspector.kt` | different | Schedule card approximated. |
+| `ui/search/SearchScreen.kt` | `desktop/.../SearchScreen.kt` | different | Search with selection; no batch delete with partial results UI. |
+| `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | CalDAV calendars listed; local calendars missing. |
+| `ui/calendars/CalendarGroupsUi.kt` | — | missing | Calendar groups not implemented. |
+| `ui/calendars/BackupScreen.kt` | `desktop/.../BackupScreen.kt` | different | ICS export/restore/auto backup exist; settings export/import missing. |
+| `ui/calendars/CopyEventsScreen.kt` | — | missing | Copy events between calendars missing. |
+| `ui/calendars/SettingsBackupSection.kt` | `desktop/.../BackupScreen.kt` | missing | Settings JSON export/import missing. |
+| `ui/imports/ImportScreen.kt` | `desktop/.../BackupScreen.kt` | different | Import/restore exists; dedup summary and warnings partial. |
+| `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
+| `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, fonts present; soften colors, app name/icon, dynamic color Android-only. |
+| `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale present; hidden/order/past events partial. |
+| `ui/settings/MonthViewStylePicker.kt` | `desktop/.../Settings.kt` | different | Pages/Split only, no preview. |
+| `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
+| `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
+| `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
+| `ui/settings/SpecialDatesSettings.kt` | — | missing | Contact birthdays/anniversaries not implemented. |
+| `ui/settings/TaskSettings.kt` | — | missing | Tasks integration missing (Android task provider is platform-specific). |
+| `ui/settings/WidgetSettings.kt` | — | Android-only | Home-screen widgets. |
+| `ui/settings/WeekStartPicker.kt` | `desktop/.../Settings.kt` | same | Automatic + seven weekdays. |
+| `ui/tasks/QuickAddBar.kt` | — | missing | Quick-add bar and parser missing. |
+| `ui/tasks/TaskEditScreen.kt` | — | missing | Tasks not implemented. |
+| `ui/tasks/TaskCheck.kt` | — | missing | Task check UI not implemented. |
+| `ui/onboarding/OnboardingSteps.kt` | — | missing | First-run onboarding missing. |
+| `ui/onboarding/BackupStep.kt` | — | missing | Backup onboarding step missing. |
+| `ui/onboarding/CalendarsStep.kt` | — | missing | Calendar setup step missing. |
+| `ui/onboarding/ReminderStep.kt` | — | missing | Reminder step missing. |
+| `ui/onboarding/ViewStep.kt` | — | missing | View style step missing. |
+| `ui/onboarding/VisibilityStep.kt` | — | missing | Hidden calendars step missing. |
+| `ui/onboarding/DoneStep.kt` | — | missing | Done step missing. |
+| `ui/licences/LicencesScreen.kt` | `desktop/.../OpenSourceLicenses.kt` | same | License rows and third-party notices matched previously. |
+| `ui/reminders/ReminderAlertScreen.kt` | `desktop/.../ReminderDelivery.kt` | different | Linux notification delivery instead of full-screen activity. |
+| `ui/crash/CrashReportActivity.kt` | `desktop/.../CrashReportDialog.kt` | different | Desktop crash dialog with clipboard report. |
+| `ui/theme/Theme.kt` | `desktop/.../Theme.kt` | different | Portable GTK palette allowed instead of dynamic color. |
+| `ui/theme/Color.kt` | `desktop/.../CalendulaColors.kt` | different | Palette ported but drift possible; light/dark unverified visually. |
+| `ui/theme/Type.kt` | `desktop/.../TypographyTest.kt`, `DesignTokens.kt` | different | Headings/body font roles present. |
+| `ui/theme/Fonts.kt` | `desktop/.../Preferences.kt` | different | Built-in fonts present; custom font files missing. |
+| `ui/common/CalendarDrawer.kt` | `desktop/.../Drawer.kt` | different | Drawer views/settings/sync; no tasks/quick-add. |
+| `ui/common/CalendarChrome.kt` | `desktop/.../AppBar.kt` | different | Top bar approximated. |
+| `ui/common/CalendarView.kt` | `desktop/.../Main.kt` | different | View enum includes Multi-day on desktop. |
+| `ui/common/ViewSwitcherPill.kt` | `desktop/.../AppBar.kt` | different | Approximated. |
+| `ui/common/CalendarTitle.kt` | `desktop/.../AppBar.kt` | different | Month/title formatting present. |
+| `ui/common/CalendarPager.kt` | `desktop/.../Main.kt` | different | Paging via buttons/keyboard; no swipe on timeline. |
+| `ui/common/CalendarDatePickerDialog.kt` | `desktop/.../Inspector.kt` | different | Desktop date pickers used. |
+| `ui/common/TimePickerAlert.kt` | `desktop/.../Inspector.kt` | different | Time picker implementation differs. |
+| `ui/common/TimeZonePicker.kt` | `desktop/.../Inspector.kt` | different | Time zone field exists; search/catalog parity partial. |
+| `ui/common/RecurringScopeDialog.kt` | — | missing | Scoped edit/delete/move dialog missing. |
+| `ui/common/EventMoveHost.kt` | `desktop/.../TimelineDrag.kt` | different | Cross-calendar move on save; scoped drag missing. |
+| `ui/common/EventDrag.kt` | `desktop/.../TimelineDrag.kt`, `Month.kt` | different | Timeline drag exists; Month drag missing. |
+| `ui/common/TimelineZoom.kt` | — | missing | Pinch/Ctrl+scroll zoom missing. |
+| `ui/common/TimelineHours.kt` | — | missing | Visible-hours range setting missing. |
+| `ui/common/TimelineScale.kt` | `desktop/.../Preferences.kt` | different | Hour height presets exist. |
+| `ui/common/EventSelectionHost.kt` | `desktop/.../SearchScreen.kt` | different | Search selection exists; timeline selection missing. |
+| `ui/common/EventTemplateUi.kt` | — | missing | Event templates missing. |
+| `ui/common/RecurrenceText.kt` | `desktop/.../Inspector.kt` | different | Only preset labels shown, no detailed rule formatting. |
+| `ui/common/ReminderFormatting.kt` | `desktop/.../EditorReminder.kt` | different | Reminder labels approximated. |
+| `ui/common/FixedTimeReminderUi.kt` | — | missing | Fixed-time reminders missing. |
+| `ui/common/PastEvents.kt` | `desktop/.../Agenda.kt` | different | Past-event display incomplete. |
+| `ui/common/ViewHiddenCalendars.kt` | `desktop/.../Drawer.kt` | different | Hide-in-view setting approximated. |
+| `ui/common/SnackChipHost.kt` | `desktop/.../Components.kt` | different | Snack/status messages differ. |
+| `ui/common/ResultSummary.kt` | `desktop/.../BackupScreen.kt` | different | Import results simpler. |
+| `ui/common/SyncAccessPicker.kt` | — | Android-only | Account sync-request permission picker. |
+| `ui/common/SyncViewModel.kt` | `desktop/.../DesktopCalendarSession.kt` | different | Explicit CalDAV sync instead of Android account sync requests. |
+| `ui/common/CalendarFailure.kt` | `desktop/.../Components.kt` | different | Error/empty states differ. |
+| `ui/common/CustomColor.kt` | `desktop/.../Inspector.kt` | different | Color picker differs. |
+| `ui/common/ColorSwatchRow.kt` | `desktop/.../Inspector.kt` | different | Color swatches approximate palette. |
+| `ui/common/EventChipShape.kt` | `desktop/.../Month.kt` | different | Chip shapes approximated. |
+| `ui/common/EventPaint.kt` | `desktop/.../CalendulaColors.kt` | different | Event tone implementation ported into core. |
+| `ui/common/BlockPlacement.kt` | `desktop/.../TimedEventPlacement.kt` | different | Overlap placement implemented. |
+| `ui/common/CalendarSpan.kt` | `desktop/.../Main.kt` | different | Multi-day span expansion approximated. |
+| `ui/common/EventDisplayOrder` (`domain/EventDisplayOrder.kt`) | `desktop/.../Agenda.kt` | different | Sorting approximated. |
+| `ui/common/WeekNumber.kt` | `desktop/.../Month.kt` | different | Week numbers setting exists; numbering mode partial. |
+| `ui/common/OutOfViewEdges.kt` | — | missing | Off-screen event edge indicators missing. |
+| `ui/common/EventTimeStyle.kt` | `desktop/.../Month.kt` | different | Start-time style approximated. |
+| `ui/common/EventTitleOverflow.kt` | — | missing | Not ported. |
+| `ui/common/PastEvents` / `TimelineScroll` | `desktop/.../WeekDay.kt` | different | Scroll behavior differs. |
+| `ui/common/NowLine.kt` | `desktop/.../WeekDay.kt` | different | Current time indicator exists. |
+| `ui/common/HourGrid.kt`, `HourGutter.kt` | `desktop/.../WeekDay.kt` | different | Grid exists; hour-lines setting partial. |
+| `ui/common/EventActions.kt` | `desktop/.../Inspector.kt` | different | Edit/delete/duplicate/share actions exist in menu. |
+| `ui/common/CopyToClipboard.kt` | `desktop/.../Inspector.kt` | same | Copy action present. |
+| `ui/common/PageStateCache.kt` | `desktop/.../Main.kt` | different | View state kept in composable state. |
+| `ui/common/CalendarTransitions.kt`, `ViewMorph.kt` | `desktop/.../Motion.kt` | different | Transitions approximate Android motion. |
+| `ui/common/ViewFocus.kt` | `desktop/.../Main.kt` | different | Focus handling keyboard-first. |
+| `ui/common/TodayAction.kt` | `desktop/.../AppBar.kt` | different | Today action present. |
+| `ui/common/CalendarText.kt` | `desktop/.../DesignTokens.kt` | different | Text styles approximate. |
+| `ui/ExternalRequests.kt` | `desktop/.../DesktopIpc.kt` | different | CLI deep links (`--date`, `--event`, `--new`, `--sync`) replace Android intents. |
+| `data/launcher/LauncherDateReceiver.kt` | — | Android-only | Launcher date icon. |
+| `widget/**` | — | Android-only | Home-screen widgets (allowed to skip unless requested). |
+
+## Dialogs and flows
+
+| Upstream item | Desktop file | Status | Notes |
+| --- | --- | --- | --- |
+| Delete event confirmation | `Inspector.kt` | different | Single confirmation; no recurring scope options. |
+| Delete recurring event (occurrence/following/series) | — | missing | Missing entirely; session deletes whole resource. |
+| Edit recurring event scope (occurrence/following/series) | — | missing | Recurrence editing blocked in editor/session. |
+| Save conflict prompt (changed elsewhere / save mine / discard mine) | — | missing | Conflicts only counted in status line; conflicted outbox overlays server cache. |
+| Event deleted elsewhere prompt | — | missing | Stale snapshot throws a plain error. |
+| Unsaved changes discard/keep/save | `Inspector.kt` | different | Dialog exists with approximate wording. |
+| Apply default reminder to imported event | — | missing | Import does not prompt. |
+| Recurrence picker (presets + custom) | `Inspector.kt` | different | Only five fixed presets; custom interval/weekdays/end missing. |
+| Recurrence end condition and monthly position | — | missing | Missing. |
+| Time zone picker search/recent | `Inspector.kt` | different | Basic picker only. |
+| Guest editor add/remove/required/optional | `Inspector.kt` | different | Guests editable; response status and roles partial. |
+| Invitation response (accept/maybe/decline + scope) | — | missing | Missing. |
+| Template save/edit/delete/pin dialogs | — | missing | Missing. |
+| Quick add bar | — | missing | Missing. |
+| Calendar create/edit/delete (local) | — | missing | Calendars can only be synced CalDAV collections. |
+| Calendar groups create/edit/delete | — | missing | Missing. |
+| Calendar colour custom picker | `Inspector.kt` | different | Event color only; calendar colors from server. |
+| Copy events flow | — | missing | Missing. |
+| Settings export/import dialogs | — | missing | Missing. |
+| Onboarding steps | — | missing | Missing. |
+| Crash report dialog | `CrashReportDialog.kt` | same | Report/dismiss with clipboard. |
+| License detail links | `OpenSourceLicenses.kt` | same | Verified in prior parity work. |
+
+## Settings
+
+| Upstream setting (`SettingsUiState.kt` / `strings.xml`) | Desktop (`Preferences.kt` / `Settings.kt`) | Status | Notes |
+| --- | --- | --- | --- |
+| Theme (System/Light/Dark/Black) | `Settings.kt`, `Theme.kt` | different | Desktop also has GTK system option; no pure-black AMOLED theme. |
+| Dynamic colour | — | Android-only | Portable GTK colors instead. |
+| Harmonise calendar colours | — | missing | Soften colors not implemented. |
+| Headings font / body font | `Preferences.kt` | different | Bundled fonts only; custom file import missing. |
+| Default view | `Preferences.kt` | same | Day/Week/Multi-day/Month/Agenda. |
+| External date view | — | different | Desktop has no external date intent; CLI opens day. |
+| Week starts on (auto + 7 days) | `Preferences.kt` | same | Implemented with region default. |
+| Week numbers | `Preferences.kt` | different | Toggle exists; ISO/US numbering mode partial. |
+| Month start times | `Preferences.kt` | different | Setting exists and wired to Month. |
+| Today button in toolbar | `Preferences.kt` | different | Setting exists; toolbar/floating behavior approximate. |
+| App name / launcher icon | — | Android-only | Launcher concerns. |
+| Time format (auto/12/24) | `Preferences.kt` | same | Explicit format locale passed. |
+| Hour grid | `Preferences.kt` | different | Preference exists; grid rendering approximate. |
+| Multi-day view count | `Preferences.kt` | different | Fixed preference; no pinch. |
+| Timeline hour height | `Preferences.kt` | different | Presets exist; no fit-day or zoom. |
+| Visible hours | — | missing | Missing. |
+| Month view style | `Preferences.kt` | different | Pages/Split only; Continuous/Dense/Popup missing. |
+| Drawer view order | — | missing | Order fixed. |
+| Past events in Agenda | `Preferences.kt` | different | Setting exists; behavior partial. |
+| Event form default fields | `Preferences.kt` | different | Present; templates/autofocus/quick-add partial. |
+| Default event duration / per calendar | `Preferences.kt` | same | Implemented. |
+| Reminders enabled / defaults / all-day | `Preferences.kt` | different | Timed, all-day, per-calendar present; fixed-time missing. |
+| All-day reminder time | `Preferences.kt` | same | Implemented. |
+| Snooze duration | `Preferences.kt` | same | Implemented. |
+| Per-calendar reminder overrides | `Preferences.kt` | same | Implemented. |
+| Reminder alert style (notification/fullscreen) | — | Android-only | Linux notifications only. |
+| Ring until dismissed | — | Android-only | Linux notification server dependent. |
+| Daily summary | — | missing | Not implemented. |
+| Reliable delivery | `ReminderAutostart.kt` | different | XDG autostart instead of battery exemption. |
+| Notifications per calendar | `NotificationSettings.kt` | different | Mute/override map exists. |
+| Contact special dates | — | missing | Missing. |
+| Tasks | — | missing | Android task provider integration. |
+| Quick-add bar | — | missing | Missing. |
+| Templates | — | missing | Missing. |
+| Language | `Settings.kt`, `Preferences.kt` | different | UI language choice exists for desktop labels partially; strings not moved to Compose resources, no translations/RTL yet. |
+| Help translate | — | missing | Link absent. |
+| Backup & restore (export/import ICS, auto backup) | `BackupScreen.kt`, `CalendarBackup.kt` | different | ICS export/import/auto backup present; settings JSON export/import missing. |
+| Settings export/import JSON | — | missing | Missing. |
+| Calendars manage / local calendars | `Settings.kt` | different | Synced calendars listed; local calendars missing. |
+| Calendar visibility / hide in views | `Settings.kt`, `Drawer.kt` | different | Visibility present; per-view hiding partial. |
+| About license / source / privacy / support / report problem | `Settings.kt` | different | Version, licenses and links present; "Report a problem" says repository is not public and "Support development" disabled (needs links). |
+| Open source licenses | `OpenSourceLicenses.kt` | same | Ported list. |
+
+## Behaviour, data and core
+
+| Upstream feature | Desktop file | Status | Notes |
+| --- | --- | --- | --- |
+| Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | 2,000 cap counted from series start hides long-running daily events. |
+| Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | missing | Deleting an override/occurrence removes whole `.ics` resource; edits reject recurrence changes. |
+| Custom repeat rules | `Inspector.kt` | missing | Picker cannot author custom rules; unmodelled rules preserved on unrelated edits. |
+| Move event | `DesktopCalendarSession.kt` | different | Deletes then creates single event; loses overrides/unmodelled data; failure can lose source. |
+| Resize/move occurrence scopes | `TimelineDrag.kt` | missing | Recurring drag blocked. |
+| ICS import/export | `CalendarBackup.kt`, `core/.../IcalendarCodec.kt` | different | Preserves unknown data on updates; upstream parser handles more warnings/dedup. |
+| ICS writer model | `IcalendarCodec.kt` | different | Uses biweekly codec; preserves unmodelled props on update; backup/import restoration supported. |
+| Open `.ics` files via MIME | — | missing | No `MimeType=text/calendar` in desktop file/handler. |
+| Calendar provider sync | `core/.../CalDavClient.kt` | different | CalDAV replaces Android provider; discovery/REPORT/PUT/DELETE/ETag. |
+| Incremental sync | `DesktopCalendarSession.kt` | missing | Every refresh downloads all events; no sync-token/ETag change check. |
+| Corrupt event isolation | `SqliteCalendarStore.kt` | missing | One undecodable resource aborts whole refresh. |
+| Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt` | different | Marks conflict state but overlays server cache and only shows count; no resolution UI. |
+| Sync retry scheduling | `DesktopCalendarSession.kt` | different | Explicit/periodic refresh; no automatic retry backoff for failed outbox beyond next sync. |
+| Local calendars | — | missing | No local calendars without CalDAV account. |
+| Calendar groups | — | missing | Missing. |
+| Event colours / tone (Oklch) | `core/.../domain/color/Oklch.kt`, `EventTone.kt` | same | Ported and tested. |
+| Colour palette names/custom picker | `CalendulaColors.kt` | different | Names/custom color UI partial. |
+| Event details: availability/status/visibility/color | `Inspector.kt` | different | Fields editable; guards for unsupported calendars partial. |
+| Event guests | `Inspector.kt`, `IcalendarCodec.kt` | different | Guest list sync via ATTENDEE; no participation response or required/optional UI. |
+| Reminders per event | `Inspector.kt`, `IcalendarCodec.kt` | different | VALARM editing/parsing; multiple alarms exist; custom/fixed-time UI partial. |
+| Recurring reminder expansion | `ReminderScheduler.kt` | different | Desktop scheduler for Linux notifications. |
+| Contact birthdays/anniversaries | — | missing | Proposed CardDAV or vCard source, not implemented. |
+| Quick add parsing | — | missing | Missing. |
+| Event templates | — | missing | Missing. |
+| Tasks (`domain/tasks/*`) | — | missing | Android task app bridge. |
+| Onboarding | — | missing | Missing. |
+| Backup settings JSON | — | missing | Missing. |
+| Event duplication/search | `Main.kt`, `SearchScreen.kt` | different | Basic search/duplicate present; desktop-only interactions allowed. |
+| Time zone catalog | `Inspector.kt` | different | Basic zone list; no search/recent. |
+| RTL / translations | — | missing | English strings hardcoded; no Compose resources or RTL audit. |
+| Sample/demo data | `Main.kt` (`sampleCalendars`, `sampleEvents`) | different | Shown when cache empty; must use upstream empty/setup state instead. |
+
+## String resources
+
+Upstream has **1,095** `<string>`/`<plurals>` entries in
+`app/src/main/res/values/strings.xml`, plus translations in `values-*`.
+Desktop has no Compose resources and no translated string files; most visible
+English text is hardcoded in Kotlin. Every upstream string resource is
+therefore **different** (same concept, different resource/wording) or
+**missing** where the feature is missing. String groups:
+
+| Upstream string keys | Count | Desktop status | Where implemented / note |
+| --- | --- | --- | --- |
+| `state_*` | 18 | different | Loading/error strings in Main/Settings. |
+| `field_copy*`, `dialog_*`, `back`, `app_*` | 8 | different | Hardcoded copy/cancel/ok strings. |
+| `month_*`, `week_*`, `day_today`, `today_jump_action`, `timeline_*` | 26 | different | View navigation strings; timeline earlier/later missing. |
+| `event_detail_*`, `event_untitled`, `calendar_unnamed`, `link_open_failed` | 24 | different | Detail labels in Inspector; some missing. |
+| `event_edit_*` | 81 | different | Editor labels hardcoded; recurrence custom/conflict/gone/import reminder missing. |
+| `event_delete_*`, `event_move_*`, `event_resize_*`, `event_selection_*`, `event_draft_*`, `event_action_*`, `event_share_*` | 38 | different | Single confirm; scoped/move/resize strings missing. |
+| `event_attendee_*`, `event_status_*`, `event_availability_*`, `event_access_*`, `invitation_*` | 30 | different | Basic labels; responses/roles missing. |
+| `recurrence_*`, `duration_*` | 26 | different | Preset labels only. |
+| `reminder_*`, `digest_*`, `settings_digest_*`, `settings_fixed_reminder*`, `settings_allday_*` | 80 | different | Desktop reminder labels; daily digest/fixed time missing. |
+| `onboarding_*` | 47 | missing | No onboarding. |
+| `permission_*` | 14 | Android-only | Android calendar permission flow. |
+| `drawer_*` | 12 | different | Drawer labels; tasks/sync access missing. |
+| `sync_*` | 13 | different | Sync status line; Android account sync requests Android-only. |
+| `agenda_*` | 16 | different | Agenda labels implemented. |
+| `search_*` | 17 | different | Search screen labels; batch delete partial. |
+| `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
+| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors present; local calendars/groups/copy events missing. |
+| `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different/missing | ICS import/export strings; special dates missing. |
+| `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | missing | Tasks/templates/quick-add missing (task provider Android-only, UI missing). |
+| `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
+| `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | About/licenses partly ported; support/report links need decision. |
+| `settings_week_*`, `settings_time_*`, `settings_multi_*`, `settings_timeline_*`, `settings_month_*`, `settings_app*`, `settings_font*`, `settings_theme*`, `settings_language*`, `settings_translate*`, `font_*` | ~80 | different/missing | Appearance/views settings exist; custom fonts, month styles, translate link missing. |
+| `shortcut_*`, `process_text_*`, `reorder_drag*` | 4 | Android-only | Launcher/shortcut entry points. |
+
+Strings are to be moved to Compose Multiplatform resources with upstream
+translations, plurals, RTL and a language setting in Phase 3.
+
+## Open questions / decisions requested
+
+- **About links**: where should "Report a problem" and "Support development"
+  point for the desktop fork? Currently proposed: keep upstream's issue tracker
+  only if desktop issues are accepted there, otherwise this repository's
+  issues; support could point to the desktop maintainer's chosen page or stay
+  hidden until provided. Work continues on unblocked items meanwhile.
+- **Contact special dates source**: CardDAV (reusing CalDAV account
+  credentials) versus read-only vCard files. Proposal: vCard files first
+  (no new account UI), then optional CardDAV.
+- **Local calendar storage**: kept in the same SQLite cache as CalDAV-backed
+  calendars with a migration; no new external format.
+- **Stored-format changes**: Phase 1 fixes avoid schema changes. If sync-token
+  persistence needs a new column, it will be added with a migration and test.
+
+## Unverified items
+
+- Visual parity in light/dark and narrow/wide is **unverified** until
+  `scripts/parity` captures are refreshed for v2.27.0; no Waydroid/APK was
+  available in this environment.
+- Linux notification and autostart behavior depends on the running desktop
+  notification server and is only unit-tested.
