@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- CalDAV refresh now compares href/ETag listings and multigets only new or
+  changed resources, removing cached resources the server no longer lists
+  instead of re-downloading every event body on each refresh.
 - A corrupt or undecodable CalDAV resource no longer aborts a refresh:
   valid resources still update and an existing cached copy is kept.
 - Recurrence expansion caps the number of occurrences inside the requested

@@ -46,6 +46,11 @@ data class CalDavObject(
     val calendarData: String,
 )
 
+data class CalDavResourceState(
+    val href: HttpUrl,
+    val etag: String?,
+)
+
 data class CalDavWriteResult(
     val href: HttpUrl,
     val etag: String?,
@@ -260,6 +265,78 @@ class CalDavClient(
         }
     }
 
+    /**
+     * Lists only resource hrefs and ETags. Used for incremental refresh so
+     * unchanged event bodies are not downloaded again.
+     */
+    suspend fun listResourceStates(calendar: CalDavCalendar): List<CalDavResourceState> {
+        val response =
+            request(
+                url = calendar.href,
+                method = "REPORT",
+                headers = Headers.headersOf("Depth", "1"),
+                body =
+                    """
+                    <c:calendar-query xmlns:d="$DAV" xmlns:c="$CALDAV">
+                      <d:prop><d:getetag/></d:prop>
+                      <c:filter>
+                        <c:comp-filter name="VCALENDAR">
+                          <c:comp-filter name="VEVENT"/>
+                        </c:comp-filter>
+                      </c:filter>
+                    </c:calendar-query>
+                    """.trimIndent(),
+            )
+        requireSuccessful(response, "REPORT", calendar.href)
+        val document = parseXml(response.body)
+        return document.elements(DAV, "response").mapNotNull { resource ->
+            val href = resource.firstElement(DAV, "href")?.textContent?.trim() ?: return@mapNotNull null
+            val etag =
+                resource
+                    .allElements(DAV, "prop")
+                    .firstNotNullOfOrNull { it.firstElement(DAV, "getetag") }
+                    ?.textContent
+                    ?.trim()
+                    ?.ifEmpty { null }
+            CalDavResourceState(
+                href = resolveHref(response.url, href),
+                etag = etag,
+            )
+        }
+    }
+
+    /**
+     * Fetches the bodies of selected resources in a single REPORT. Servers
+     * that support CalDAV calendar-multiget return each href that still exists.
+     */
+    suspend fun multigetObjects(
+        calendar: CalDavCalendar,
+        hrefs: List<HttpUrl>,
+    ): List<CalDavObject> {
+        if (hrefs.isEmpty()) return emptyList()
+        return hrefs.chunked(MULTIGET_BATCH_SIZE).flatMap { batch ->
+            val response =
+                request(
+                    url = calendar.href,
+                    method = "REPORT",
+                    headers = Headers.headersOf("Depth", "1"),
+                    body =
+                        buildString {
+                            append("<c:calendar-multiget xmlns:d=\"$DAV\" xmlns:c=\"$CALDAV\">")
+                            append("<d:prop><d:getetag/><c:calendar-data/></d:prop>")
+                            batch.forEach { href ->
+                                append("<d:href>")
+                                append(escapeXml(href.toString()))
+                                append("</d:href>")
+                            }
+                            append("</c:calendar-multiget>")
+                        },
+                )
+            requireSuccessful(response, "REPORT", calendar.href)
+            parseObjects(parseXml(response.body), response.url)
+        }
+    }
+
     suspend fun listObjects(calendar: CalDavCalendar): List<CalDavObject> {
         val response =
             request(
@@ -279,9 +356,14 @@ class CalDavClient(
                     """.trimIndent(),
             )
         requireSuccessful(response, "REPORT", calendar.href)
-        val document = parseXml(response.body)
+        return parseObjects(parseXml(response.body), response.url)
+    }
 
-        return document.elements(DAV, "response").mapNotNull { resource ->
+    private fun parseObjects(
+        document: org.w3c.dom.Document,
+        responseUrl: HttpUrl,
+    ): List<CalDavObject> =
+        document.elements(DAV, "response").mapNotNull { resource ->
             val href = resource.firstElement(DAV, "href")?.textContent?.trim() ?: return@mapNotNull null
             val properties = resource.allElements(DAV, "prop")
             val data =
@@ -298,12 +380,19 @@ class CalDavClient(
                     ?.trim()
                     ?.ifEmpty { null }
             CalDavObject(
-                href = resolveHref(response.url, href),
+                href = resolveHref(responseUrl, href),
                 etag = etag,
                 calendarData = data,
             )
         }
-    }
+
+    private fun escapeXml(value: String): String =
+        value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
 
     suspend fun listEvents(calendar: CalDavCalendar): List<CalendarEvent> =
         listObjects(calendar).flatMap { resource ->
@@ -696,6 +785,7 @@ class CalDavClient(
         private const val ICAL_NS = "http://apple.com/ns/ical/"
         private const val TEST_COLLECTION_PATH = "/collection-root/cresol/calendula-test/"
         private const val MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+        private const val MULTIGET_BATCH_SIZE = 25
         private const val MAX_REDIRECTS = 5
         private val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
         private val WRITABLE_PRIVILEGES = setOf("write", "write-content", "bind", "all")

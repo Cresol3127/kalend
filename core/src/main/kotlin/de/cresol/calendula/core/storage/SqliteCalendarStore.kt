@@ -174,6 +174,47 @@ class SqliteCalendarStore(
     }
 
     @Synchronized
+    override fun applyRemoteChanges(
+        calendarId: String,
+        upsertedResources: List<CalDavObject>,
+        removedHrefs: Set<String>,
+    ) {
+        val calendar = requireCalendar(calendarId)
+        val hrefs = upsertedResources.map { it.href.toString() }
+        require(hrefs.distinct().size == hrefs.size) {
+            "An incremental refresh contains duplicate resource URLs."
+        }
+        val decoded =
+            buildList {
+                upsertedResources.forEach { resource ->
+                    assertResourceInCalendar(calendar.href, resource.href)
+                    try {
+                        add(resource to codec.decode(resource.calendarData, calendarId, resource.etag))
+                    } catch (_: IcalendarFormatException) {
+                        // Keep the previously cached copy for this href.
+                    }
+                }
+            }
+        val allEventIds =
+            decoded.flatMap { (_, events) ->
+                events.map { it.uid to recurrenceKey(it.recurrenceId) }
+            }
+        require(allEventIds.distinct().size == allEventIds.size) {
+            "An incremental refresh contains duplicate UID and RECURRENCE-ID pairs."
+        }
+        decoded.forEach { (_, events) -> requireUniqueEventIds(events) }
+        transaction {
+            removedHrefs.forEach { href ->
+                assertResourceInCalendar(calendar.href, href.toHttpUrl())
+                removeResource(calendarId, href)
+            }
+            decoded.forEach { (resource, events) ->
+                saveResourceAndEvents(calendarId, resource, events)
+            }
+        }
+    }
+
+    @Synchronized
     override fun resources(calendarId: String): List<CalDavObject> {
         requireCalendar(calendarId)
         return connection

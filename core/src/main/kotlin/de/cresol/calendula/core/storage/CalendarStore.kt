@@ -28,6 +28,16 @@ interface CalendarStore : AutoCloseable {
         resources: List<CalDavObject>,
     )
 
+    /**
+     * Applies an incremental ETag refresh: decodes and stores only the
+     * upserted resources and removes resources the server no longer lists.
+     */
+    fun applyRemoteChanges(
+        calendarId: String,
+        upsertedResources: List<CalDavObject>,
+        removedHrefs: Set<String>,
+    )
+
     fun resources(calendarId: String): List<CalDavObject>
 
     fun events(calendarId: String): List<CalendarEvent>

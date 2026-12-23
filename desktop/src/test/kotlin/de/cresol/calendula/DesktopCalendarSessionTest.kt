@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -487,6 +488,232 @@ class DesktopCalendarSessionTest {
             assertTrue(store.allOutbox().isEmpty())
         } finally {
             session.close()
+        }
+    }
+
+    @Test
+    fun `refresh uses etag states and fetches only new or changed resources`() {
+        withServer { baseUrl, requests, respond ->
+            val calendarHref = "/collection-root/cresol/test/"
+            val eventData = { uid: String, title: String, etag: String ->
+                codec.encode(
+                    CalendarEvent(
+                        uid = uid,
+                        calendarId = baseUrl.toString().trimEnd('/') + calendarHref,
+                        title = title,
+                        schedule =
+                            EventSchedule.AllDay(
+                                LocalDate.parse("2026-11-17"),
+                                LocalDate.parse("2026-11-18"),
+                            ),
+                    ).copy(etag = etag),
+                )
+            }
+            respond { request ->
+                when {
+                    request.path == "/.well-known/caldav" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:">
+                              <d:response><d:propstat><d:prop>
+                                <d:current-user-principal><d:href>/principals/test/</d:href></d:current-user-principal>
+                              </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.path == "/principals/test/" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                              <d:response><d:propstat><d:prop>
+                                <c:calendar-home-set><d:href>/collection-root/cresol/</d:href></c:calendar-home-set>
+                              </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.path == "/collection-root/cresol/" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                              <d:response>
+                                <d:href>$calendarHref</d:href>
+                                <d:propstat><d:prop>
+                                  <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
+                                  <d:displayname>Test</d:displayname>
+                                </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+                              </d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.method == "REPORT" && request.path == calendarHref && request.body.contains("calendar-multiget") ->
+                        TestResponse(
+                            207,
+                            buildString {
+                                append("<d:multistatus xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">")
+                                append(
+                                    """
+                                    <d:response><d:href>${calendarHref}changed.ics</d:href>
+                                    <d:propstat><d:prop><d:getetag>"c2"</d:getetag>
+                                    <c:calendar-data><![CDATA[${eventData(
+                                        "changed@example.test",
+                                        "Changed updated",
+                                        "\"c2\"",
+                                    )}]]></c:calendar-data>
+                                    </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                                    """.trimIndent(),
+                                )
+                                append(
+                                    """
+                                    <d:response><d:href>${calendarHref}new.ics</d:href>
+                                    <d:propstat><d:prop><d:getetag>"n1"</d:getetag>
+                                    <c:calendar-data><![CDATA[${eventData("new@example.test", "New event", "\"n1\"")}]]></c:calendar-data>
+                                    </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                                    """.trimIndent(),
+                                )
+                                append("</d:multistatus>")
+                            },
+                        )
+
+                    request.method == "REPORT" && request.path == calendarHref ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                              <d:response><d:href>${calendarHref}unchanged.ics</d:href>
+                                <d:propstat><d:prop><d:getetag>"u1"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+                              </d:response>
+                              <d:response><d:href>${calendarHref}changed.ics</d:href>
+                                <d:propstat><d:prop><d:getetag>"c2"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+                              </d:response>
+                              <d:response><d:href>${calendarHref}new.ics</d:href>
+                                <d:propstat><d:prop><d:getetag>"n1"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+                              </d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    else -> TestResponse(404)
+                }
+            }
+
+            val calendar =
+                CalDavCalendar(
+                    href = baseUrl.newBuilder().encodedPath(calendarHref).build(),
+                    displayName = "Test",
+                    description = null,
+                )
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("incremental.sqlite"))
+            store.saveCalendar(calendar)
+
+            fun cached(
+                uid: String,
+                title: String,
+                etag: String,
+            ) = CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("$uid.ics")
+                        .build(),
+                etag = etag,
+                calendarData =
+                    codec.encode(
+                        CalendarEvent(
+                            uid = "$uid@example.test",
+                            calendarId = calendar.id,
+                            title = title,
+                            schedule =
+                                EventSchedule.AllDay(
+                                    LocalDate.parse("2026-11-17"),
+                                    LocalDate.parse("2026-11-18"),
+                                ),
+                        ).copy(etag = etag),
+                    ),
+            )
+            store.replaceRemoteSnapshot(
+                calendar.id,
+                listOf(
+                    CalDavObject(
+                        href =
+                            calendar.href
+                                .newBuilder()
+                                .addPathSegment("unchanged.ics")
+                                .build(),
+                        etag = "\"u1\"",
+                        calendarData =
+                            codec.encode(
+                                CalendarEvent(
+                                    uid = "unchanged@example.test",
+                                    calendarId = calendar.id,
+                                    title = "Unchanged",
+                                    schedule =
+                                        EventSchedule.AllDay(
+                                            LocalDate.parse("2026-11-17"),
+                                            LocalDate.parse("2026-11-18"),
+                                        ),
+                                ).copy(etag = "\"u1\""),
+                            ),
+                    ),
+                    cached("changed", "Changed old", "\"c1\""),
+                    CalDavObject(
+                        href =
+                            calendar.href
+                                .newBuilder()
+                                .addPathSegment("removed.ics")
+                                .build(),
+                        etag = "\"r1\"",
+                        calendarData =
+                            codec.encode(
+                                CalendarEvent(
+                                    uid = "removed@example.test",
+                                    calendarId = calendar.id,
+                                    title = "Removed",
+                                    schedule =
+                                        EventSchedule.AllDay(
+                                            LocalDate.parse("2026-11-17"),
+                                            LocalDate.parse("2026-11-18"),
+                                        ),
+                                ).copy(etag = "\"r1\""),
+                            ),
+                    ),
+                ),
+            )
+            val session =
+                DesktopCalendarSession(
+                    account =
+                        CalDavAccountConfiguration(
+                            serviceUrl = baseUrl.toString(),
+                            username = "",
+                            hasSavedPassword = false,
+                        ),
+                    credentialProvider = { null },
+                    store = store,
+                    codec = codec,
+                )
+            val titles =
+                try {
+                    runBlocking { session.refreshAndSync() }
+                    store.events(calendar.id).map { it.title }.toSet()
+                } finally {
+                    session.close()
+                }
+
+            assertEquals(
+                setOf("Unchanged", "Changed updated", "New event"),
+                titles,
+            )
+            val stateReport = requests.first { it.method == "REPORT" && !it.body.contains("calendar-multiget") }
+            assertTrue(!stateReport.body.contains("calendar-data"))
+            val multiget = requests.single { it.body.contains("calendar-multiget") }
+            assertTrue(multiget.body.contains("/unchanged.ics").not())
+            assertTrue(multiget.body.contains("/changed.ics"))
+            assertTrue(multiget.body.contains("/new.ics"))
         }
     }
 

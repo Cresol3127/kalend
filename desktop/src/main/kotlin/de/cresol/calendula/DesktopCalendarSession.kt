@@ -56,14 +56,44 @@ internal class DesktopCalendarSession(
         val discovered = reader.discover()
         discovered.calendars.forEach { calendar ->
             store.saveCalendar(calendar)
-            val resources = reader.listObjects(calendar)
-            store.replaceRemoteSnapshot(calendar.id, resources)
+            refreshCalendar(reader, calendar)
         }
         store.removeUnusedCalendars(discovered.calendars.mapTo(hashSetOf()) { it.id })
 
         val postSyncReport = flushPending(discovered.calendars, credentials)
         val combinedReport = combineReports(preSyncReport, postSyncReport)
         return CalendarRefreshResult(snapshot(), combinedReport)
+    }
+
+    /**
+     * Refresh compares the server's href/ETag listing against the cached
+     * resources, downloads only new or changed bodies through multiget, and
+     * removes cached resources the server no longer lists.
+     */
+    private suspend fun refreshCalendar(
+        reader: CalDavClient,
+        calendar: CalDavCalendar,
+    ) {
+        val cachedByHref = store.resources(calendar.id).associateBy { it.href.toString() }
+        val states = reader.listResourceStates(calendar)
+        val remoteHrefs = states.mapTo(hashSetOf()) { it.href.toString() }
+        val changedStates =
+            states.filter { state ->
+                val cached = cachedByHref[state.href.toString()]
+                cached == null || state.etag == null || cached.etag != state.etag
+            }
+        val fetchedByHref =
+            reader
+                .multigetObjects(calendar, changedStates.map { it.href })
+                .associateBy { it.href.toString() }
+        val upserted =
+            changedStates.mapNotNull { state ->
+                fetchedByHref[state.href.toString()]?.let { resource ->
+                    if (resource.etag == null) resource.copy(etag = state.etag) else resource
+                }
+            }
+        val removedHrefs = cachedByHref.keys - remoteHrefs
+        store.applyRemoteChanges(calendar.id, upserted, removedHrefs)
     }
 
     suspend fun pushPending(): CalendarRefreshResult {
