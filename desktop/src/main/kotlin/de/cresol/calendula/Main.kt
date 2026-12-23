@@ -2211,6 +2211,72 @@ internal fun CalendulaApp(
                 }
             }
         }
+        val conflict = latestSnapshot?.conflicts.orEmpty().firstOrNull()
+        if (conflict != null) {
+            RegisterOverlayDismiss(true) {}
+            val resolving = remember(conflict.id) { mutableStateOf(false) }
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Event changed elsewhere") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "While you were editing, this event was changed — by sync or another app. " +
+                                "What should happen to your changes?",
+                        )
+                        Text(
+                            "Save my changes: Only fields you edited overwrite the outside change",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
+                            "Discard my changes: The event stays as it is now",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !resolving.value,
+                        onClick = {
+                            resolving.value = true
+                            scope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        session.resolveConflictKeepMine(conflict.id)
+                                        session.cachedSnapshot()
+                                    }
+                                }.onSuccess { snapshot ->
+                                    applySnapshot(snapshot)
+                                    syncAfterMutation()
+                                }
+                                resolving.value = false
+                            }
+                        },
+                    ) {
+                        Text("Save my changes")
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !resolving.value,
+                        onClick = {
+                            resolving.value = true
+                            scope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        session.resolveConflictDiscardMine(conflict.id)
+                                        session.cachedSnapshot()
+                                    }
+                                }.onSuccess { snapshot -> applySnapshot(snapshot) }
+                                resolving.value = false
+                            }
+                        },
+                    ) {
+                        Text("Discard my changes")
+                    }
+                },
+            )
+        }
         blockedRescheduleMessage?.let { message ->
             RegisterOverlayDismiss(true) { blockedRescheduleMessage = null }
             AlertDialog(

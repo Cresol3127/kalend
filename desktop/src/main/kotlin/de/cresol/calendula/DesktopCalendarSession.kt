@@ -9,6 +9,7 @@ import de.cresol.calendula.core.domain.EventEditSnapshot
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.storage.CalendarStore
 import de.cresol.calendula.core.storage.OutboxCommand
+import de.cresol.calendula.core.storage.OutboxEntry
 import de.cresol.calendula.core.storage.OutboxStatus
 import de.cresol.calendula.core.storage.SqliteCalendarStore
 import de.cresol.calendula.core.sync.CalDavSyncEngine
@@ -23,6 +24,7 @@ internal data class CalendarSessionSnapshot(
     val writableCalendarId: String?,
     val pendingCreateIds: Set<String>,
     val writableCalendarIds: Set<String> = emptySet(),
+    val conflicts: List<OutboxEntry> = emptyList(),
 )
 
 internal data class CalendarRefreshResult(
@@ -314,6 +316,104 @@ internal class DesktopCalendarSession(
             }
         }
 
+    /**
+     * Rebases the local side of a conflict onto the latest cached server
+     * resource. Only fields that differ from the original base are taken from
+     * the local edit, matching upstream's "Save my changes" behaviour.
+     */
+    fun resolveConflictKeepMine(id: Long) {
+        val entry =
+            store.allOutbox().firstOrNull { it.id == id && it.status == OutboxStatus.CONFLICT }
+                ?: throw IllegalStateException("The conflict is no longer pending.")
+        val local = entry.command.event
+        val baseResource =
+            when (val command = entry.command) {
+                is OutboxCommand.Update -> command.baseResource
+                is OutboxCommand.Delete -> command.baseResource
+                is OutboxCommand.Create -> null
+            }
+        val currentResource =
+            store.resources(local.calendarId).firstOrNull { resource ->
+                (baseResource != null && resource.href == baseResource.href) ||
+                    codec
+                        .decode(resource.calendarData, local.calendarId, resource.etag)
+                        .any { it.uid == local.uid && sameIdentityOrMaster(it, local) }
+            }
+        val currentEvent =
+            currentResource?.let { resource ->
+                codec
+                    .decode(resource.calendarData, local.calendarId, resource.etag)
+                    .firstOrNull { it.uid == local.uid && sameIdentityOrMaster(it, local) }
+            }
+        if (currentResource == null || currentEvent == null) {
+            if (entry.command is OutboxCommand.Create) {
+                store.resolveConflict(id, OutboxCommand.Create(local.copy(etag = null)))
+                return
+            }
+            throw IllegalStateException("The event was deleted elsewhere. Discard the local changes.")
+        }
+        val replacement =
+            if (entry.command is OutboxCommand.Delete) {
+                OutboxCommand.Delete(
+                    currentEvent.copy(etag = currentResource.etag),
+                    currentResource,
+                )
+            } else {
+                val baseEvent =
+                    baseResource?.let { resource ->
+                        codec
+                            .decode(resource.calendarData, local.calendarId, resource.etag)
+                            .firstOrNull { sameIdentity(it, local) }
+                    }
+                val merged =
+                    if (baseEvent == null) {
+                        local.copy(etag = currentResource.etag)
+                    } else {
+                        mergeEditedFields(baseEvent, local, currentEvent).copy(etag = currentResource.etag)
+                    }
+                OutboxCommand.Update(merged, currentResource)
+            }
+        store.resolveConflict(id, replacement)
+    }
+
+    fun resolveConflictDiscardMine(id: Long) {
+        store.resolveConflict(id, null)
+    }
+
+    private fun sameIdentityOrMaster(
+        left: CalendarEvent,
+        right: CalendarEvent,
+    ): Boolean = sameIdentity(left, right) || (left.uid == right.uid && left.recurrenceId == null)
+
+    private fun mergeEditedFields(
+        base: CalendarEvent,
+        local: CalendarEvent,
+        server: CalendarEvent,
+    ): CalendarEvent {
+        fun <T> choose(
+            baseValue: T,
+            localValue: T,
+            serverValue: T,
+        ): T = if (localValue != baseValue) localValue else serverValue
+
+        return server.copy(
+            title = choose(base.title, local.title, server.title),
+            schedule = choose(base.schedule, local.schedule, server.schedule),
+            description = choose(base.description, local.description, server.description),
+            location = choose(base.location, local.location, server.location),
+            sequence = choose(base.sequence, local.sequence, server.sequence),
+            recurrenceRule = choose(base.recurrenceRule, local.recurrenceRule, server.recurrenceRule),
+            recurrenceId = choose(base.recurrenceId, local.recurrenceId, server.recurrenceId),
+            exceptionDates = choose(base.exceptionDates, local.exceptionDates, server.exceptionDates),
+            reminderMinutes = choose(base.reminderMinutes, local.reminderMinutes, server.reminderMinutes),
+            availability = choose(base.availability, local.availability, server.availability),
+            status = choose(base.status, local.status, server.status),
+            visibility = choose(base.visibility, local.visibility, server.visibility),
+            colorArgb = choose(base.colorArgb, local.colorArgb, server.colorArgb),
+            guests = choose(base.guests, local.guests, server.guests),
+        )
+    }
+
     override fun close() {
         store.close()
     }
@@ -341,6 +441,7 @@ internal class DesktopCalendarSession(
             writableCalendarId = writableCalendarId,
             pendingCreateIds = pendingCreateIds,
             writableCalendarIds = writableCalendarIds,
+            conflicts = store.allOutbox().filter { it.status == OutboxStatus.CONFLICT },
         )
     }
 

@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Conflicted outbox entries no longer overlay cached server events; a dialog
+  lets you save only your locally edited fields onto the current server
+  version or discard your changes.
 - Moving an event to another calendar now writes the whole recurrence set
   first, preserving overrides and unmodelled iCalendar data, and queues the
   source deletion only after a successful create.

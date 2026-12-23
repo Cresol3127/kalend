@@ -140,8 +140,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Delete event confirmation | `Inspector.kt` | different | Single confirmation; no recurring scope options. |
 | Delete recurring event (occurrence/following/series) | `DesktopCalendarSession.kt` | different | Session can exclude one occurrence; UI scope dialog missing. |
 | Edit recurring event scope (occurrence/following/series) | — | missing | Recurrence editing blocked in editor/session. |
-| Save conflict prompt (changed elsewhere / save mine / discard mine) | — | missing | Conflicts only counted in status line; conflicted outbox overlays server cache. |
-| Event deleted elsewhere prompt | — | missing | Stale snapshot throws a plain error. |
+| Save conflict prompt (changed elsewhere / save mine / discard mine) | `Main.kt`, `DesktopCalendarSession.kt` | same | Conflicted entries show a dialog; keeping mine merges only locally edited fields onto the latest server ETag; discard drops the local change. |
+| Event deleted elsewhere prompt | `DesktopCalendarSession.kt` | different | Saving after the event disappeared elsewhere throws an error; no dedicated dialog. |
 | Unsaved changes discard/keep/save | `Inspector.kt` | different | Dialog exists with approximate wording. |
 | Apply default reminder to imported event | — | missing | Import does not prompt. |
 | Recurrence picker (presets + custom) | `Inspector.kt` | different | Only five fixed presets; custom interval/weekdays/end missing. |
@@ -222,7 +222,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Calendar provider sync | `core/.../CalDavClient.kt` | different | CalDAV replaces Android provider; discovery/REPORT/PUT/DELETE/ETag. |
 | Incremental sync | `DesktopCalendarSession.kt` | missing | Every refresh downloads all events; no sync-token/ETag change check. |
 | Corrupt event isolation | `SqliteCalendarStore.kt` | missing | One undecodable resource aborts whole refresh. |
-| Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt` | different | Marks conflict state but overlays server cache and only shows count; no resolution UI. |
+| Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt`, `DesktopCalendarSession.kt`, `Main.kt` | different | Conflicted entries stay out of the server cache and have keep-mine/discard-mine resolution; no re-queue action from the UI beyond saving. |
 | Sync retry scheduling | `DesktopCalendarSession.kt` | different | Explicit/periodic refresh; no automatic retry backoff for failed outbox beyond next sync. |
 | Local calendars | — | missing | No local calendars without CalDAV account. |
 | Calendar groups | — | missing | Missing. |

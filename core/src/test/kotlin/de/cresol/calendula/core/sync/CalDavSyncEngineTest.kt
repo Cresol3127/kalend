@@ -107,7 +107,7 @@ class CalDavSyncEngineTest {
 
                 assertEquals(SyncReport(acknowledged = 0, conflicts = 1, retryableFailures = 0), report)
                 assertEquals(OutboxStatus.CONFLICT, store.allOutbox().single().status)
-                assertEquals("Locally edited title", store.events(calendar.id).single().title)
+                assertEquals("Server title", store.events(calendar.id).single().title)
                 assertEquals("\"revision-1\"", store.resources(calendar.id).single().etag)
                 assertEquals(1, requests.size)
             }

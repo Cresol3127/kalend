@@ -68,6 +68,16 @@ interface CalendarStore : AutoCloseable {
     fun requeueConflict(id: Long)
 
     /**
+     * Resolves a conflicted outbox entry. Passing null discards the local
+     * change and keeps the current server resource; passing a replacement
+     * command rebases it onto the current server ETag atomically.
+     */
+    fun resolveConflict(
+        id: Long,
+        replacement: OutboxCommand?,
+    )
+
+    /**
      * Atomically stores the server's resulting resource and removes a
      * successful create/update from the outbox. A successful delete passes
      * null and removes the cached resource.

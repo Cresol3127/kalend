@@ -422,6 +422,74 @@ class DesktopCalendarSessionTest {
         }
     }
 
+    @Test
+    fun `resolving a conflict keeps only locally edited fields over the server version`() {
+        val calendar = testCalendar()
+        val base = originalEvent(calendar.id).copy(etag = "\"revision-1\"")
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("meeting.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = codec.encode(base),
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("conflict-merge.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val local = base.copy(title = "Local title")
+            val conflictId = store.enqueue(OutboxCommand.Update(local, resource))
+            val serverEvent =
+                base.copy(
+                    title = "Server title",
+                    description = "Server notes",
+                    location = "Server room",
+                    etag = "\"revision-2\"",
+                )
+            val serverResource = CalDavObject(resource.href, "\"revision-2\"", codec.encode(serverEvent))
+            store.replaceRemoteSnapshot(calendar.id, listOf(serverResource))
+            store.markConflict(conflictId, "Server version changed")
+
+            assertEquals(
+                "Server title",
+                session
+                    .cachedSnapshot()
+                    .events
+                    .single()
+                    .title,
+            )
+            assertEquals(1, session.cachedSnapshot().conflicts.size)
+
+            session.resolveConflictKeepMine(conflictId)
+
+            val pending = store.pendingOutbox().single()
+            val command = pending.command as OutboxCommand.Update
+            assertEquals("Local title", command.event.title)
+            assertEquals("Server notes", command.event.description)
+            assertEquals("Server room", command.event.location)
+            assertEquals(serverResource, command.baseResource)
+            assertEquals(
+                "Local title",
+                session
+                    .cachedSnapshot()
+                    .events
+                    .single()
+                    .title,
+            )
+
+            val rebasedId = store.allOutbox().single().id
+            store.markConflict(rebasedId, "Server version changed again")
+            session.resolveConflictDiscardMine(rebasedId)
+            assertTrue(store.allOutbox().isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
     private fun testSession(store: SqliteCalendarStore) =
         DesktopCalendarSession(
             account =

@@ -222,8 +222,8 @@ class SqliteCalendarStore(
 
         val pendingEntries =
             queryOutbox(
-                where = "WHERE calendar_id = ? ORDER BY created_at, id",
-                parameters = listOf(calendarId),
+                where = "WHERE calendar_id = ? AND status = ? ORDER BY created_at, id",
+                parameters = listOf(calendarId, OutboxStatus.PENDING.name),
             )
         pendingEntries.forEach { entry ->
             val key = entry.command.event.uid to recurrenceKey(entry.command.event.recurrenceId)
@@ -496,6 +496,63 @@ class SqliteCalendarStore(
                     statement.executeUpdate()
                 }
         check(updated == 1) { "Conflict outbox entry $id does not exist." }
+    }
+
+    @Synchronized
+    override fun resolveConflict(
+        id: Long,
+        replacement: OutboxCommand?,
+    ) {
+        transaction {
+            val entry = queryOutboxById(id) ?: throw IllegalArgumentException("Outbox entry $id does not exist.")
+            check(entry.status == OutboxStatus.CONFLICT) { "Outbox entry $id is not conflicted." }
+            if (replacement == null) {
+                connection.prepareStatement("DELETE FROM outbox WHERE id = ?").use { statement ->
+                    statement.setLong(1, id)
+                    check(statement.executeUpdate() == 1) { "Conflict entry $id disappeared during resolution." }
+                }
+                return@transaction
+            }
+            validateCommand(replacement)
+            val event = replacement.event
+            val resource =
+                when (replacement) {
+                    is OutboxCommand.Create -> null
+                    is OutboxCommand.Update -> replacement.baseResource
+                    is OutboxCommand.Delete -> replacement.baseResource
+                }
+            val operation =
+                when (replacement) {
+                    is OutboxCommand.Create -> OPERATION_CREATE
+                    is OutboxCommand.Update -> OPERATION_UPDATE
+                    is OutboxCommand.Delete -> OPERATION_DELETE
+                }
+            connection
+                .prepareStatement(
+                    """
+                    UPDATE outbox
+                    SET operation = ?, calendar_id = ?, uid = ?, recurrence_id = ?,
+                        event_data = ?, event_etag = ?,
+                        base_resource_href = ?, base_etag = ?, base_resource_data = ?,
+                        status = ?, retry_count = 0, last_error = NULL
+                    WHERE id = ? AND status = ?
+                    """.trimIndent(),
+                ).use { statement ->
+                    statement.setString(1, operation)
+                    statement.setString(2, event.calendarId)
+                    statement.setString(3, event.uid)
+                    statement.setString(4, recurrenceKey(event.recurrenceId))
+                    statement.setString(5, codec.encode(event))
+                    statement.setString(6, event.etag)
+                    statement.setString(7, resource?.href?.toString())
+                    statement.setString(8, resource?.etag)
+                    statement.setString(9, resource?.calendarData)
+                    statement.setString(10, OutboxStatus.PENDING.name)
+                    statement.setLong(11, id)
+                    statement.setString(12, OutboxStatus.CONFLICT.name)
+                    check(statement.executeUpdate() == 1) { "Conflict entry $id disappeared during resolution." }
+                }
+        }
     }
 
     @Synchronized

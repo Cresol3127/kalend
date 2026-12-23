@@ -67,7 +67,7 @@ class SqliteCalendarStoreTest {
 
             reopened.markConflict(createId, "Server version changed")
             assertTrue(reopened.pendingOutbox().isEmpty())
-            assertEquals(listOf(event), reopened.events(calendar.id))
+            assertTrue(reopened.events(calendar.id).isEmpty())
         }
 
         SqliteCalendarStore(database, clock = fixedClock()).use { reopened ->
@@ -371,6 +371,50 @@ class SqliteCalendarStoreTest {
         }
         SqliteCalendarStore(database).use { reopened ->
             assertEquals(listOf(keep), reopened.calendars())
+        }
+    }
+
+    @Test
+    fun `conflict resolution discards or rebases local changes over current server data`() {
+        val database = temporaryDirectory.resolve("conflict-resolve.sqlite")
+        val calendar = sampleCalendar()
+        val href =
+            calendar.href
+                .newBuilder()
+                .addPathSegment("meeting.ics")
+                .build()
+        val base = sampleEvent(calendar.id).copy(etag = "\"rev-1\"")
+        val baseResource = CalDavObject(href, "\"rev-1\"", codec.encode(base))
+        val server = base.copy(title = "Server title", description = "Server notes", etag = "\"rev-2\"")
+        val serverResource = CalDavObject(href, "\"rev-2\"", codec.encode(server))
+
+        SqliteCalendarStore(database, clock = fixedClock()).use { store ->
+            store.saveCalendar(calendar)
+            store.saveRemoteResource(calendar.id, baseResource)
+            val local = base.copy(title = "Local title")
+            val conflictId = store.enqueue(OutboxCommand.Update(local, baseResource))
+            store.replaceRemoteSnapshot(calendar.id, listOf(serverResource))
+            store.markConflict(conflictId, "Server version changed")
+
+            assertEquals("Server title", store.events(calendar.id).single().title)
+            val merged =
+                server.copy(
+                    title = local.title,
+                    etag = server.etag,
+                )
+            store.resolveConflict(
+                conflictId,
+                OutboxCommand.Update(event = merged, baseResource = serverResource),
+            )
+            assertEquals(OutboxStatus.PENDING, store.allOutbox().single().status)
+            assertEquals(listOf(merged), store.events(calendar.id))
+
+            // Marking the rebased update conflicted and discarding keeps the
+            // latest server resource untouched.
+            store.markConflict(conflictId, "Server version changed")
+            store.resolveConflict(conflictId, null)
+            assertTrue(store.allOutbox().isEmpty())
+            assertEquals("Server title", store.events(calendar.id).single().title)
         }
     }
 
