@@ -14,7 +14,7 @@ this service.
 
 A real Radicale account can contain personal calendars. Development and
 integration tests must create and use only the dedicated
-`/collection-root/cresol/calendula-test/` collection. Test configuration must
+`/collection-root/<test-account>/calendula-test/` collection. Test configuration must
 fail closed if the target collection is not exactly that explicit test
 collection. Never run write, delete, rename, or bulk-sync tests against any
 existing collection.
@@ -40,7 +40,7 @@ The `CalDavClient` defaults to `CalDavWritePolicy.ReadOnly`. Desktop sessions
 enable `CalDavWritePolicy.CollectionOnly` for server collections whose
 `current-user-privilege-set` permits writes, while automated unit/live
 integration tests remain locked to `CalDavWritePolicy.TestCollectionOnly`
-(accepting only the exact `/collection-root/cresol/calendula-test/` path on the
+(accepting only the exact `/collection-root/<test-account>/calendula-test/` path on the
 configured origin). Endpoint and response URLs are constrained to that origin.
 The desktop provides account settings under **Calendars → account overflow
 menu → CalDAV account settings** (direct row if empty), configurable periodic

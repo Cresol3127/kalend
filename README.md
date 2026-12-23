@@ -144,7 +144,7 @@ CALDAV_LIVE_PASSWORD=... \
 ./gradlew :core:test --tests '*CalDavLiveIntegrationTest*'
 ```
 
-That test refuses to run unless `/collection-root/cresol/calendula-test/` is
+That test refuses to run unless `/collection-root/<test-account>/calendula-test/` is
 empty. It creates one event, updates it with a stale-ETag conflict check, and
 deletes it again. Never point it at a collection holding real data.
 
@@ -243,7 +243,7 @@ important.
 - Development and integration tests must use a dedicated `calendula-test`
   collection and never a calendar holding real data.
 - The core client is read-only by default. Its opt-in write policy accepts only
-  the exact `/collection-root/cresol/calendula-test/` collection and uses
+  the exact `/collection-root/<test-account>/calendula-test/` collection and uses
   conditional requests. That guard is not a substitute for checking the target
   before a test run.
 - Keep Radicale on loopback unless you have another authenticated, private way
