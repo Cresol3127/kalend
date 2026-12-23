@@ -110,7 +110,7 @@ private val monthOrder =
         .thenBy { it.title }
 private val MonthDayPanelMinHeight = 240.dp
 private val MonthDayPanelMinWidth = 320.dp
-private const val PORTRAIT_DAY_PANEL_HEIGHT_FRACTION = 0.35f
+private const val PORTRAIT_DAY_PANEL_HEIGHT_FRACTION = 0.45f
 
 internal fun portraitMonthDayPanelHeight(
     availableHeight: Dp,

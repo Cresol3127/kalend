@@ -8,9 +8,9 @@ import org.junit.jupiter.api.Test
 
 class MonthTest {
     @Test
-    fun `portrait day panel targets 35 percent of the available height`() {
+    fun `portrait day panel targets 45 percent of the available height`() {
         assertEquals(
-            350.dp,
+            450.dp,
             portraitMonthDayPanelHeight(
                 availableHeight = 1000.dp,
                 gridHeight = 326.dp,
@@ -25,8 +25,8 @@ class MonthTest {
         assertEquals(
             240.dp,
             portraitMonthDayPanelHeight(
-                availableHeight = 600.dp,
-                gridHeight = 326.dp,
+                availableHeight = 500.dp,
+                gridHeight = 100.dp,
                 handleHeight = 24.dp,
                 minPanelHeight = 240.dp,
             ),
@@ -39,6 +39,19 @@ class MonthTest {
             150.dp,
             portraitMonthDayPanelHeight(
                 availableHeight = 500.dp,
+                gridHeight = 326.dp,
+                handleHeight = 24.dp,
+                minPanelHeight = 240.dp,
+            ),
+        )
+    }
+
+    @Test
+    fun `portrait day panel caps at the height left after the natural month grid`() {
+        assertEquals(
+            250.dp,
+            portraitMonthDayPanelHeight(
+                availableHeight = 600.dp,
                 gridHeight = 326.dp,
                 handleHeight = 24.dp,
                 minPanelHeight = 240.dp,
