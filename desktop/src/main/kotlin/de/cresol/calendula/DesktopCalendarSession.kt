@@ -122,10 +122,20 @@ internal class DesktopCalendarSession(
      * together instead of as separate creates for the same UID.
      */
     suspend fun createEventGroup(events: List<CalendarEvent>) {
+        writeEventGroup(events, baseCalendarData = null)
+    }
+
+    private suspend fun writeEventGroup(
+        events: List<CalendarEvent>,
+        baseCalendarData: String?,
+    ) {
         require(events.isNotEmpty()) { "At least one event is required." }
         val calendarId = events.first().calendarId
         require(events.all { it.calendarId == calendarId }) {
             "All events in a group must target the same calendar."
+        }
+        require(events.all { it.uid == events.first().uid }) {
+            "All events in a group must share a UID."
         }
         requireWritableCalendar(calendarId)
         require(events.map { it.uid to it.recurrenceId }.distinct().size == events.size) {
@@ -142,7 +152,7 @@ internal class DesktopCalendarSession(
                     writePolicy = CalDavWritePolicy.CollectionOnly(calendar.href),
                     credentials = credentialProvider(),
                 )
-            val result = writer.createEventGroup(calendar, events)
+            val result = writer.createEventGroup(calendar, events, baseCalendarData)
             store.acknowledge(
                 outboxId,
                 de.cresol.calendula.core.caldav.CalDavObject(
@@ -194,11 +204,12 @@ internal class DesktopCalendarSession(
     }
 
     /**
-     * Re-files an event into another calendar: the original copy is deleted and
-     * re-created in the target calendar. Both steps land in the outbox, so a
-     * half-applied move is retried instead of being lost.
+     * Re-files a recurrence set into another calendar. The target resource is
+     * written first, preserving overrides and unmodelled properties from the
+     * source resource; only after that succeeds is the source deletion queued.
+     * A failed create therefore leaves the source untouched.
      */
-    fun moveEvent(
+    suspend fun moveEvent(
         original: CalendarEvent,
         updated: CalendarEvent,
     ) {
@@ -208,14 +219,26 @@ internal class DesktopCalendarSession(
         require(updated.uid == original.uid && updated.recurrenceId == original.recurrenceId) {
             "An event move cannot change its identity."
         }
-        require(
-            updated.recurrenceRule == original.recurrenceRule &&
-                updated.exceptionDates == original.exceptionDates,
-        ) {
-            "Recurrence editing is not supported yet."
-        }
+        requireWritableCalendar(original.calendarId)
+        requireWritableCalendar(updated.calendarId)
+        val sourceResource =
+            store
+                .resources(original.calendarId)
+                .firstOrNull { resource ->
+                    codec
+                        .decode(resource.calendarData, original.calendarId, resource.etag)
+                        .any { sameIdentity(it, original) }
+                } ?: throw IllegalStateException("The event's original CalDAV resource is no longer cached.")
+        val family =
+            store
+                .events(original.calendarId)
+                .filter { it.uid == original.uid }
+                .map { event ->
+                    val moved = if (sameIdentity(event, original)) updated else event
+                    moved.copy(calendarId = updated.calendarId, etag = null)
+                }
+        writeEventGroup(family, baseCalendarData = sourceResource.calendarData)
         deleteEvent(original)
-        createEvent(updated.copy(etag = null))
     }
 
     fun updateTitle(

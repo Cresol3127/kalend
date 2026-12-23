@@ -232,7 +232,7 @@ class SqliteCalendarStore(
                 is OutboxCommand.Update,
                 -> visibleEvents[key] = command.event
 
-                is OutboxCommand.Delete -> visibleEvents.remove(key)
+                is OutboxCommand.Delete -> visibleEvents.keys.removeAll { it.first == command.event.uid }
             }
         }
         // A pending master update that adds EXDATEs also hides any cached

@@ -327,6 +327,7 @@ class CalDavClient(
     suspend fun createEventGroup(
         calendar: CalDavCalendar,
         events: List<CalendarEvent>,
+        baseCalendarData: String? = null,
     ): CalDavWriteResult {
         require(events.isNotEmpty()) { "At least one event is required." }
         val uid = events.first().uid
@@ -341,7 +342,12 @@ class CalDavClient(
         }
         val target = eventUrl(calendar, uid)
         assertWritable(calendar, target)
-        val calendarData = icalendarCodec.encodeCalendar(events)
+        val calendarData =
+            if (baseCalendarData != null) {
+                icalendarCodec.updateResourceGroup(baseCalendarData, events)
+            } else {
+                icalendarCodec.encodeCalendar(events)
+            }
         val response =
             request(
                 url = target,

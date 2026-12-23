@@ -214,7 +214,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | 2,000 cap counted from series start hides long-running daily events. |
 | Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | different | Deleting an override or one occurrence preserves the series and unmodelled data; scoped edit dialogs/choices still missing. |
 | Custom repeat rules | `Inspector.kt` | missing | Picker cannot author custom rules; unmodelled rules preserved on unrelated edits. |
-| Move event | `DesktopCalendarSession.kt` | different | Deletes then creates single event; loses overrides/unmodelled data; failure can lose source. |
+| Move event | `DesktopCalendarSession.kt` | different | Writes the recurrence set with preserved overrides/unmodelled data before deleting the source; failure keeps source. Scoped move UI choices missing. |
 | Resize/move occurrence scopes | `TimelineDrag.kt` | missing | Recurring drag blocked. |
 | ICS import/export | `CalendarBackup.kt`, `core/.../IcalendarCodec.kt` | different | Preserves unknown data on updates; upstream parser handles more warnings/dedup. |
 | ICS writer model | `IcalendarCodec.kt` | different | Uses biweekly codec; preserves unmodelled props on update; backup/import restoration supported. |

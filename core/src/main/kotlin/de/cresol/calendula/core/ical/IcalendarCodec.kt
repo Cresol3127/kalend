@@ -232,6 +232,22 @@ class IcalendarCodec {
         return calendar.write()
     }
 
+    /**
+     * Updates every supplied event in one shared resource while keeping the
+     * resource's unmodelled properties and subcomponents intact. Used when a
+     * recurrence set moves to another calendar or a group is rewritten.
+     */
+    fun updateResourceGroup(
+        calendarData: String,
+        events: List<CalendarEvent>,
+    ): String {
+        require(events.isNotEmpty()) { "At least one event is required." }
+        require(events.map { it.uid }.distinct().size == 1) {
+            "A CalDAV resource can only contain events with one UID."
+        }
+        return events.fold(calendarData) { data, event -> updateResource(data, event) }
+    }
+
     private fun VEvent.toDomain(
         calendar: ICalendar,
         calendarId: String,

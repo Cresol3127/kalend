@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Moving an event to another calendar now writes the whole recurrence set
+  first, preserving overrides and unmodelled iCalendar data, and queues the
+  source deletion only after a successful create.
 - Deleting a recurring occurrence or `RECURRENCE-ID` override now updates the
   shared `.ics` resource (adds `EXDATE`, drops the override) instead of deleting
   the whole series and its unmodelled data.

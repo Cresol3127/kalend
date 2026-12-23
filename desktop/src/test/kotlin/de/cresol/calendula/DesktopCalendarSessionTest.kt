@@ -1,5 +1,6 @@
 package de.cresol.calendula
 
+import com.sun.net.httpserver.HttpServer
 import de.cresol.calendula.core.caldav.CalDavCalendar
 import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.domain.CalendarEvent
@@ -8,12 +9,15 @@ import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.storage.OutboxCommand
 import de.cresol.calendula.core.storage.SqliteCalendarStore
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -243,6 +247,181 @@ class DesktopCalendarSessionTest {
         }
     }
 
+    @Test
+    fun `moving a recurring event preserves overrides and unmodelled data`() {
+        withServer { baseUrl, requests, respond ->
+            respond { request ->
+                if (request.method == "PUT") {
+                    TestResponse(201, headers = mapOf("ETag" to "\"moved-1\""))
+                } else {
+                    TestResponse(404)
+                }
+            }
+            val source =
+                testCalendar().copy(
+                    href =
+                        baseUrl
+                            .newBuilder()
+                            .encodedPath("/collection-root/cresol/source/")
+                            .build(),
+                    displayName = "Source",
+                )
+            val target =
+                testCalendar().copy(
+                    href =
+                        baseUrl
+                            .newBuilder()
+                            .encodedPath("/collection-root/cresol/target/")
+                            .build(),
+                    displayName = "Target",
+                )
+            val recurringData =
+                """
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Example//Test//EN
+                BEGIN:VEVENT
+                UID:move-series@example.test
+                DTSTART:20261102T090000Z
+                DTEND:20261102T093000Z
+                RRULE:FREQ=WEEKLY;COUNT=4
+                SUMMARY:Standup
+                X-KEEP-ME:vendor-value
+                END:VEVENT
+                BEGIN:VEVENT
+                UID:move-series@example.test
+                RECURRENCE-ID:20261109T090000Z
+                DTSTART:20261109T100000Z
+                DTEND:20261109T103000Z
+                SUMMARY:Moved standup
+                END:VEVENT
+                END:VCALENDAR
+                """.trimIndent()
+            val sourceResource =
+                CalDavObject(
+                    href =
+                        source.href
+                            .newBuilder()
+                            .addPathSegment("series.ics")
+                            .build(),
+                    etag = "\"source-1\"",
+                    calendarData = recurringData,
+                )
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("move-preserve.sqlite"))
+            store.saveCalendar(source)
+            store.saveCalendar(target)
+            store.saveRemoteResource(source.id, sourceResource)
+            val session =
+                DesktopCalendarSession(
+                    account =
+                        CalDavAccountConfiguration(
+                            serviceUrl = baseUrl.toString(),
+                            username = "",
+                            hasSavedPassword = false,
+                        ),
+                    credentialProvider = { null },
+                    store = store,
+                    codec = codec,
+                )
+            try {
+                val master =
+                    session
+                        .cachedSnapshot()
+                        .events
+                        .single { it.calendarId == source.id && it.recurrenceId == null }
+                runBlocking {
+                    session.moveEvent(master, master.copy(calendarId = target.id, title = "Renamed standup"))
+                }
+
+                val put = requests.single()
+                assertEquals("PUT", put.method)
+                assertTrue(put.path.startsWith(target.href.encodedPath))
+                assertTrue(put.body.contains("X-KEEP-ME:vendor-value"))
+                assertTrue(put.body.contains("RECURRENCE-ID:20261109T090000Z"))
+                assertTrue(put.body.contains("SUMMARY:Renamed standup"))
+                assertTrue(put.body.contains("SUMMARY:Moved standup"))
+                val snapshot = session.cachedSnapshot()
+                assertEquals(
+                    setOf("Renamed standup", "Moved standup"),
+                    snapshot.events
+                        .filter { it.calendarId == target.id }
+                        .map { it.title }
+                        .toSet(),
+                )
+                assertTrue(snapshot.events.none { it.calendarId == source.id })
+                assertTrue(store.allOutbox().single().command is OutboxCommand.Delete)
+            } finally {
+                session.close()
+            }
+        }
+    }
+
+    @Test
+    fun `failed move create keeps the source event and queues no delete`() {
+        withServer { baseUrl, _, respond ->
+            respond { TestResponse(500) }
+            val source =
+                testCalendar().copy(
+                    href =
+                        baseUrl
+                            .newBuilder()
+                            .encodedPath("/collection-root/cresol/source/")
+                            .build(),
+                    displayName = "Source",
+                )
+            val target =
+                testCalendar().copy(
+                    href =
+                        baseUrl
+                            .newBuilder()
+                            .encodedPath("/collection-root/cresol/target/")
+                            .build(),
+                    displayName = "Target",
+                )
+            val original = originalEvent(source.id)
+            val resource =
+                CalDavObject(
+                    href =
+                        source.href
+                            .newBuilder()
+                            .addPathSegment("meeting.ics")
+                            .build(),
+                    etag = resourcesEtag,
+                    calendarData = codec.encode(original),
+                )
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("move-failure.sqlite"))
+            store.saveCalendar(source)
+            store.saveCalendar(target)
+            store.saveRemoteResource(source.id, resource)
+            val session =
+                DesktopCalendarSession(
+                    account =
+                        CalDavAccountConfiguration(
+                            serviceUrl = baseUrl.toString(),
+                            username = "",
+                            hasSavedPassword = false,
+                        ),
+                    credentialProvider = { null },
+                    store = store,
+                    codec = codec,
+                )
+            try {
+                val cached = session.cachedSnapshot().events.single()
+                assertThrows(IllegalStateException::class.java) {
+                    runBlocking {
+                        session.moveEvent(cached, cached.copy(calendarId = target.id))
+                    }
+                }
+                assertTrue(store.allOutbox().isEmpty())
+                assertEquals(listOf(original.copy(etag = resourcesEtag)), store.events(source.id))
+                assertEquals(listOf(resource), store.resources(source.id))
+                assertTrue(store.events(target.id).isEmpty())
+            } finally {
+                session.close()
+            }
+        }
+    }
+
     private fun testSession(store: SqliteCalendarStore) =
         DesktopCalendarSession(
             account =
@@ -287,5 +466,60 @@ class DesktopCalendarSessionTest {
                 .build(),
         etag = etag,
         calendarData = codec.encode(event),
+    )
+
+    private val resourcesEtag = "\"source-1\""
+
+    private fun withServer(
+        block: (
+            okhttp3.HttpUrl,
+            List<RecordedRequest>,
+            ((RecordedRequest) -> TestResponse) -> Unit,
+        ) -> Unit,
+    ) {
+        val requests = java.util.concurrent.CopyOnWriteArrayList<RecordedRequest>()
+        var responder: (RecordedRequest) -> TestResponse = { TestResponse(404) }
+        val server =
+            HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+                createContext("/") { exchange ->
+                    val body = exchange.requestBody.readAllBytes().toString(StandardCharsets.UTF_8)
+                    val recorded =
+                        RecordedRequest(
+                            method = exchange.requestMethod,
+                            path = exchange.requestURI.rawPath,
+                            body = body,
+                        )
+                    requests += recorded
+                    val response = responder(recorded)
+                    response.headers.forEach { (name, value) -> exchange.responseHeaders.add(name, value) }
+                    val bytes = response.body.toByteArray(StandardCharsets.UTF_8)
+                    if (bytes.isEmpty()) {
+                        exchange.sendResponseHeaders(response.code, -1)
+                    } else {
+                        exchange.sendResponseHeaders(response.code, bytes.size.toLong())
+                        exchange.responseBody.use { it.write(bytes) }
+                    }
+                    exchange.close()
+                }
+                start()
+            }
+        val setResponder: ((RecordedRequest) -> TestResponse) -> Unit = { responder = it }
+        try {
+            block("http://127.0.0.1:${server.address.port}/".toHttpUrl(), requests, setResponder)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    private data class RecordedRequest(
+        val method: String,
+        val path: String,
+        val body: String,
+    )
+
+    private data class TestResponse(
+        val code: Int,
+        val body: String = "",
+        val headers: Map<String, String> = emptyMap(),
     )
 }
