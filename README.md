@@ -1,58 +1,88 @@
 # Calendula Desktop
 
-A laptop-first calendar client for CalDAV servers, inspired by the workflow and
-visual language of [Calendula for Android](https://codeberg.org/jlmakiola/calendula).
-This is an independent desktop reimplementation; it is not an Android build or
-an official upstream project.
+Calendula Desktop is a calendar app for Linux laptops, built with Kotlin and
+Compose Multiplatform. It syncs with standard CalDAV servers such as Radicale
+and takes its visual cues from
+[Calendula for Android](https://codeberg.org/jlmakiola/calendula). It is an
+independent desktop app — not an Android build or an official upstream project.
 
-**Status: active development.** The desktop app loads a local SQLite cache,
-syncs CalDAV collections automatically (pushing edits/creates/deletes
-immediately and polling every 30 seconds by default), and falls back to sample events when
-no cache or server connection is available. Sync defaults to
-`http://127.0.0.1:5232`; set `CALENDULA_CALDAV_URL` to another server origin if
-needed. Account settings and HTTP Basic authentication are available; passwords
-are stored in the Linux Secret Service. Use the drawer or view button to switch
-between Month, Week, 3 days (configurable), Day and Agenda. The timeline places
-overlapping events in separate lanes. The minimum window size is 360 × 320 dp.
-The full-screen editor supports reminder offsets and repeat presets for new
-events. Changing existing series rules and OAuth remain future work. Use **Settings → Backup & restore** for iCalendar exports,
-imports and scheduled backups. Do not use
-this build as the only copy of important calendar data without backups.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/month-dark.png">
+  <img src="docs/screenshots/month-light.png" alt="Calendula Desktop month view with a day agenda underneath" width="100%">
+</picture>
 
-There is no published release: this is a single local repository. Packaged
-builds are single-file AppImages, built locally for the author's dotfiles
-repository.
+*Month view with the selected day's agenda open below the grid. The screenshots
+switch with your GitHub light or dark theme.*
 
-## Goals
+<table>
+  <tr>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/week-dark.png">
+        <img src="docs/screenshots/week-light.png" alt="Week view with overlapping events placed in separate columns" width="100%">
+      </picture>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/agenda-dark.png">
+        <img src="docs/screenshots/agenda-light.png" alt="Agenda view listing upcoming events grouped by day" width="100%">
+      </picture>
+    </td>
+  </tr>
+</table>
 
-- Preserve Calendula Desktop's calm, colorful calendar-first workflow while using the
-  available width of a laptop.
-- Preserve event times and overlaps visually instead of snapping blocks to
-  whole-hour slots.
-- Use Material 3 Expressive components, shapes, colors, and motion.
-- Offer light and dark palettes, with a System option that follows the Linux
-  desktop's GTK color preference.
-- Sync with standards-based CalDAV servers such as Radicale.
-- Make conflict handling and offline changes understandable and recoverable.
-- Keep existing server collections untouched during development and testing.
+There are more views — Day, event details, and the new-event form — in the
+[screenshot gallery](GALLERY.md).
 
-## Development
+## What's in the app
 
-### Requirements
+Calendula Desktop is early software, but usable day to day. It keeps a local
+SQLite cache, syncs CalDAV collections automatically (pushing edits, creates,
+and deletes right away and polling every 30 seconds by default), and falls back
+to sample events when no cache or server is available.
 
-- JDK 21 (including `javac`)
-- Gradle 8.14.4 (the checked-in wrapper downloads it on first run)
-- Linux with a graphical session for the desktop app
+- **Views:** Month, Week, a configurable 3-day view, Day, and Agenda. Timed
+  events are positioned by minute, and overlapping events sit side by side in
+  their own lanes. The window can shrink to 360 × 320 dp.
+- **Editing:** a full-screen editor for titles, times, all-day events,
+  location, description, guests, reminders, and repeat presets on new events.
+  Changing an existing repeat series and OAuth sign-in are still on the list.
+- **CalDAV:** account setup and HTTP Basic credentials under **Calendars →
+  CalDAV account settings**. Passwords are kept in the Linux Secret Service,
+  never in the app database. Collections the server marks writable support
+  two-way edits.
+- **Reminders:** desktop notifications through `org.freedesktop.Notifications`,
+  with Android-like defaults, timed and all-day reminders, per-calendar
+  overrides, snooze, and optional background delivery. Whether notification
+  actions like snooze appear depends on what your notification server supports.
+  The app needs to be running to deliver reminders; **Reliable delivery**
+  installs an XDG autostart entry that launches it with `--background`.
+- **Backup:** iCalendar export and import plus scheduled backups under
+  **Settings → Backup & restore**.
+- **Appearance:** Light, Dark, or System (GTK), using Material 3 Expressive
+  shapes, colors, and motion. System mode follows the desktop portal or GNOME
+  color preference, with `GTK_THEME` and GTK `settings.ini` fallbacks. Your
+  choice is saved between launches.
+- **Locale:** dates, times, and first day of week follow your system locale; the
+  interface itself is English-only for now. See
+  [Localization and locale behavior](docs/localization.md).
 
-Build and run tests:
+The default server origin is `http://127.0.0.1:5232`. Set `CALENDULA_CALDAV_URL`
+to start with a different one. This is still pre-release software, so please
+don't rely on it as the only copy of calendar data you care about.
+
+## Getting started
+
+You'll need JDK 21 (including `javac`), a Linux graphical session, and Gradle
+via the checked-in wrapper (8.14.4, downloaded on first run).
+
+Build and run the tests:
 
 ```sh
 ./gradlew clean check --rerun-tasks
 ```
 
-Core tests use an in-process HTTP mock. They do not write to the local Radicale
-server or to any existing collection.
-
+Core tests use an in-process HTTP mock and never touch a real Radicale server.
 The default suite skips `CalDavLiveIntegrationTest`. To run the authenticated
 round trip against a throwaway Radicale instance on loopback:
 
@@ -63,41 +93,29 @@ CALDAV_LIVE_PASSWORD=... \
 ./gradlew :core:test --tests '*CalDavLiveIntegrationTest*'
 ```
 
-The check refuses to run unless `/collection-root/cresol/calendula-test/` is
-empty, creates one event, updates it with a stale-ETag conflict check, and
-deletes it again. Never point it at a collection that holds real data.
+That test refuses to run unless `/collection-root/cresol/calendula-test/` is
+empty. It creates one event, updates it with a stale-ETag conflict check, and
+deletes it again. Never point it at a collection holding real data.
 
-Run the desktop prototype:
+To start the app:
 
 ```sh
 ./gradlew :desktop:run
 ```
 
-Open **Calendars → account overflow menu → CalDAV account settings** (direct
-row if empty) to configure a server origin and optional HTTP Basic credentials. Passwords are stored using `secret-tool` in
-the desktop Secret Service, never in the app database. Use the adjacent sync
-control to trigger an immediate refresh; saving credentials or editing events
-also syncs automatically. Collections marked writable by the server allow full
-two-way edits, while automated integration tests remain locked to
-`/collection-root/cresol/calendula-test/`. Unencrypted HTTP is permitted only
-for loopback servers; use HTTPS for remote CalDAV connections.
+Open **Calendars → account overflow menu → CalDAV account settings** (or the
+direct row if no account is configured) to set a server origin and optional
+HTTP Basic credentials. Saving credentials, editing events, or pressing the
+sync control refreshes the cache. Unencrypted HTTP is only meant for loopback
+servers; use HTTPS for remote CalDAV connections.
 
-The **Notifications** settings page matches the Android screen: event
-reminders, timed and all-day defaults (including the all-day reminder time),
-per-calendar overrides, and snooze duration. Linux desktop reminders are sent
-through `org.freedesktop.Notifications`; snooze and other notification actions
-depend on what the running notification server supports. The app must be
-running to deliver reminders; opt-in **Reliable delivery** installs an XDG
-autostart entry that launches the app with `--background`.
-
-Choose **System (GTK)**, **Light**, or **Dark** in **Settings → Appearance**
-(`Ctrl+,` opens Settings). System mode follows the desktop portal or GNOME color preference,
-with `GTK_THEME` and GTK `settings.ini` fallbacks; the selection is saved
-between launches.
+`Ctrl+,` opens Settings. Appearance is under **Settings → Appearance**, and
+notifications are under **Settings → Notifications**.
 
 ## Packaging
 
-There is no distro package. The portable artifact is a single-file AppImage:
+There are no tagged releases, prebuilt downloads, or distro packages yet. The
+portable artifact is a single-file AppImage built locally:
 
 ```sh
 scripts/build-appimage.sh            # dist/calendula-desktop-0.1.0-dev-x86_64.AppImage
@@ -106,14 +124,12 @@ scripts/build-appimage.sh 0.2.0      # explicit version
 
 The script builds the Compose app image, assembles an AppDir with
 `scripts/AppRun`, and downloads `appimagetool` into `.cache/` on first use.
-`dist/` and `.cache/` are ignored by git; copy the AppImage into the dotfiles
-repository that publishes the custom apps.
-
-NixOS cannot execute AppImages directly; run
+`dist/` and `.cache/` are ignored by git; copy the finished AppImage wherever
+you keep local applications. NixOS cannot run AppImages directly; use
 `appimage-run ./calendula-desktop-*.AppImage`. Other distributions need
 `libfuse2`.
 
-For a manual user-local install of the unpacked app image:
+For a user-local install of the unpacked app image:
 
 ```sh
 scripts/install-local.sh
@@ -121,10 +137,10 @@ scripts/install-local.sh
 
 The script builds the app image, swaps `~/.local/opt/calendula-desktop` (keeping
 a timestamped backup), and dumps an AppCDS archive next to the jars. That
-archive plus C1-only JIT roughly halves the time to a visible window; it records
-the installed jar paths, so rerun the script after every rebuild (a stale or
-missing archive only costs startup time). To install a copy without rebuilding,
-pass `--no-build`.
+archive plus C1-only JIT roughly halves the time to a visible window. It records
+the installed jar paths, so rerun the script after every rebuild; a stale or
+missing archive only costs startup time. Pass `--no-build` to install the
+current build without rebuilding.
 
 The desktop entry and icon still need installing by hand:
 
@@ -139,44 +155,47 @@ update-desktop-database ~/.local/share/applications
 `Exec=calendula-desktop` must resolve on `PATH`; change it to an absolute path
 when the launcher script lives outside `~/.local/bin`.
 
-The project is split into:
+## Project layout
 
 - `desktop/` — Compose Multiplatform desktop UI and app-image packaging.
 - `core/` — JVM domain, CalDAV, storage, and iCalendar code with unit tests.
-- `upstream/calendula/` — source reference pinned to the Android v2.23.0 tag.
-- `docs/` — design, synchronization, and decision documentation.
+- `upstream/calendula/` — source reference pinned to Android v2.23.0.
+- `docs/` — design, synchronization, and decision notes, plus
+  `docs/screenshots/` for the gallery.
+- `scripts/parity/` — isolated Android/Desktop screenshot and measurement
+  harness.
 
 ## Safety and server access
 
-Development and integration tests must use a newly created collection named
-`calendula-test`. They must not write to, rename, or delete any existing
-Radicale collection. The app should use the local loopback URL
-`http://127.0.0.1:5232` on the laptop and the tailnet-only URL
-`https://nixbook.tailda9e14.ts.net:8443` when connecting from another device.
-Do not expose Radicale or test endpoints through a public tunnel.
+- Use a dedicated collection named `calendula-test` for tests and experiments.
+  Never run them against calendars holding real data.
+- The CalDAV core client is read-only by default. Its opt-in write policy
+  accepts only the exact `/collection-root/cresol/calendula-test/` collection
+  and uses conditional requests. That guard is not a substitute for checking
+  the target before a test run.
+- Keep Radicale bound to loopback unless you have another authenticated,
+  private way to reach it. Don't expose Radicale or test endpoints through a
+  public tunnel.
+- Make and verify a fresh backup before any operation that could modify an
+  existing server collection.
+- Run GUI parity checks in a private Xvfb display with disposable preferences,
+  cache, and Radicale storage; see [the capture harness](scripts/parity/README.md).
+  Keep test screenshots outside the repository under `/tmp/opencode/parity/` so
+  they don't show up in commits.
 
-The CalDAV core client is read-only by default. Its opt-in write policy accepts
-only the exact `/collection-root/cresol/calendula-test/` collection and uses
-conditional requests; this safety guard is not a substitute for reviewing
-every integration-test target before running it.
+## Credits and license
 
-The Radicale data and config backup is stored in the `official:` rclone remote
-under `backups/radicale/2026-11-17T2001`. Verify a fresh backup before any
-future operation that could mutate existing server data.
+Calendula Desktop is independently maintained by Cresol and released under the
+MIT License. Its name, visual language, and reference implementation come from
+[Calendula for Android](https://codeberg.org/jlmakiola/calendula) by Jean-Luc
+Makiola, also licensed under MIT. The Android source is included as a
+reference-only Git submodule pinned to v2.23.0; see [NOTICE](NOTICE) and
+[LICENSE](LICENSE). The desktop app is a separate implementation and is not an
+official upstream release.
 
-Run GUI parity checks in a private Xvfb display with disposable preferences,
-cache and Radicale storage. See [the capture harness](scripts/parity/README.md).
-Screenshots belong under `/tmp/opencode/parity/`. Leave host windows untouched.
+## Documentation
 
-## Upstream attribution and license
-
-The Android application is by Jean-Luc Makiola and is licensed under MIT. Its
-source is included as a Git submodule for reference only; see
-[`NOTICE`](NOTICE) and [`upstream/calendula`](upstream/calendula). This desktop
-reimplementation is separately maintained and licensed under MIT.
-
-## Project documentation
-
+- [Screenshot gallery](GALLERY.md)
 - [Design and architecture](docs/DESIGN.md)
 - [Current navigation and UI](docs/REDESIGN.md)
 - [CalDAV and sync safety](docs/SYNC.md)

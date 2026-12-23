@@ -23,9 +23,13 @@ release process, so every entry lives under `[Unreleased]`.
   notification actions subject to the running server's support; an app instance
   must be running.
 - CalDAV account controls moved under **Calendars → CalDAV account settings**.
+- Theme-aware screenshots in `README.md` and `GALLERY.md`, with light and dark
+  captures that follow the GitHub color scheme.
 
 ### Changed
 
+- Rewrote `README.md` and `CONTRIBUTING.md` in a plainer, friendlier voice, and
+  removed personal server and backup paths from the public docs.
 - Regular-weight settings rows and account names, clearer event titles and
   lighter times in Month and timeline chips. Calendars now explains synced
   calendar visibility below Backup & restore.
@@ -77,7 +81,7 @@ release process, so every entry lives under `[Unreleased]`.
 - A `.desktop` entry and launcher icon, with user-local install instructions in
   the README.
 - `scripts/build-appimage.sh`, which packages the Compose app image as a
-  single-file AppImage under `dist/` for the dotfiles repository.
+  single-file AppImage under `dist/` for local installs.
 
 ### Changed
 
@@ -153,6 +157,6 @@ release process, so every entry lives under `[Unreleased]`.
 - Quickshell Notification Center IPC integration and its parity-harness `qs`
   stub.
 - Debian installer packaging. The portable artifact is now a single-file
-  AppImage for the dotfiles repository.
-- The GitHub remote, CI workflows, and release notes; the project is a single
-  local repository on `main`.
+  AppImage.
+- CI workflows, version tags, and release notes. The project is developed and
+  checked locally for now.

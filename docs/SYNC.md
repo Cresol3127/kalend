@@ -2,31 +2,28 @@
 
 ## Endpoint selection
 
-- On the laptop: `http://127.0.0.1:5232`
-- From another authenticated tailnet device:
-  `https://nixbook.tailda9e14.ts.net:8443`
+The default server origin is `http://127.0.0.1:5232`. Set
+`CALENDULA_CALDAV_URL` to start the desktop app against a different origin.
 
-Radicale binds to loopback. Tailscale Serve is tailnet-only. Never configure
-Tailscale Funnel or a public reverse proxy for this service.
+Keep Radicale bound to loopback on the machine running it. If you need to reach
+it from another device, put it behind an authenticated private network such as
+Tailscale Serve; never configure Tailscale Funnel or a public reverse proxy for
+this service.
 
 ## Collection safety
 
-The existing Radicale account contains personal collections. Development and
-integration tests must create and use only the new
+A real Radicale account can contain personal calendars. Development and
+integration tests must create and use only the dedicated
 `/collection-root/cresol/calendula-test/` collection. Test configuration must
-fail closed if the target collection is not exactly the explicit test
-collection. Never run write, delete, rename, or bulk-sync tests against the
-existing three collections.
+fail closed if the target collection is not exactly that explicit test
+collection. Never run write, delete, rename, or bulk-sync tests against any
+existing collection.
 
-Before any future write to an existing account:
+Before any operation that could write to an existing account:
 
-1. Create a fresh archive of Radicale storage and config.
-2. Upload it to `official:backups/radicale/<timestamp>/`.
-3. Run `rclone check` and confirm zero differences.
-4. Keep the verified local archive until the change is validated.
-
-The pre-development backup from 2026-11-17 is verified at
-`official:backups/radicale/2026-11-17T2001`.
+1. Create a fresh archive of the Radicale storage and configuration.
+2. Copy it somewhere safe off the server and verify the copy.
+3. Keep the verified archive until the change has been validated.
 
 ## Protocol behavior and implementation status
 

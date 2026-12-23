@@ -6,6 +6,7 @@ local.properties
 *.log
 captures/
 screenshots/
+!docs/screenshots/
 *.jks
 *.keystore
 secrets/
