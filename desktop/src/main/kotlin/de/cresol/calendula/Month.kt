@@ -110,6 +110,19 @@ private val monthOrder =
         .thenBy { it.title }
 private val MonthDayPanelMinHeight = 240.dp
 private val MonthDayPanelMinWidth = 320.dp
+private const val PORTRAIT_DAY_PANEL_HEIGHT_FRACTION = 0.35f
+
+internal fun portraitMonthDayPanelHeight(
+    availableHeight: Dp,
+    gridHeight: Dp,
+    handleHeight: Dp,
+    minPanelHeight: Dp,
+): Dp {
+    val maxHeight = (availableHeight - handleHeight - gridHeight).coerceAtLeast(0.dp)
+    if (maxHeight < minPanelHeight) return maxHeight
+    val targetHeight = availableHeight * PORTRAIT_DAY_PANEL_HEIGHT_FRACTION
+    return targetHeight.coerceIn(minPanelHeight, maxHeight)
+}
 
 internal fun shouldCollapseMonthPillsToDots(
     pillTextWidthPx: Float,
@@ -213,7 +226,13 @@ internal fun MonthSchedule(
     Surface(color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val gridHeight = MonthHeaderHeight + (SplitWeekHeight + CalendulaTokens.GroupedGap) * weekCount + 2.dp
-            val narrowPanelHeight = (maxHeight - MonthNarrowHandleHeight - gridHeight).coerceAtLeast(0.dp)
+            val narrowPanelHeight =
+                portraitMonthDayPanelHeight(
+                    availableHeight = maxHeight,
+                    gridHeight = gridHeight,
+                    handleHeight = MonthNarrowHandleHeight,
+                    minPanelHeight = MonthDayPanelMinHeight,
+                )
             // Reserve the side panel for short windows that can't fit the split grid and list.
             val besideGrid = maxWidth >= 1120.dp && narrowPanelHeight < MonthDayPanelMinHeight
             val panelHasRoom =

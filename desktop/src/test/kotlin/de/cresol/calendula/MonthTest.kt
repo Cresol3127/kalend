@@ -1,10 +1,51 @@
 package de.cresol.calendula
 
+import androidx.compose.ui.unit.dp
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MonthTest {
+    @Test
+    fun `portrait day panel targets 35 percent of the available height`() {
+        assertEquals(
+            350.dp,
+            portraitMonthDayPanelHeight(
+                availableHeight = 1000.dp,
+                gridHeight = 326.dp,
+                handleHeight = 24.dp,
+                minPanelHeight = 240.dp,
+            ),
+        )
+    }
+
+    @Test
+    fun `portrait day panel keeps its minimum height on shorter windows`() {
+        assertEquals(
+            240.dp,
+            portraitMonthDayPanelHeight(
+                availableHeight = 600.dp,
+                gridHeight = 326.dp,
+                handleHeight = 24.dp,
+                minPanelHeight = 240.dp,
+            ),
+        )
+    }
+
+    @Test
+    fun `portrait day panel stays within remaining height when the window cannot fit both`() {
+        assertEquals(
+            150.dp,
+            portraitMonthDayPanelHeight(
+                availableHeight = 500.dp,
+                gridHeight = 326.dp,
+                handleHeight = 24.dp,
+                minPanelHeight = 240.dp,
+            ),
+        )
+    }
+
     @Test
     fun `month cells stay as pills when at least 35 percent of title text fits`() {
         assertFalse(
