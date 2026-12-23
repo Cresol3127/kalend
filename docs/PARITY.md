@@ -138,7 +138,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Upstream item | Desktop file | Status | Notes |
 | --- | --- | --- | --- |
 | Delete event confirmation | `Inspector.kt` | different | Single confirmation; no recurring scope options. |
-| Delete recurring event (occurrence/following/series) | — | missing | Missing entirely; session deletes whole resource. |
+| Delete recurring event (occurrence/following/series) | `DesktopCalendarSession.kt` | different | Session can exclude one occurrence; UI scope dialog missing. |
 | Edit recurring event scope (occurrence/following/series) | — | missing | Recurrence editing blocked in editor/session. |
 | Save conflict prompt (changed elsewhere / save mine / discard mine) | — | missing | Conflicts only counted in status line; conflicted outbox overlays server cache. |
 | Event deleted elsewhere prompt | — | missing | Stale snapshot throws a plain error. |
@@ -212,7 +212,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Upstream feature | Desktop file | Status | Notes |
 | --- | --- | --- | --- |
 | Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | 2,000 cap counted from series start hides long-running daily events. |
-| Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | missing | Deleting an override/occurrence removes whole `.ics` resource; edits reject recurrence changes. |
+| Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | different | Deleting an override or one occurrence preserves the series and unmodelled data; scoped edit dialogs/choices still missing. |
 | Custom repeat rules | `Inspector.kt` | missing | Picker cannot author custom rules; unmodelled rules preserved on unrelated edits. |
 | Move event | `DesktopCalendarSession.kt` | different | Deletes then creates single event; loses overrides/unmodelled data; failure can lose source. |
 | Resize/move occurrence scopes | `TimelineDrag.kt` | missing | Recurring drag blocked. |

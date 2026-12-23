@@ -220,10 +220,12 @@ class SqliteCalendarStore(
                     }
                 }.associateByTo(linkedMapOf()) { it.uid to recurrenceKey(it.recurrenceId) }
 
-        queryOutbox(
-            where = "WHERE calendar_id = ? ORDER BY created_at, id",
-            parameters = listOf(calendarId),
-        ).forEach { entry ->
+        val pendingEntries =
+            queryOutbox(
+                where = "WHERE calendar_id = ? ORDER BY created_at, id",
+                parameters = listOf(calendarId),
+            )
+        pendingEntries.forEach { entry ->
             val key = entry.command.event.uid to recurrenceKey(entry.command.event.recurrenceId)
             when (val command = entry.command) {
                 is OutboxCommand.Create,
@@ -231,6 +233,17 @@ class SqliteCalendarStore(
                 -> visibleEvents[key] = command.event
 
                 is OutboxCommand.Delete -> visibleEvents.remove(key)
+            }
+        }
+        // A pending master update that adds EXDATEs also hides any cached
+        // override for those excluded occurrences.
+        pendingEntries.forEach { entry ->
+            val command = entry.command as? OutboxCommand.Update ?: return@forEach
+            val master = command.event
+            if (master.recurrenceId != null || master.exceptionDates.isEmpty()) return@forEach
+            val excludedKeys = master.exceptionDates.map { recurrenceKey(it) }.toSet()
+            visibleEvents.keys.removeAll { key ->
+                key.first == master.uid && key.second in excludedKeys
             }
         }
         return visibleEvents.values.sortedWith(

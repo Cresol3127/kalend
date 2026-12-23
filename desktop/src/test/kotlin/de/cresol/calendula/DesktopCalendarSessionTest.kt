@@ -3,6 +3,7 @@ package de.cresol.calendula
 import de.cresol.calendula.core.caldav.CalDavCalendar
 import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.storage.OutboxCommand
@@ -125,6 +126,118 @@ class DesktopCalendarSessionTest {
             assertThrows(IllegalArgumentException::class.java) {
                 session.createEvent(originalEvent(subscribed.id))
             }
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `deleting an override keeps the recurring master and unmodelled data`() {
+        val calendar = testCalendar()
+        val recurringData =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:series@example.test
+            RECURRENCE-ID:20261109T090000Z
+            DTSTART:20261109T100000Z
+            DTEND:20261109T103000Z
+            SUMMARY:Moved standup
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("series.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = recurringData,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("delete-override.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val override = session.cachedSnapshot().events.single { it.recurrenceId != null }
+            session.deleteEvent(override)
+
+            val pending = store.pendingOutbox().single()
+            assertTrue(pending.command is OutboxCommand.Update)
+            val command = pending.command as OutboxCommand.Update
+            assertEquals(resource, command.baseResource)
+            assertTrue(command.event.exceptionDates.any { it == override.recurrenceId })
+            val updatedData = codec.updateResource(resource.calendarData, command.event)
+            assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+            assertTrue(updatedData.contains("RRULE:FREQ=WEEKLY;COUNT=4"))
+            assertTrue(updatedData.contains("EXDATE"))
+            val remaining = codec.decode(updatedData, calendar.id)
+            assertEquals(listOf("Standup"), remaining.map { it.title })
+            assertEquals(listOf("Standup"), session.cachedSnapshot().events.map { it.title })
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `deleting a single occurrence adds an EXDATE instead of removing the series`() {
+        val calendar = testCalendar()
+        val recurringData =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("series.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = recurringData,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("delete-occurrence.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val master = session.cachedSnapshot().events.single()
+            val occurrence =
+                EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+            session.deleteOccurrence(master, occurrence)
+
+            val pending = store.pendingOutbox().single()
+            assertTrue(pending.command is OutboxCommand.Update)
+            val command = pending.command as OutboxCommand.Update
+            assertTrue(occurrence in command.event.exceptionDates)
+            val updatedData = codec.updateResource(resource.calendarData, command.event)
+            assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+            assertTrue(updatedData.contains("RRULE:FREQ=WEEKLY;COUNT=4"))
+            val remaining = codec.decode(updatedData, calendar.id)
+            assertTrue(remaining.single().exceptionDates.contains(occurrence))
         } finally {
             session.close()
         }

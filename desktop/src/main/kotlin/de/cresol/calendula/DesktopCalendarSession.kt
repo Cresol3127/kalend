@@ -168,13 +168,6 @@ internal class DesktopCalendarSession(
         require(updated.calendarId == original.calendarId) {
             "Moving an event to another calendar is not supported yet."
         }
-        require(
-            updated.recurrenceRule == original.recurrenceRule &&
-                updated.exceptionDates == original.exceptionDates,
-        ) {
-            "Recurrence editing is not supported yet."
-        }
-
         val current =
             store
                 .events(original.calendarId)
@@ -234,6 +227,13 @@ internal class DesktopCalendarSession(
 
     fun deleteEvent(event: CalendarEvent) {
         requireWritableCalendar(event.calendarId)
+        // A RECURRENCE-ID override is one component of a shared series resource.
+        // Deleting it must exclude that occurrence without dropping the master.
+        val recurrenceId = event.recurrenceId
+        if (recurrenceId != null) {
+            deleteOccurrence(event, recurrenceId)
+            return
+        }
         if (store.deletePendingChange(event)) return
         val resource =
             store
@@ -245,6 +245,51 @@ internal class DesktopCalendarSession(
                 } ?: throw IllegalStateException("The event's original CalDAV resource is no longer cached.")
         store.enqueue(OutboxCommand.Delete(event, resource))
     }
+
+    /**
+     * Excludes one occurrence of a recurring series by adding an EXDATE to its
+     * master. Any matching override is removed by the codec when the resource
+     * is updated, so the rest of the series and its unmodelled data survive.
+     */
+    fun deleteOccurrence(
+        event: CalendarEvent,
+        occurrence: de.cresol.calendula.core.domain.EventDateTime,
+    ) {
+        requireWritableCalendar(event.calendarId)
+        val master =
+            if (event.recurrenceId == null) {
+                event
+            } else {
+                store
+                    .events(event.calendarId)
+                    .firstOrNull { it.uid == event.uid && it.recurrenceId == null }
+                    ?: throw IllegalStateException("The recurring series master is no longer cached.")
+            }
+        require(master.recurrenceRule != null || master.exceptionDates.isNotEmpty()) {
+            "Only recurring events can have a single occurrence deleted."
+        }
+        if (sameOccurrence(master.exceptionDates, occurrence)) return
+        updateEvent(master, master.copy(exceptionDates = master.exceptionDates + occurrence))
+    }
+
+    private fun sameOccurrence(
+        existing: List<de.cresol.calendula.core.domain.EventDateTime>,
+        target: de.cresol.calendula.core.domain.EventDateTime,
+    ): Boolean =
+        existing.any { value ->
+            when {
+                value is de.cresol.calendula.core.domain.EventDateTime.Date &&
+                    target is de.cresol.calendula.core.domain.EventDateTime.Date ->
+                    value.value == target.value
+                value is de.cresol.calendula.core.domain.EventDateTime.Floating &&
+                    target is de.cresol.calendula.core.domain.EventDateTime.Floating ->
+                    value.value == target.value
+                value is de.cresol.calendula.core.domain.EventDateTime.Zoned &&
+                    target is de.cresol.calendula.core.domain.EventDateTime.Zoned ->
+                    value.value.toInstant() == target.value.toInstant()
+                else -> value == target
+            }
+        }
 
     override fun close() {
         store.close()

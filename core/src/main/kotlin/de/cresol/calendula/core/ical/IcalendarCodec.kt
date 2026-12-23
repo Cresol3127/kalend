@@ -217,6 +217,16 @@ class IcalendarCodec {
             configureTimezone(calendar, property, exceptionDate)
         }
 
+        // Adding an EXDATE excludes that occurrence, so a matching standalone
+        // override is obsolete and must not remain in the resource.
+        if (event.recurrenceId == null && event.exceptionDates.isNotEmpty()) {
+            calendar.events.removeAll { candidate ->
+                val recurrenceId = candidate.recurrenceId ?: return@removeAll false
+                val candidateId = recurrenceId.value.toDomainDateTime(calendar, recurrenceId)
+                event.exceptionDates.any { sameExceptionDate(it, candidateId) }
+            }
+        }
+
         writeOptionalFields(component, event, preserveUnchanged = true)
 
         return calendar.write()
@@ -481,6 +491,18 @@ class IcalendarCodec {
             throw IcalendarFormatException("Could not parse iCalendar resource.", exception)
         }
     }
+
+    private fun sameExceptionDate(
+        left: EventDateTime,
+        right: EventDateTime,
+    ): Boolean =
+        when {
+            left is EventDateTime.Date && right is EventDateTime.Date -> left.value == right.value
+            left is EventDateTime.Floating && right is EventDateTime.Floating -> left.value == right.value
+            left is EventDateTime.Zoned && right is EventDateTime.Zoned ->
+                left.value.toInstant() == right.value.toInstant()
+            else -> left == right
+        }
 
     private fun EventDateTime.plus(duration: ICalendarDuration): EventDateTime {
         require(!duration.isPrior) { "VEVENT duration must not be negative." }
