@@ -82,4 +82,28 @@ class RecurrenceExpanderTest {
             expanded.single().schedule,
         )
     }
+
+    @Test
+    fun `occurrence cap applies within the requested window rather than from series start`() {
+        val dailySince2000 =
+            CalendarEvent(
+                uid = "daily@example.test",
+                calendarId = "cal",
+                title = "Daily check-in",
+                schedule = EventSchedule.AllDay(LocalDate.of(2000, 1, 1), LocalDate.of(2000, 1, 2)),
+                recurrenceRule = "FREQ=DAILY",
+            )
+
+        val expanded =
+            RecurrenceExpander.expandOccurrences(
+                events = listOf(dailySince2000),
+                windowStart = LocalDate.of(2026, 11, 1),
+                windowEnd = LocalDate.of(2026, 11, 30),
+                maxOccurrencesPerEvent = 5,
+            )
+
+        assertEquals(5, expanded.size)
+        assertEquals(LocalDate.of(2026, 11, 1), (expanded.first().schedule as EventSchedule.AllDay).startDate)
+        assertEquals(LocalDate.of(2026, 11, 5), (expanded.last().schedule as EventSchedule.AllDay).startDate)
+    }
 }

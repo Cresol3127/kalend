@@ -81,11 +81,9 @@ object RecurrenceExpander {
         val startDateTime = master.schedule.toRfcStartDateTime()
         val iterator = parsedRule.iterator(startDateTime)
         val generated = mutableListOf<ExpandedCalendarEvent>()
-        var emittedTotal = 0
 
-        while (iterator.hasNext() && emittedTotal < maxOccurrences) {
+        while (iterator.hasNext() && generated.size < maxOccurrences) {
             val next = iterator.nextDateTime()
-            emittedTotal++
             val occSchedule = next.toOccurrenceSchedule(master.schedule)
             val occStartDate = occSchedule.startDate()
             val occEndDate = occSchedule.endDateInclusive()

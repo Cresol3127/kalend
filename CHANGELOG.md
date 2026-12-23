@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Recurrence expansion caps the number of occurrences inside the requested
+  window instead of counting from the series start; long-running daily events
+  no longer disappear from far-future windows.
 - Conflicted outbox entries no longer overlay cached server events; a dialog
   lets you save only your locally edited fields onto the current server
   version or discard your changes.

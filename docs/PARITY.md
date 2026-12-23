@@ -211,7 +211,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 
 | Upstream feature | Desktop file | Status | Notes |
 | --- | --- | --- | --- |
-| Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | 2,000 cap counted from series start hides long-running daily events. |
+| Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | Window cap and EXDATE/override expansion work; custom rule authoring still differs. |
 | Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | different | Deleting an override or one occurrence preserves the series and unmodelled data; scoped edit dialogs/choices still missing. |
 | Custom repeat rules | `Inspector.kt` | missing | Picker cannot author custom rules; unmodelled rules preserved on unrelated edits. |
 | Move event | `DesktopCalendarSession.kt` | different | Writes the recurrence set with preserved overrides/unmodelled data before deleting the source; failure keeps source. Scoped move UI choices missing. |
