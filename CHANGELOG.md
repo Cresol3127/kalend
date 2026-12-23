@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Parity
 
+- Added a GitHub Actions workflow that runs `./gradlew check`, and replaced
+  private test-account paths in the public docs with placeholders.
+
 - Moved the upstream reference to Calendula v2.27.0 (including floret-kit and
   floret-core) and added `docs/PARITY.md` with the full screen, setting,
   dialog, behaviour and string inventory against Android 2.27.0.
