@@ -73,7 +73,7 @@ states:
   backup: {android: Settings > Backup & restore, desktop: Settings > Backup & restore}
   backup-interval: {android: Automatic backup > Interval (disposable Android profile only), desktop: Automatic backup > Interval}
   licenses: {android: About > Open source licenses, desktop: About > Open source licenses}
-  license: {android: external source link only, desktop: external license link only}
+  license: {android: row opens external source, desktop: row opens external source, right-click opens license}
   contacts: {android: Settings > Contact special dates, desktop: Android only}
   language: {android: Settings > App language, desktop: Settings > App language disabled}
   app-name: {android: Appearance > App name, desktop: fixed branding}

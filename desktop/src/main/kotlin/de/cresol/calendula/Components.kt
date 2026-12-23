@@ -553,7 +553,7 @@ internal fun NewEventContextMenu(
 }
 
 @Composable
-private fun CursorContextMenu(
+internal fun CursorContextMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     anchorOffset: Offset,
