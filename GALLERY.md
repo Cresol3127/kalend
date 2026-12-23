@@ -1,7 +1,13 @@
-# Screenshot gallery
+<div align="center">
 
-These screenshots show Calendula Desktop running against a throwaway demo
-calendar. The people, events, and `example.invalid` address are made up.
+<h1>Screenshot gallery</h1>
+
+<p>Calendula Desktop on a Linux laptop, running against a throwaway demo calendar.<br>
+The people, events, and <code>example.invalid</code> address are made up.</p>
+
+<p><a href="README.md">Back to README</a></p>
+
+</div>
 
 Each picture has a light and a dark capture. GitHub picks one to match your
 current theme, so if you switch between light and dark mode the gallery follows

@@ -28,7 +28,8 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Changed
 
-- Rewrote `README.md` and `CONTRIBUTING.md` in a plainer, friendlier voice, and
+- Rewrote `README.md` and `CONTRIBUTING.md` in a plainer, friendlier voice,
+  arranged the README in the same centered style as Calendula for Android, and
   removed personal server and backup paths from the public docs.
 - Regular-weight settings rows and account names, clearer event titles and
   lighter times in Month and timeline chips. Calendars now explains synced
