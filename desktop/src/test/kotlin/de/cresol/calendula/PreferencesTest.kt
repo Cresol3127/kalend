@@ -8,6 +8,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.util.Locale
 import java.util.UUID
 import java.util.prefs.Preferences
 
@@ -121,11 +122,11 @@ class PreferencesTest {
     fun `week dates honor configured first day`() {
         val thursday = LocalDate.of(2026, 11, 26)
 
-        val mondayWeek = weekDates(thursday, DayOfWeek.MONDAY)
+        val mondayWeek = weekDates(thursday, DayOfWeek.MONDAY, Locale.US)
         assertEquals(LocalDate.of(2026, 11, 23), mondayWeek.first())
         assertEquals(LocalDate.of(2026, 11, 29), mondayWeek.last())
 
-        val sundayWeek = weekDates(thursday, DayOfWeek.SUNDAY)
+        val sundayWeek = weekDates(thursday, DayOfWeek.SUNDAY, Locale.US)
         assertEquals(LocalDate.of(2026, 11, 22), sundayWeek.first())
         assertEquals(LocalDate.of(2026, 11, 28), sundayWeek.last())
     }
@@ -133,24 +134,24 @@ class PreferencesTest {
     @Test
     fun `badge shows the ISO week of the displayed start even across New Year`() {
         val date = LocalDate.of(2027, 2, 10)
-        assertEquals(5, weekDates(date, DayOfWeek.SUNDAY).first().weekBadgeNumber())
-        assertEquals(6, weekDates(date, DayOfWeek.MONDAY).first().weekBadgeNumber())
+        assertEquals(5, weekDates(date, DayOfWeek.SUNDAY, Locale.US).first().weekBadgeNumber())
+        assertEquals(6, weekDates(date, DayOfWeek.MONDAY, Locale.US).first().weekBadgeNumber())
         assertEquals(53, LocalDate.of(2027, 1, 3).weekBadgeNumber())
     }
 
     @Test
     fun `clock formatting supports 12 and 24 hour`() {
-        assertEquals("13:05", formatClockTime(java.time.LocalTime.of(13, 5), true))
-        assertEquals("1:05 PM", formatClockTime(java.time.LocalTime.of(13, 5), false))
-        assertEquals("00:00", formatClockHour(0, true))
-        assertEquals("1 PM", formatClockHour(13, false))
+        assertEquals("13:05", formatClockTime(java.time.LocalTime.of(13, 5), true, Locale.US))
+        assertEquals("1:05 PM", formatClockTime(java.time.LocalTime.of(13, 5), false, Locale.US))
+        assertEquals("00:00", formatClockHour(0, true, Locale.US))
+        assertEquals("1 PM", formatClockHour(13, false, Locale.US))
         assertEquals(
             "9:30 – 10:30 AM",
-            formatMinuteOfDayRange(9 * 60 + 30, 10 * 60 + 30, false),
+            formatMinuteOfDayRange(9 * 60 + 30, 10 * 60 + 30, false, Locale.US),
         )
         assertEquals(
             "09:30 – 10:30",
-            formatMinuteOfDayRange(9 * 60 + 30, 10 * 60 + 30, true),
+            formatMinuteOfDayRange(9 * 60 + 30, 10 * 60 + 30, true, Locale.US),
         )
     }
 
@@ -159,17 +160,22 @@ class PreferencesTest {
         val preferences =
             CalendulaPreferences(
                 weekStart = WeekStartOption.SYSTEM,
-                timeFormat = TimeFormatOption.TWENTY_FOUR_HOUR,
+                timeFormat = TimeFormatOption.SYSTEM,
             )
 
-        assertTrue(preferences.use24HourFormat())
+        assertTrue(preferences.use24HourFormat(Locale.GERMANY))
+        assertFalse(preferences.use24HourFormat(Locale.US))
+        assertTrue(
+            CalendulaPreferences(timeFormat = TimeFormatOption.TWENTY_FOUR_HOUR)
+                .use24HourFormat(Locale.US),
+        )
         assertFalse(
             CalendulaPreferences(timeFormat = TimeFormatOption.TWELVE_HOUR)
-                .use24HourFormat(),
+                .use24HourFormat(Locale.GERMANY),
         )
         assertEquals(
             WeekStartOption.MONDAY.dayOfWeek,
-            CalendulaPreferences(weekStart = WeekStartOption.MONDAY).weekStartDay(),
+            CalendulaPreferences(weekStart = WeekStartOption.MONDAY).weekStartDay(Locale.US),
         )
     }
 

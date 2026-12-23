@@ -91,8 +91,6 @@ import java.awt.Cursor
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 
 internal const val MONTH_MIN_PILL_TEXT_FIT_RATIO = 0.35f
@@ -162,9 +160,10 @@ internal fun MonthSchedule(
     panelWidthDp: Float = 320f,
 ) {
     val preferences = LocalCalendulaPreferences.current
+    val locale = LocalFormatLocale.current
     val month = YearMonth.from(date)
     val first = month.atDay(1)
-    val firstWeek = weekDates(first, LocalWeekStart.current)
+    val firstWeek = weekDates(first, LocalWeekStart.current, locale)
     val start = firstWeek.first()
     val leading = firstWeek.indexOf(first)
     val weekDays = firstWeek.map(LocalDate::getDayOfWeek)
@@ -524,6 +523,7 @@ private fun MonthGridPane(
     modifier: Modifier = Modifier,
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val locale = LocalFormatLocale.current
     val pillTextStyle = MaterialTheme.typography.labelSmall.trimmedLines()
     val density = LocalDensity.current
     val slideSpec = rememberCalendarSlideSpec()
@@ -566,7 +566,7 @@ private fun MonthGridPane(
                 weekDays.forEach { day ->
                     val isWeekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY
                     Text(
-                        day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        formatWeekdayShort(day, locale),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelMedium,
                         fontSize = weekdayFontSize,
@@ -616,7 +616,7 @@ private fun MonthGridPane(
                         label = "month-page",
                     ) { shownMonth ->
                         val shownFirst = shownMonth.atDay(1)
-                        val shownFirstWeek = weekDates(shownFirst, weekStartSetting)
+                        val shownFirstWeek = weekDates(shownFirst, weekStartSetting, locale)
                         val shownStart = shownFirstWeek.first()
                         val shownLeading = shownFirstWeek.indexOf(shownFirst)
                         val shownWeekCount = (shownLeading + shownMonth.lengthOfMonth() + 6) / 7
@@ -722,7 +722,7 @@ private fun MonthDayPanel(
     canDuplicate: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalFormatLocale.current
     val use24Hour = LocalUse24HourFormat.current
     val outerMorph = LocalViewMorph.current
     val listState = rememberLazyListState()
@@ -938,15 +938,16 @@ private fun MonthPanelEventCard(
         LocalCalendulaPreferences.current.dimCompletedEvents &&
             event.hasEnded(LocalCalendulaNow.current)
     var menuAnchor by remember(event.id, day) { mutableStateOf<Offset?>(null) }
+    val locale = LocalFormatLocale.current
     val timeText =
         when {
             event.isAllDay -> "All day"
             event.date == day && event.endDate.isAfter(day) ->
-                "Starts ${formatClockTime(event.start, use24Hour)}"
+                "Starts ${formatClockTime(event.start, use24Hour, locale)}"
             event.endDate == day && event.date.isBefore(day) ->
-                "Ends ${formatClockTime(event.end, use24Hour)}"
+                "Ends ${formatClockTime(event.end, use24Hour, locale)}"
             event.date != event.endDate -> "All day"
-            else -> "${formatClockTime(event.start, use24Hour)} – ${formatClockTime(event.end, use24Hour)}"
+            else -> "${formatClockTime(event.start, use24Hour, locale)} – ${formatClockTime(event.end, use24Hour, locale)}"
         }
     val subtitle =
         if (event.location.isNotBlank()) {
@@ -1042,7 +1043,7 @@ private fun monthDayLabel(
     today: LocalDate,
     locale: Locale,
 ): String {
-    val formatted = day.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", locale))
+    val formatted = formatWeekdayMonthDayYear(day, locale)
     val relative =
         when (day) {
             today -> "Today"
@@ -1385,6 +1386,7 @@ private fun MonthEventPill(
     modifier: Modifier = Modifier,
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val eventColors =
         calendarEventColors(
             color,
@@ -1428,7 +1430,7 @@ private fun MonthEventPill(
                 Text(
                     eventChipLabel(
                         title = displayEventTitle(event.title),
-                        time = if (showTime) formatClockTime(event.start, use24Hour) else null,
+                        time = if (showTime) formatClockTime(event.start, use24Hour, locale) else null,
                         ink = eventColors.onContainer,
                     ),
                     style = MaterialTheme.typography.labelSmall.trimmedLines(),

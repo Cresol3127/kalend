@@ -70,8 +70,6 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.format.TextStyle
-import java.util.Locale
 
 private const val TIMELINE_START_HOUR = 0
 private const val TIMELINE_END_HOUR = 24
@@ -260,9 +258,10 @@ internal fun WeekSchedule(
     displayedDayCount: Int = 7,
 ) {
     val weekStartMode = LocalWeekStart.current
+    val locale = LocalFormatLocale.current
     val pageAnchor =
         if (displayedDayCount == 7) {
-            weekDates(date, weekStartMode).first()
+            weekDates(date, weekStartMode, locale).first()
         } else {
             date
         }
@@ -284,9 +283,9 @@ internal fun WeekSchedule(
             label = "week-page",
         ) { pageWeekStart ->
             val days =
-                remember(pageWeekStart, weekStartMode, displayedDayCount) {
+                remember(pageWeekStart, weekStartMode, locale, displayedDayCount) {
                     if (displayedDayCount == 7) {
-                        weekDates(pageWeekStart, weekStartMode)
+                        weekDates(pageWeekStart, weekStartMode, locale)
                     } else {
                         (0 until displayedDayCount.coerceIn(2, 7))
                             .map { pageWeekStart.plusDays(it.toLong()) }
@@ -341,6 +340,7 @@ private fun WeekHeader(
     today: LocalDate,
     showWeekNumber: Boolean = true,
 ) {
+    val locale = LocalFormatLocale.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
@@ -376,7 +376,7 @@ private fun WeekHeader(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                        formatWeekdayShort(day.dayOfWeek, locale),
                         style = MaterialTheme.typography.labelSmall,
                         color = MutedInk,
                         maxLines = 1,
@@ -801,11 +801,13 @@ private fun TimelineDragPreview(
         )
     val shape = timedBlockShape(continuesBefore = false, continuesAfter = false)
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val timeLabel =
         formatMinuteOfDayRange(
             startMinute = session.targetStartMinute,
             endMinute = session.targetStartMinute + session.durationMinutes,
             use24Hour = use24Hour,
+            locale = locale,
         )
     val xOffset = (columnWidth + TimelineColumnGap) * session.targetDayIndex.toFloat()
     val yOffset = minuteHeight * session.targetStartMinute.toFloat()
@@ -925,6 +927,7 @@ private fun TimeGutter(
 ) {
     val labelStyle = MaterialTheme.typography.labelSmall
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val labelLift =
         with(LocalDensity.current) {
             (labelStyle.lineHeight.takeIf { it.isSp } ?: labelStyle.fontSize).toDp()
@@ -935,7 +938,7 @@ private fun TimeGutter(
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     if (hour > 0) {
                         Text(
-                            formatClockHour(hour, use24Hour),
+                            formatClockHour(hour, use24Hour, locale),
                             style = labelStyle,
                             color = MutedInk,
                             modifier =
@@ -1075,6 +1078,7 @@ private fun DayHeader(
     today: LocalDate,
 ) {
     val isToday = day == today
+    val locale = LocalFormatLocale.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.Bottom,
@@ -1085,7 +1089,7 @@ private fun DayHeader(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                formatWeekdayShort(day.dayOfWeek, locale),
                 style = MaterialTheme.typography.labelSmall,
                 color = MutedInk,
                 maxLines = 1,
@@ -1227,6 +1231,7 @@ private fun TimedEventsGrid(
     val dayRanges = events.mapNotNull { it.timedRangeOn(day) }
     val placements = remember(dayRanges) { layoutTimedEvents(dayRanges) }
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val activeSession = dragController?.session
     BoxWithConstraints(modifier) {
         val minuteHeight = maxHeight / TIMELINE_MINUTE_SPAN.toFloat()
@@ -1268,6 +1273,7 @@ private fun TimedEventsGrid(
                                 startMinute = placement.startMinute,
                                 endMinute = placement.endMinute,
                                 use24Hour = use24Hour,
+                                locale = locale,
                             )
                         },
                     continuesBefore = day.isAfter(event.date),

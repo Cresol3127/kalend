@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal sealed interface AgendaRange {
@@ -136,15 +135,18 @@ internal fun agendaRangeSpanSummary(
     range: AgendaRange,
     start: LocalDate,
     end: LocalDate,
-    locale: Locale = Locale.getDefault(),
+    locale: Locale,
 ): String {
-    val fullFmt = DateTimeFormatter.ofPattern("MMM d, yyyy", locale)
-    val sameYearFmt = DateTimeFormatter.ofPattern("MMM d", locale)
     if (range == AgendaRange.Day || start == end) {
-        return start.format(fullFmt)
+        return formatMonthDayYear(start, locale)
     }
-    val startStr = if (start.year == end.year) start.format(sameYearFmt) else start.format(fullFmt)
-    return "$startStr – ${end.format(fullFmt)}"
+    val startLabel =
+        if (start.year == end.year) {
+            formatMonthDay(start, locale)
+        } else {
+            formatMonthDayYear(start, locale)
+        }
+    return "$startLabel – ${formatMonthDayYear(end, locale)}"
 }
 
 @Composable
@@ -159,7 +161,7 @@ internal fun AgendaRangePickerScreen(
 ) {
     RegisterOverlayDismiss(visible = true, onDismiss = onDismiss)
     val today = remember { LocalDate.now() }
-    val locale = Locale.getDefault()
+    val locale = LocalFormatLocale.current
     val calendarAligned = listOf(AgendaRange.Day, AgendaRange.ThisWeek, AgendaRange.ThisMonth)
     val rolling = listOf(AgendaRange.Week, AgendaRange.Month)
     val customSelected = selected is AgendaRange.Custom

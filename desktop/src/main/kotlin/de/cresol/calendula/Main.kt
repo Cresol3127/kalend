@@ -148,8 +148,11 @@ private fun sampleCalendars() =
         CalendarItem("holidays", "Holidays", CalendulaCalendarPalette.Teal, "Calendula Desktop"),
     )
 
-private fun sampleEvents(today: LocalDate): List<CalendarEntry> {
-    val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+private fun sampleEvents(
+    today: LocalDate,
+    locale: Locale,
+): List<CalendarEntry> {
+    val firstDayOfWeek = WeekFields.of(locale).firstDayOfWeek
     val leadingDays = (today.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
     val sun = today.minusDays(leadingDays.toLong())
 
@@ -1019,6 +1022,7 @@ internal fun CalendulaApp(
     onOpenReminder: (LocalDate?, String?) -> Unit = { _, _ -> },
     consumeInitialPreload: () -> Pair<DesktopCalendarSession, CalendarSessionSnapshot?>? = { null },
 ) {
+    val formatLocale = remember { detectedFormatLocale() }
     val initialPreload = remember(accountConfiguration) { consumeInitialPreload() }
     val session =
         remember(accountConfiguration) {
@@ -1070,7 +1074,7 @@ internal fun CalendulaApp(
         if (hasCachedCalendars) {
             cachedSnapshot.toExpandedEntries(today, today)
         } else {
-            sampleEvents(today)
+            sampleEvents(today, formatLocale)
         }
     var selectedDate by remember { mutableStateOf(today) }
     var selectedView by remember { mutableStateOf(preferences.defaultView) }
@@ -1756,7 +1760,8 @@ internal fun CalendulaApp(
 
     CompositionLocalProvider(
         LocalOverlayDismissStack provides overlayDismissStack,
-        LocalUse24HourFormat provides preferences.use24HourFormat(),
+        LocalFormatLocale provides formatLocale,
+        LocalUse24HourFormat provides preferences.use24HourFormat(formatLocale),
         LocalWeekStart provides preferences.weekStart.dayOfWeek,
         LocalAgendaRange provides activeAgendaRange,
         LocalCalendulaPreferences provides preferences,
@@ -2083,7 +2088,7 @@ internal fun CalendulaApp(
                         ScreenDestination.AgendaRangePicker ->
                             AgendaRangePickerScreen(
                                 selected = activeAgendaRange,
-                                weekStart = preferences.weekStartDay(),
+                                weekStart = preferences.weekStartDay(formatLocale),
                                 onSelect = { chosen -> sessionAgendaRange = chosen },
                                 onDismiss = { showAgendaRangePicker = false },
                             )
@@ -2101,6 +2106,7 @@ internal fun CalendulaApp(
                                     today = today,
                                     weekStart = LocalWeekStart.current,
                                     multiDayViewDays = preferences.multiDayViewDays,
+                                    locale = formatLocale,
                                 )
                             Box(Modifier.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize()) {

@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** True when the range currently shown does not contain today. */
@@ -76,11 +75,12 @@ internal fun isAwayFromToday(
     today: LocalDate,
     weekStart: DayOfWeek?,
     multiDayViewDays: Int,
+    locale: Locale,
 ): Boolean =
     when (selectedView) {
         CalendarView.DAY -> selectedDate != today
         CalendarView.WEEK -> {
-            val weekRange = weekDates(selectedDate, weekStart)
+            val weekRange = weekDates(selectedDate, weekStart, locale)
             today !in weekRange.first()..weekRange.last()
         }
         CalendarView.MULTI_DAY ->
@@ -90,7 +90,7 @@ internal fun isAwayFromToday(
             // counts as visible when any rendered cell holds it.
             val month = YearMonth.from(selectedDate)
             val first = month.atDay(1)
-            val week = weekDates(first, weekStart)
+            val week = weekDates(first, weekStart, locale)
             val gridStart = week.first()
             val weekCount = (week.indexOf(first) + month.lengthOfMonth() + 6) / 7
             today !in gridStart..gridStart.plusDays((weekCount * 7 - 1).toLong())
@@ -113,6 +113,7 @@ internal fun TopBar(
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
     val preferences = LocalCalendulaPreferences.current
+    val locale = LocalFormatLocale.current
     val quickSwitchViews =
         listOf(
             CalendarView.MONTH,
@@ -141,7 +142,7 @@ internal fun TopBar(
                 BoxWithConstraints(Modifier.weight(1f)) {
                     val style = MaterialTheme.typography.titleLarge
                     val measurer = rememberTextMeasurer()
-                    val title = titleFor(selectedView, selectedDate)
+                    val title = titleFor(selectedView, selectedDate, locale)
                     val shortened =
                         measurer.measure(title, style).size.width >
                             constraints.maxWidth - with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.roundToPx() }
@@ -156,7 +157,7 @@ internal fun TopBar(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AnimatedContent(
-                            targetState = if (shortened) titleFor(selectedView, selectedDate, abbreviated = true) else title,
+                            targetState = if (shortened) titleFor(selectedView, selectedDate, locale, abbreviated = true) else title,
                             transitionSpec = {
                                 (fadeIn(effectsSpec) togetherWith fadeOut(effectsSpec))
                                     .using(SizeTransform(clip = false))
@@ -226,24 +227,29 @@ internal fun TopBar(
 private fun titleFor(
     view: CalendarView,
     date: LocalDate,
+    locale: Locale,
     abbreviated: Boolean = false,
 ): String {
     val includeYear = date.year != LocalDate.now().year
-    val locale = Locale.getDefault()
     return when (view) {
-        CalendarView.DAY -> {
-            val pattern = (if (abbreviated) "MMM d" else "EEE, MMM d") + if (includeYear) ", yyyy" else ""
-            date.format(DateTimeFormatter.ofPattern(pattern, locale))
-        }
+        CalendarView.DAY ->
+            when {
+                abbreviated && includeYear -> formatMonthDayYear(date, locale)
+                abbreviated -> formatMonthDay(date, locale)
+                includeYear -> formatWeekdayMonthDayYear(date, locale)
+                else -> formatWeekdayMonthDay(date, locale)
+            }
 
         CalendarView.AGENDA -> "Agenda"
         CalendarView.WEEK,
         CalendarView.MULTI_DAY,
         CalendarView.MONTH,
-        -> {
-            val pattern = (if (abbreviated) "MMM" else "MMMM") + if (includeYear) " yyyy" else ""
-            date.format(DateTimeFormatter.ofPattern(pattern, locale))
-        }
+        ->
+            if (includeYear) {
+                formatMonthYear(date, locale, abbreviated)
+            } else {
+                formatMonthName(YearMonth.from(date), locale, abbreviated)
+            }
     }
 }
 
@@ -266,6 +272,7 @@ internal fun SearchScreen(
 ) {
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val locale = LocalFormatLocale.current
     val eventSnapshot = events.toList()
     val calendarSnapshot = calendars.toList()
     val results =
@@ -343,7 +350,7 @@ internal fun SearchScreen(
                         results.groupBy { YearMonth.from(it.date) }.forEach { (month, entries) ->
                             item(key = "month-$month") {
                                 Text(
-                                    month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
+                                    formatMonthYear(month, locale),
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -388,6 +395,7 @@ private fun SearchResultRow(
     shape: Shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val accent =
         calendarAccentColor(
             event.colorOverride ?: calendar?.color ?: Lavender,
@@ -432,7 +440,7 @@ private fun SearchResultRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    highlight(searchSubtitle(event, use24Hour)),
+                    highlight(searchSubtitle(event, use24Hour, locale)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedInk,
                     maxLines = 1,
@@ -455,13 +463,14 @@ private fun SearchResultRow(
 private fun searchSubtitle(
     event: CalendarEntry,
     use24Hour: Boolean,
+    locale: Locale,
 ): String {
-    val date = event.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+    val date = formatMonthDayYear(event.date, locale)
     val time =
         if (event.isAllDay) {
             "All day"
         } else {
-            formatClockTime(event.start, use24Hour)
+            formatClockTime(event.start, use24Hour, locale)
         }
     return "$date · $time" +
         event.location

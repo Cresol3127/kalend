@@ -24,8 +24,9 @@ internal fun NotificationReminderPickerScreen(
     allDayReminderTimeMinutes: Int? = null,
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val allDaySummary =
-        allDayReminderTimeMinutes?.let { allDayReminderFiringSummary(it, use24Hour) }
+        allDayReminderTimeMinutes?.let { allDayReminderFiringSummary(it, use24Hour, locale) }
 
     // The picker stays open across edits, so it owns the live selection and
     // reports each toggle immediately. The returned selection is always the

@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.dp
 import de.cresol.calendula.core.domain.CalendarEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import javax.imageio.ImageIO
 
 internal enum class ChipAccent {
@@ -177,6 +176,7 @@ internal fun SettingsScreen(
     }
     val slideSpec = rememberCalendarSlideSpec()
     val fadeSpec = rememberCalendarFadeSpec()
+    val formatLocale = LocalFormatLocale.current
 
     val activePicker = notificationPicker
     if (activePicker != null) {
@@ -230,7 +230,7 @@ internal fun SettingsScreen(
                 title = "Agenda range",
                 description = "How far ahead the Agenda screen lists events.",
                 selected = preferences.agendaRange,
-                weekStart = preferences.weekStartDay(),
+                weekStart = preferences.weekStartDay(formatLocale),
                 onSelect = { chosen ->
                     onPreferencesChange(preferences.copy(agendaRange = chosen))
                 },
@@ -489,10 +489,8 @@ private fun SettingsHubContent(
     onSelectSection: (SettingsSection) -> Unit,
     onOpenBackup: () -> Unit,
 ) {
-    val language =
-        remember {
-            Locale.getDefault().displayName.replaceFirstChar { it.titlecase(Locale.getDefault()) }
-        }
+    val formatLocale = LocalFormatLocale.current
+    val language = remember(formatLocale) { formatLocaleLabel(formatLocale) }
     val version =
         remember {
             CalendarView::class.java.`package`?.implementationVersion ?: "0.1.0-dev"
@@ -557,11 +555,24 @@ private fun SettingsHubContent(
 
         SettingsHubGroup(label = "App") {
             SettingsHubRow(
-                title = "App language",
-                subtitle = "English interface · system locale: $language",
+                title = "Interface language",
+                subtitle = "English — the desktop interface is currently English-only.",
                 icon = Icons.Default.Language,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(0, 2),
+                shape = groupedRowShape(0, 3),
+                subtitleMaxLines = 3,
+                onClick = null,
+            )
+            SettingsHubRow(
+                title = "Date & time format",
+                subtitle =
+                    "$language — Month and weekday names, date order, first day of week, " +
+                        "and automatic 12/24-hour time follow this locale. " +
+                        "Restart the app after changing the OS locale.",
+                icon = Icons.Default.Schedule,
+                accent = ChipAccent.Tertiary,
+                shape = groupedRowShape(1, 3),
+                subtitleMaxLines = 5,
                 onClick = null,
             )
             SettingsHubRow(
@@ -569,7 +580,7 @@ private fun SettingsHubContent(
                 subtitle = "Issue tracker will be linked once the desktop repository is public.",
                 icon = Icons.Default.BugReport,
                 accent = ChipAccent.Neutral,
-                shape = groupedRowShape(1, 2),
+                shape = groupedRowShape(2, 3),
                 enabled = false,
                 onClick = null,
             )
@@ -729,6 +740,7 @@ private fun SettingsHubRow(
     shape: Shape,
     selected: Boolean = false,
     enabled: Boolean = true,
+    subtitleMaxLines: Int = 2,
     onClick: (() -> Unit)? = null,
 ) {
     val containerColor =
@@ -775,7 +787,7 @@ private fun SettingsHubRow(
                         subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = subtitleColor,
-                        maxLines = 2,
+                        maxLines = subtitleMaxLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

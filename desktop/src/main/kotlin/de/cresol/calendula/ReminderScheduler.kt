@@ -22,6 +22,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * One reminder as the desktop notification layer needs it.
@@ -567,6 +568,6 @@ internal class ReminderScheduler(
         const val MAX_RECORDS = 1_000_000
         const val MAX_STRING_BYTES = 16 * 1024 * 1024
 
-        val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+        val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
     }
 }

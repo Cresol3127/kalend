@@ -140,16 +140,19 @@ internal fun reminderDurationLabel(minutes: Int): String {
 internal fun reminderTimeOfDayLabel(
     minutesOfDay: Int,
     use24Hour: Boolean,
+    locale: java.util.Locale,
 ): String =
     formatClockTime(
         java.time.LocalTime.of((minutesOfDay / 60) % 24, minutesOfDay % 60),
         use24Hour,
+        locale,
     )
 
 internal fun allDayReminderFiringSummary(
     minutesOfDay: Int,
     use24Hour: Boolean,
-): String = "Notifies at ${reminderTimeOfDayLabel(minutesOfDay, use24Hour)}"
+    locale: java.util.Locale,
+): String = "Notifies at ${reminderTimeOfDayLabel(minutesOfDay, use24Hour, locale)}"
 
 @Composable
 internal fun NotificationPickerScaffold(

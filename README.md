@@ -180,6 +180,7 @@ reimplementation is separately maintained and licensed under MIT.
 - [Design and architecture](docs/DESIGN.md)
 - [Current navigation and UI](docs/REDESIGN.md)
 - [CalDAV and sync safety](docs/SYNC.md)
+- [Localization and locale behavior](docs/localization.md)
 - [Architecture decisions](docs/DECISIONS.md)
 - [Changelog](CHANGELOG.md)
 - [Security policy](SECURITY.md)

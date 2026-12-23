@@ -114,8 +114,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private enum class EditorSubScreen {
     Form,
@@ -737,6 +735,7 @@ internal fun Inspector(
                                                 ) {
                                                     val zone = ZoneId.of(draft.timeZoneId!!)
                                                     val use24 = LocalUse24HourFormat.current
+                                                    val locale = LocalFormatLocale.current
 
                                                     fun localClock(
                                                         date: String,
@@ -747,7 +746,7 @@ internal fun Inspector(
                                                             .atZone(zone)
                                                             .withZoneSameInstant(ZoneId.systemDefault())
                                                             .toLocalTime()
-                                                    }.getOrNull()?.let { formatClockTime(it, use24) }
+                                                    }.getOrNull()?.let { formatClockTime(it, use24, locale) }
                                                     val from = localClock(draft.startDate, draft.startTime)
                                                     val until = localClock(draft.endDate, draft.endTime)
                                                     if (from != null && until != null) {
@@ -1037,14 +1036,19 @@ internal fun Inspector(
                                                 )
                                             }
                                             val use24Hour = LocalUse24HourFormat.current
-                                            val formatter = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault())
+                                            val locale = LocalFormatLocale.current
                                             val dateLabel =
-                                                event.date.format(formatter) +
-                                                    if (event.endDate != event.date) " – " + event.endDate.format(formatter) else ""
+                                                formatLongDate(event.date, locale) +
+                                                    if (event.endDate != event.date) {
+                                                        " – " + formatLongDate(event.endDate, locale)
+                                                    } else {
+                                                        ""
+                                                    }
                                             val timeLabel = "${formatClockTime(
                                                 event.start,
                                                 use24Hour,
-                                            )} – ${formatClockTime(event.end, use24Hour)}"
+                                                locale,
+                                            )} – ${formatClockTime(event.end, use24Hour, locale)}"
                                             GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
                                                 DetailInfoRow(
                                                     Icons.Default.Schedule,
@@ -1547,11 +1551,12 @@ private fun DatePickerFieldButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val locale = LocalFormatLocale.current
     val label =
-        remember(isoDate) {
+        remember(isoDate, locale) {
             runCatching { LocalDate.parse(isoDate.trim()) }
                 .getOrNull()
-                ?.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+                ?.let { formatMonthDayYear(it, locale) }
                 ?: isoDate
         }
     val interactionSource = remember { MutableInteractionSource() }
@@ -1585,11 +1590,12 @@ private fun TimePickerFieldButton(
     onClick: () -> Unit,
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val label =
-        remember(hhMmTime, use24Hour) {
+        remember(hhMmTime, use24Hour, locale) {
             runCatching { LocalTime.parse(hhMmTime.trim()) }
                 .getOrNull()
-                ?.let { formatClockTime(it, use24Hour) }
+                ?.let { formatClockTime(it, use24Hour, locale) }
                 ?: hhMmTime
         }
     val interactionSource = remember { MutableInteractionSource() }

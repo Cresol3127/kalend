@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.WeekFields
 import java.util.Locale
 
@@ -61,7 +60,7 @@ internal fun AgendaSchedule(
     agendaRange: AgendaRange = LocalAgendaRange.current,
     onOpenRangePicker: (() -> Unit)? = null,
 ) {
-    val locale = Locale.getDefault()
+    val locale = LocalFormatLocale.current
     val preferences = LocalCalendulaPreferences.current
     val weekStart = LocalWeekStart.current ?: WeekFields.of(locale).firstDayOfWeek
     val effectiveRangeDays =
@@ -80,9 +79,9 @@ internal fun AgendaSchedule(
     val today = LocalDate.now()
     val now = LocalCalendulaNow.current
     val endDate = date.plusDays(effectiveRangeDays.toLong())
-    val rangeStartFormatter = remember(locale) { DateTimeFormatter.ofPattern("MMM d", locale) }
-    val rangeEndFormatter = remember(locale) { DateTimeFormatter.ofPattern("MMM d, yyyy", locale) }
-    val dayHeaderFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", locale) }
+    val rangeStartFormatter = remember(locale) { monthDayFormatter(locale) }
+    val rangeEndFormatter = remember(locale) { monthDayYearFormatter(locale) }
+    val dayHeaderFormatter = remember(locale) { weekdayMonthDayYearFormatter(locale) }
     val use24Hour = LocalUse24HourFormat.current
     val rangeText =
         if (date == endDate) {
@@ -222,7 +221,7 @@ internal fun AgendaSchedule(
                             var contextMenuExpanded by remember(day, event.id) { mutableStateOf(false) }
                             var contextMenuOffset by remember(day, event.id) { mutableStateOf(Offset.Zero) }
                             val canEdit = canMutateCalendar(event.calendarId)
-                            val summary = agendaTimeSummary(event, day, use24Hour)
+                            val summary = agendaTimeSummary(event, day, use24Hour, locale)
                             val pastAndDimmed =
                                 preferences.pastEventDisplay == PastEventDisplay.DIM &&
                                     event.hasEnded(now)
@@ -377,17 +376,20 @@ private fun agendaTimeSummary(
     event: CalendarEntry,
     day: LocalDate,
     use24Hour: Boolean,
+    locale: Locale,
 ): String {
     val time =
         when {
             event.isAllDay -> "All day"
             event.endDate.isAfter(event.date) ->
                 when (day) {
-                    event.date -> "Starts ${formatClockTime(event.start, use24Hour)}"
-                    event.endDate -> "Ends ${formatClockTime(event.end, use24Hour)}"
+                    event.date -> "Starts ${formatClockTime(event.start, use24Hour, locale)}"
+                    event.endDate -> "Ends ${formatClockTime(event.end, use24Hour, locale)}"
                     else -> "All day"
                 }
-            else -> "${formatClockTime(event.start, use24Hour)} – ${formatClockTime(event.end, use24Hour)}"
+            else ->
+                "${formatClockTime(event.start, use24Hour, locale)} – " +
+                    formatClockTime(event.end, use24Hour, locale)
         }
     return listOfNotNull(time, event.location.takeIf(String::isNotBlank)).joinToString(" · ")
 }

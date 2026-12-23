@@ -39,6 +39,7 @@ internal fun NotificationSettings(
     modifier: Modifier = Modifier,
 ) {
     val use24Hour = LocalUse24HourFormat.current
+    val locale = LocalFormatLocale.current
     val latestPreferences = rememberUpdatedState(preferences)
     var autostartEnabled by remember { mutableStateOf(ReminderAutostart.isEnabled()) }
     var autostartError by remember { mutableStateOf<String?>(null) }
@@ -114,7 +115,7 @@ internal fun NotificationSettings(
                 title = "All-day reminder time",
                 subtitle =
                     "Reminders for all-day events fire at ${
-                        reminderTimeOfDayLabel(preferences.allDayReminderTimeMinutes, use24Hour)
+                        reminderTimeOfDayLabel(preferences.allDayReminderTimeMinutes, use24Hour, locale)
                     }",
                 shape = groupedRowShape(3, 4),
                 onClick = { showAllDayReminderTime = true },

@@ -1,6 +1,7 @@
 package de.cresol.calendula
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -174,6 +175,16 @@ private fun decodeReminderOverrides(raw: String?): Map<String, List<Int>> =
             id to minutes
         }.toMap()
 
+/**
+ * Locale used for date/time formatting, week starts, and automatic hour-cycle
+ * detection. Read once at the app boundary; an OS locale change takes effect
+ * on the next launch.
+ */
+internal fun detectedFormatLocale(): Locale = Locale.getDefault(Locale.Category.FORMAT)
+
+/** Formatting locale supplied once by the app boundary. */
+internal val LocalFormatLocale = staticCompositionLocalOf { detectedFormatLocale() }
+
 /** App-wide time formatting, provided once from the user's preferences. */
 internal val LocalUse24HourFormat = compositionLocalOf { false }
 
@@ -212,16 +223,16 @@ internal fun CalendulaPreferences.reminderFor(
 /** Current local time, refreshed by the app so completed-event options stay live. */
 internal val LocalCalendulaNow = compositionLocalOf { LocalDateTime.now() }
 
-internal fun systemUses24HourFormat(): Boolean =
+internal fun systemUses24HourFormat(locale: Locale): Boolean =
     runCatching {
-        val formatter = DateFormat.getTimeInstance(DateFormat.SHORT) as? SimpleDateFormat
+        val formatter = DateFormat.getTimeInstance(DateFormat.SHORT, locale) as? SimpleDateFormat
         val pattern = formatter?.toPattern().orEmpty()
         pattern.contains('H') || pattern.contains('k')
     }.getOrDefault(false)
 
-internal fun CalendulaPreferences.use24HourFormat(): Boolean = timeFormat.use24Hour ?: systemUses24HourFormat()
+internal fun CalendulaPreferences.use24HourFormat(locale: Locale): Boolean = timeFormat.use24Hour ?: systemUses24HourFormat(locale)
 
-internal fun CalendulaPreferences.weekStartDay(): DayOfWeek = weekStart.dayOfWeek ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
+internal fun CalendulaPreferences.weekStartDay(locale: Locale): DayOfWeek = weekStart.dayOfWeek ?: WeekFields.of(locale).firstDayOfWeek
 
 /** Calendula labels a row by the ISO week of its first visible day. */
 internal fun LocalDate.weekBadgeNumber(): Int = get(WeekFields.ISO.weekOfWeekBasedYear())
@@ -229,9 +240,10 @@ internal fun LocalDate.weekBadgeNumber(): Int = get(WeekFields.ISO.weekOfWeekBas
 /** The seven dates of the week containing [date], starting at [weekStart]. */
 internal fun weekDates(
     date: LocalDate,
-    weekStart: DayOfWeek? = null,
+    weekStart: DayOfWeek?,
+    locale: Locale,
 ): List<LocalDate> {
-    val firstDay = weekStart ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val firstDay = weekStart ?: WeekFields.of(locale).firstDayOfWeek
     val leadingDays = (date.dayOfWeek.value - firstDay.value + 7) % 7
     val start = date.minusDays(leadingDays.toLong())
     return (0..6).map { start.plusDays(it.toLong()) }
@@ -240,24 +252,26 @@ internal fun weekDates(
 internal fun formatClockTime(
     time: LocalTime,
     use24Hour: Boolean,
+    locale: Locale,
 ): String =
     time.format(
         DateTimeFormatter.ofPattern(
             if (use24Hour) "HH:mm" else "h:mm a",
-            Locale.getDefault(),
+            locale,
         ),
     )
 
 internal fun formatClockHour(
     hour: Int,
     use24Hour: Boolean,
+    locale: Locale,
 ): String =
     LocalTime
         .of(hour % 24, 0)
         .format(
             DateTimeFormatter.ofPattern(
                 if (use24Hour) "HH:mm" else "h a",
-                Locale.getDefault(),
+                locale,
             ),
         )
 
@@ -265,27 +279,29 @@ internal fun formatMinuteOfDayRange(
     startMinute: Int,
     endMinute: Int,
     use24Hour: Boolean,
+    locale: Locale,
 ): String {
     val start = LocalTime.of((startMinute / 60) % 24, startMinute % 60)
     val end = LocalTime.of((endMinute / 60) % 24, endMinute % 60)
-    return formatClockRange(start, end, use24Hour)
+    return formatClockRange(start, end, use24Hour, locale)
 }
 
 internal fun formatClockRange(
     start: LocalTime,
     end: LocalTime,
     use24Hour: Boolean,
+    locale: Locale,
 ): String {
     if (use24Hour) {
-        return "${formatClockTime(start, true)} – ${formatClockTime(end, true)}"
+        return "${formatClockTime(start, true, locale)} – ${formatClockTime(end, true, locale)}"
     }
-    val startPeriod = start.format(DateTimeFormatter.ofPattern("a", Locale.getDefault()))
-    val endPeriod = end.format(DateTimeFormatter.ofPattern("a", Locale.getDefault()))
+    val startPeriod = start.format(DateTimeFormatter.ofPattern("a", locale))
+    val endPeriod = end.format(DateTimeFormatter.ofPattern("a", locale))
     return if (startPeriod == endPeriod) {
-        val startClock = start.format(DateTimeFormatter.ofPattern("h:mm", Locale.getDefault()))
-        "$startClock – ${formatClockTime(end, false)}"
+        val startClock = start.format(DateTimeFormatter.ofPattern("h:mm", locale))
+        "$startClock – ${formatClockTime(end, false, locale)}"
     } else {
-        "${formatClockTime(start, false)} – ${formatClockTime(end, false)}"
+        "${formatClockTime(start, false, locale)} – ${formatClockTime(end, false, locale)}"
     }
 }
 

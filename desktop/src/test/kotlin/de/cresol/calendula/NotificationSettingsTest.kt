@@ -128,15 +128,12 @@ class NotificationSettingsTest {
 
     @Test
     fun `all day time labels follow clock preference`() {
-        val previous = Locale.getDefault()
-        try {
-            Locale.setDefault(Locale.US)
-            assertEquals("9:00 AM", reminderTimeOfDayLabel(540, use24Hour = false))
-            assertEquals("09:00", reminderTimeOfDayLabel(540, use24Hour = true))
-            assertEquals("Notifies at 9:00 AM", allDayReminderFiringSummary(540, use24Hour = false))
-        } finally {
-            Locale.setDefault(previous)
-        }
+        assertEquals("9:00 AM", reminderTimeOfDayLabel(540, use24Hour = false, locale = Locale.US))
+        assertEquals("09:00", reminderTimeOfDayLabel(540, use24Hour = true, locale = Locale.US))
+        assertEquals(
+            "Notifies at 9:00 AM",
+            allDayReminderFiringSummary(540, use24Hour = false, locale = Locale.US),
+        )
     }
 
     @Test

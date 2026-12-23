@@ -69,8 +69,8 @@ internal object CrashReporter {
         val osVersion = System.getProperty("os.version") ?: "unknown"
         val osArch = System.getProperty("os.arch") ?: "unknown"
         val javaVersion = System.getProperty("java.version") ?: "unknown"
-        val locale = Locale.getDefault().toLanguageTag()
-        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(now)
+        val locale = Locale.getDefault(Locale.Category.FORMAT).toLanguageTag()
+        val time = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(now)
         val stackTrace = sanitizePaths(stackTraceOf(throwable))
         return buildString {
             appendLine("$APP_LABEL crash report")
