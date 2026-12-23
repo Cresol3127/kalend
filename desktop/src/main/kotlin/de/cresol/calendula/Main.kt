@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.awt.Dimension
 import java.awt.GraphicsEnvironment
 import java.nio.file.Files
@@ -134,6 +135,7 @@ internal data class CalendarEntry(
     val endDate: LocalDate = date,
     val isUnsavedDraft: Boolean = false,
     val colorOverride: Color? = null,
+    val useNewEventDefaults: Boolean = false,
 )
 
 private fun sampleCalendars() =
@@ -491,7 +493,7 @@ private fun parseRadicaleColor(colorHex: String?): Color? {
     return Color(0xFF000000L or rgb)
 }
 
-private fun CalendarEvent.toCalendarEntry(
+internal fun CalendarEvent.toCalendarEntry(
     isPendingCreate: Boolean = false,
     overrideSchedule: EventSchedule? = null,
     occurrenceKey: String? = null,
@@ -606,7 +608,7 @@ internal fun EventEditorDraft.toCalendarEntry(
         )
 }
 
-private fun CalendarEvent.uiIdentity(): String {
+internal fun CalendarEvent.uiIdentity(): String {
     val recurrence =
         when (val value = recurrenceId) {
             null -> "master"
@@ -903,6 +905,16 @@ fun main(args: Array<String>) {
                         preloadConsumed = preloadConsumed,
                         onFocusWindow = { DesktopIpc.bringWindowToFront(window) },
                         onSessionChanged = { activeSessionRef.set(it) },
+                        onOpenReminder = { date, eventId ->
+                            windowVisible = true
+                            rawCommandChannel.trySend(
+                                CalendulaLaunchCommand(
+                                    date = date,
+                                    eventUid = eventId,
+                                    focus = true,
+                                ),
+                            )
+                        },
                     )
                 }
             }
@@ -921,6 +933,7 @@ private fun CalendulaWindowContent(
     preloadConsumed: AtomicBoolean,
     onFocusWindow: () -> Unit,
     onSessionChanged: (DesktopCalendarSession) -> Unit,
+    onOpenReminder: (LocalDate?, String?) -> Unit,
 ) {
     val preferencesStore = preload.preferencesStore
     val accountSettings = preload.accountSettings
@@ -976,6 +989,7 @@ private fun CalendulaWindowContent(
                 commands = appCommandFlow,
                 onFocusWindow = onFocusWindow,
                 onSessionChanged = onSessionChanged,
+                onOpenReminder = onOpenReminder,
                 consumeInitialPreload = {
                     if (preloadConsumed.compareAndSet(false, true)) {
                         preload.session to preload.cachedSnapshot
@@ -1002,6 +1016,7 @@ internal fun CalendulaApp(
     commands: Flow<CalendulaLaunchCommand>? = null,
     onFocusWindow: () -> Unit = {},
     onSessionChanged: (DesktopCalendarSession) -> Unit = {},
+    onOpenReminder: (LocalDate?, String?) -> Unit = { _, _ -> },
     consumeInitialPreload: () -> Pair<DesktopCalendarSession, CalendarSessionSnapshot?>? = { null },
 ) {
     val initialPreload = remember(accountConfiguration) { consumeInitialPreload() }
@@ -1105,6 +1120,121 @@ internal fun CalendulaApp(
     }
     val scope = rememberCoroutineScope()
 
+    val reminderScheduler =
+        remember {
+            runCatching {
+                val stateFile = reminderStateFile()
+                stateFile.parent?.let { Files.createDirectories(it) }
+                ReminderScheduler(stateFile)
+            }.getOrNull()
+        }
+    val linuxNotifications =
+        remember {
+            runCatching { LinuxNotifications() }.getOrNull()
+        }
+    DisposableEffect(linuxNotifications) {
+        onDispose {
+            runCatching { linuxNotifications?.close() }
+        }
+    }
+    val reminderSignals = remember { Channel<Unit>(Channel.CONFLATED) }
+    val latestReminderSnapshot = rememberUpdatedState(latestSnapshot)
+    val latestReminderPreferences = rememberUpdatedState(preferences)
+    val latestReminderToday = rememberUpdatedState(today)
+    LaunchedEffect(
+        latestSnapshot,
+        preferences.remindersEnabled,
+        preferences.snoozeMinutes,
+        preferences.allDayReminderTimeMinutes,
+        today,
+    ) {
+        reminderSignals.trySend(Unit)
+    }
+    LaunchedEffect(session, reminderScheduler, linuxNotifications) {
+        if (reminderScheduler == null) return@LaunchedEffect
+        var expandedSnapshot: CalendarSessionSnapshot? = null
+        var expandedToday: LocalDate? = null
+        var expandedEntries: List<CalendarEntry>? = null
+        while (true) {
+            val snapshot = latestReminderSnapshot.value
+            val currentToday = latestReminderToday.value
+            if (snapshot != null) {
+                try {
+                    var entries = expandedEntries
+                    if (
+                        entries == null ||
+                        snapshot !== expandedSnapshot ||
+                        currentToday != expandedToday
+                    ) {
+                        entries =
+                            withContext(Dispatchers.IO) {
+                                reminderEntries(snapshot, currentToday)
+                            }
+                        expandedSnapshot = snapshot
+                        expandedToday = currentToday
+                        expandedEntries = entries
+                    }
+                    val currentEntries = entries ?: emptyList()
+                    val currentPreferences = latestReminderPreferences.value
+                    withContext(Dispatchers.IO) {
+                        reminderScheduler.reconcile(
+                            events = currentEntries,
+                            preferences = currentPreferences,
+                            deliver = { alert ->
+                                val notifications = linuxNotifications
+                                if (notifications == null) {
+                                    false
+                                } else {
+                                    notifications.deliver(
+                                        alert = alert,
+                                        onOpen = {
+                                            scope.launch {
+                                                onOpenReminder(alert.date, alert.eventId)
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching { reminderScheduler.dismiss(alert) }
+                                                }
+                                            }
+                                        },
+                                        onSnooze = {
+                                            scope.launch {
+                                                val snoozeMinutes =
+                                                    latestReminderPreferences.value.snoozeMinutes
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching {
+                                                        reminderScheduler.snooze(
+                                                            alert,
+                                                            snoozeMinutes,
+                                                        )
+                                                    }
+                                                }
+                                                reminderSignals.trySend(Unit)
+                                            }
+                                        },
+                                        onDismiss = {
+                                            scope.launch {
+                                                withContext(Dispatchers.IO) {
+                                                    runCatching { reminderScheduler.dismiss(alert) }
+                                                }
+                                                reminderSignals.trySend(Unit)
+                                            }
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                } catch (cancellation: kotlin.coroutines.cancellation.CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    // Reminder delivery must never take down the calendar; retry on the next tick.
+                }
+            }
+            withTimeoutOrNull(REMINDER_RECONCILE_INTERVAL_MILLIS) {
+                reminderSignals.receive()
+            }
+        }
+    }
+
     val selectedEvent = events.firstOrNull { it.id == selectedEventId }
     var lastCreationDraft by remember(session) { mutableStateOf<CalendarEntry?>(null) }
     var lastInspectedEvent by remember(session) { mutableStateOf<CalendarEntry?>(null) }
@@ -1179,9 +1309,6 @@ internal fun CalendulaApp(
                         report.retryableFailures > 0 -> "Synced · ${report.retryableFailures} retry(s) pending"
                         else -> "Synced · up to date"
                     }
-                if (preferences.notifyQuickshell) {
-                    withContext(Dispatchers.IO) { DesktopIpc.notifyQuickshellCalendarChanged() }
-                }
             } catch (failure: Exception) {
                 val brief = failure.message?.take(72)?.ifBlank { null } ?: "connection unavailable"
                 connectionStatus = if (hasRemoteCalendars) "Offline cache · $brief" else "Offline · $brief"
@@ -1196,9 +1323,6 @@ internal fun CalendulaApp(
             runCatching {
                 val pushed = withContext(Dispatchers.IO) { session.pushPending() }
                 applySnapshot(pushed.snapshot)
-                if (preferences.notifyQuickshell) {
-                    withContext(Dispatchers.IO) { DesktopIpc.notifyQuickshellCalendarChanged() }
-                }
             }
             syncNow()
         }
@@ -1443,8 +1567,8 @@ internal fun CalendulaApp(
                     calendarId = targetCalendarId,
                     title = "",
                     schedule = EventSchedule.Timed(start, end),
-                    reminderMinutes = preferences.defaultReminder?.let { listOf(it) },
-                ).toCalendarEntry().copy(isUnsavedDraft = true)
+                    reminderMinutes = preferences.reminderFor(targetCalendarId, allDay = false),
+                ).toCalendarEntry().copy(isUnsavedDraft = true, useNewEventDefaults = true)
             } else {
                 val targetCalendarId =
                     preferredCalendarId
@@ -1460,7 +1584,12 @@ internal fun CalendulaApp(
                     end = end.toLocalTime(),
                     endDate = end.toLocalDate(),
                     calendarId = targetCalendarId,
+                    reminder =
+                        formatReminderSummary(
+                            preferences.reminderFor(targetCalendarId, allDay = false),
+                        ),
                     isUnsavedDraft = true,
+                    useNewEventDefaults = true,
                 )
             }
         showSettings = false

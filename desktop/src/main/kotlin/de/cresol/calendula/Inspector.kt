@@ -212,8 +212,18 @@ internal fun Inspector(
             var editingBase by remember(event.id, startEditing) {
                 mutableStateOf(if (event.isUnsavedDraft || (startEditing && canEdit)) event else null)
             }
-            var draft by remember(event.id, startEditing) { mutableStateOf(event.editorDraft()) }
-            var draftReminder by remember(event.id, startEditing) { mutableStateOf(event.reminder) }
+            val isFreshNewEvent = event.isFreshNewEventDraft()
+            val baselineDraft =
+                remember(event.id, startEditing) {
+                    event.editorDraft().withInitialEditorReminder(event, preferences)
+                }
+            val baselineReminder =
+                remember(event.id, startEditing) {
+                    if (isFreshNewEvent) formatReminderSummary(baselineDraft.reminderMinutes) else event.reminder
+                }
+            var draft by remember(event.id, startEditing) { mutableStateOf(baselineDraft) }
+            var draftReminder by remember(event.id, startEditing) { mutableStateOf(baselineReminder) }
+            var remindersTouched by remember(event.id, startEditing) { mutableStateOf(false) }
             var revealedFields by remember(event.id, startEditing, preferences.defaultFormFields) {
                 mutableStateOf(if (event.isUnsavedDraft) preferences.defaultFormFields else emptySet())
             }
@@ -252,7 +262,9 @@ internal fun Inspector(
 
             fun hasUnsavedEdits(): Boolean {
                 val base = editingBase ?: return false
-                return draft != base.editorDraft() || draftReminder != event.reminder
+                val baseDraft = if (isFreshNewEvent) baselineDraft else base.editorDraft()
+                val baseReminder = if (isFreshNewEvent) baselineReminder else base.reminder
+                return draft != baseDraft || draftReminder != baseReminder
             }
 
             fun cancelEditing(discard: Boolean = false) {
@@ -266,6 +278,7 @@ internal fun Inspector(
                     editingBase = null
                     draft = event.editorDraft()
                     draftReminder = event.reminder
+                    remindersTouched = false
                     revealedFields = emptySet()
                     subScreen = EditorSubScreen.Form
                     saveError = null
@@ -458,6 +471,7 @@ internal fun Inspector(
                                                     editingBase = event
                                                     draft = event.editorDraft()
                                                     draftReminder = event.reminder
+                                                    remindersTouched = false
                                                     revealedFields = emptySet()
                                                     subScreen = EditorSubScreen.Form
                                                     editing = true
@@ -526,7 +540,31 @@ internal fun Inspector(
                                     calendars = calendars,
                                     selectedCalendarId = draft.calendarId,
                                     onSelect = { chosenId ->
-                                        draft = draft.selectCalendar(chosenId, preferences, event.isUnsavedDraft)
+                                        val applyDefault =
+                                            shouldApplyEditorDefaultReminder(
+                                                isFreshNewEvent = isFreshNewEvent,
+                                                remindersTouched = remindersTouched,
+                                                currentReminderMinutes = draft.reminderMinutes,
+                                                previousCalendarId = draft.calendarId,
+                                                previousAllDay = draft.isAllDay,
+                                                preferences = preferences,
+                                            )
+                                        val selected =
+                                            draft.selectCalendar(chosenId, preferences, event.isUnsavedDraft).let { updated ->
+                                                if (applyDefault) {
+                                                    updated.withEditorDefaultReminder(
+                                                        preferences = preferences,
+                                                        calendarId = chosenId,
+                                                        allDay = updated.isAllDay,
+                                                    )
+                                                } else {
+                                                    updated
+                                                }
+                                            }
+                                        draft = selected
+                                        if (applyDefault) {
+                                            draftReminder = formatReminderSummary(selected.reminderMinutes)
+                                        }
                                         subScreen = EditorSubScreen.Form
                                     },
                                     onOpenCalendarsSettings = onOpenCalendarsSettings,
@@ -643,22 +681,34 @@ internal fun Inspector(
                                                     Switch(
                                                         checked = draft.isAllDay,
                                                         onCheckedChange = { allDay ->
-                                                            val default = listOfNotNull(preferences.defaultReminder)
-                                                            val switchDefault =
-                                                                event.isUnsavedDraft &&
-                                                                    draft.reminderMinutes == if (allDay) default else emptyList<Int>()
-                                                            draft =
+                                                            val applyDefault =
+                                                                shouldApplyEditorDefaultReminder(
+                                                                    isFreshNewEvent = isFreshNewEvent,
+                                                                    remindersTouched = remindersTouched,
+                                                                    currentReminderMinutes = draft.reminderMinutes,
+                                                                    previousCalendarId = draft.calendarId,
+                                                                    previousAllDay = draft.isAllDay,
+                                                                    preferences = preferences,
+                                                                )
+                                                            val updated =
                                                                 draft.copy(
                                                                     isAllDay = allDay,
                                                                     reminderMinutes =
-                                                                        if (!switchDefault) {
-                                                                            draft.reminderMinutes
-                                                                        } else if (allDay) {
-                                                                            emptyList()
+                                                                        if (applyDefault) {
+                                                                            preferences
+                                                                                .editorDefaultReminderMinutes(
+                                                                                    calendarId = draft.calendarId,
+                                                                                    allDay = allDay,
+                                                                                )
                                                                         } else {
-                                                                            default
+                                                                            draft.reminderMinutes
                                                                         },
                                                                 )
+                                                            draft = updated
+                                                            if (applyDefault) {
+                                                                draftReminder =
+                                                                    formatReminderSummary(updated.reminderMinutes)
+                                                            }
                                                         },
                                                         modifier = Modifier.semantics { contentDescription = "All-day event" },
                                                         enabled = !saving && scheduleEditable,
@@ -859,20 +909,15 @@ internal fun Inspector(
                                                         },
                                                     selected = { it in draft.reminderMinutes },
                                                     onSelect = {
-                                                        draft =
-                                                            draft.copy(
-                                                                reminderMinutes =
-                                                                    if (it in
-                                                                        draft.reminderMinutes
-                                                                    ) {
-                                                                        draft.reminderMinutes - it
-                                                                    } else {
-                                                                        (
-                                                                            draft.reminderMinutes +
-                                                                                it
-                                                                        ).sorted()
-                                                                    },
-                                                            )
+                                                        remindersTouched = true
+                                                        val updatedReminders =
+                                                            if (it in draft.reminderMinutes) {
+                                                                draft.reminderMinutes - it
+                                                            } else {
+                                                                (draft.reminderMinutes + it).sorted()
+                                                            }
+                                                        draft = draft.copy(reminderMinutes = updatedReminders)
+                                                        draftReminder = formatReminderSummary(updatedReminders)
                                                     },
                                                 )
                                             }

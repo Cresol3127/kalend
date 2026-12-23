@@ -67,9 +67,9 @@ states:
   default-calendar: {android: unavailable on New event form, desktop: New event form > Default calendar pill}
   fields: {android: New event form > default fields, desktop: New event form > default fields}
   notifications: {android: Settings > Notifications, desktop: Settings > Notifications}
-  default-reminder: {android: Notifications > Default reminder, desktop: Notifications > reminder}
+  default-reminder: {android: Notifications > Default reminder, desktop: Notifications > Default reminder}
   calendars: {android: Settings > Calendars, desktop: Settings > Calendars}
-  account: {android: Calendars > Calendula, desktop: Calendars > Radicale}
+  account: {android: Calendars > Calendula, desktop: Calendars > CalDAV account settings}
   backup: {android: Settings > Backup & restore, desktop: Settings > Backup & restore}
   backup-interval: {android: Automatic backup > Interval (disposable Android profile only), desktop: Automatic backup > Interval}
   licenses: {android: About > Open source licenses, desktop: About > Open source licenses}
@@ -82,9 +82,9 @@ states:
   views-range: {android: Views > Agenda range, desktop: Views > Agenda range}
   per-duration: {android: New event form > Per-calendar duration, desktop: New event form > Per-calendar duration}
   per-duration-picker: {android: Per-calendar duration > parity-blue, desktop: Per-calendar duration > parity-blue pill}
-  all-reminder: {android: Notifications > All-day events, desktop: unsupported}
-  reminder-time: {android: Notifications > All-day reminder time, desktop: unsupported}
-  snooze: {android: Notifications > Snooze duration, desktop: unsupported}
-  per-reminder: {android: Notifications > Per-calendar reminders, desktop: unsupported}
-  auto-sync: {android: unavailable in app, desktop: Notifications > Auto-sync interval}
+  all-reminder: {android: Notifications > All-day events, desktop: Notifications > All-day events}
+  reminder-time: {android: Notifications > All-day reminder time, desktop: Notifications > All-day reminder time}
+  snooze: {android: Notifications > Snooze duration, desktop: Notifications > Snooze duration}
+  per-reminder: {android: Notifications > Per-calendar reminders, desktop: Notifications > Per-calendar reminders}
+  auto-sync: {android: unavailable in app, desktop: Calendars > CalDAV account settings > Auto-sync interval}
   backup-expanded: {android: Backup & restore > Automatic backup, desktop: Backup & restore > Automatic backup}

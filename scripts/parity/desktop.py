@@ -15,7 +15,7 @@ from fixture import EVENTS, OUT, URL, seed
 
 
 def free_display():
-    # Xvfb -displayfd can take :0 on Hyprland: a live Xwayland server may
+    # Xvfb -displayfd can select an occupied display: a live Xwayland server may
     # have only filesystem listeners, without the Linux abstract socket.
     sockets = {line.split()[-1].lstrip("@") for line in Path("/proc/net/unix").read_text().splitlines()}
     for number in range(100, 1000):
@@ -100,8 +100,7 @@ def run(stack, mode="DARK", size="412x915", view="MONTH", *flags):
     root = Path(tempfile.mkdtemp(dir=base))
     for sub in ("config", "data", "cache", "state", "runtime", "bin", "tmp"):
         (root / sub).mkdir(mode=0o700)
-    for command, body in {"secret-tool": 'if [ "$1" = lookup ]; then echo x; fi',
-                          "qs": "exit 0"}.items():
+    for command, body in {"secret-tool": 'if [ "$1" = lookup ]; then echo x; fi'}.items():
         stub = root / "bin" / command
         stub.write_text("#!/bin/sh\n" + body + "\n")
         stub.chmod(0o700)

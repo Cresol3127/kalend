@@ -70,9 +70,11 @@ def run(prefix, section):
         menus(1083, [("duration", 575), ("default-calendar", 650)])
         go("990,744", "move:620,474", "+17", "@per-duration", "1080,593", "@per-duration-picker",
            "Escape", "256,628", "@notifications")
-        menus(1083, [("default-reminder", 204), ("auto-sync", 398)])
-        go("244,750", "@calendars", "1117,263", "@account", "Escape",
-           "move:229,539", "+25", "@about", "248,615", "@licenses", "248,102", "@backup",
+        menus(760, [("default-reminder", 300), ("all-reminder", 375), ("reminder-time", 450),
+                    ("snooze", 620)])
+        go("760,710", "@per-reminder", "244,750", "@calendars",
+           "1117,263", "1070,360", "@caldav-settings", "1080,285", "@auto-sync",
+           "Escape", "Escape", "move:229,539", "+25", "@about", "248,615", "@licenses", "248,102", "@backup",
            "968,399", "@backup-expanded", "561,550", "@backup-interval",
            "Escape", "Escape", "Escape")
     elif section == "settings":
@@ -91,8 +93,13 @@ def run(prefix, section):
         go("325,846", "move:182,619", "+15", "@per-duration", "318,703", "@per-duration-picker", "Escape")
         settings_hub()
         go("123,633", "@notifications")
-        menus(326, [("default-reminder", 196), ("auto-sync", 388)])
-        go("Escape", "123,752", "@calendars", "369,244", "@account", "Escape", "Escape",
+        menus(164, [("default-reminder", 307)])
+        menus(162, [("all-reminder", 386)])
+        menus(126, [("reminder-time", 457)])
+        menus(142, [("snooze", 646)])
+        go("170,760", "@per-reminder", "Escape",
+           "123,752", "@calendars", "369,244", "290,349", "@caldav-settings",
+           "320,285", "@auto-sync", "Escape", "Escape", "Escape",
            "123,827", "@backup", "335,409", "@backup-expanded", "144,562", "@backup-interval",
            "Escape")
         settings_hub()

@@ -6,7 +6,8 @@
 
 Use Kotlin/JVM and Compose Desktop to reuse the visual and domain language of
 the source app while shipping a native Linux desktop window. Start with JDK 21
-and test under Hyprland/XWayland; revisit Wayland-native AWT only as a separate
+and test under Linux X11/XWayland, using a private high-numbered Xvfb display
+for GUI parity checks; revisit Wayland-native AWT only as a separate
 experiment.
 
 ## ADR 0002 — Independent desktop reimplementation

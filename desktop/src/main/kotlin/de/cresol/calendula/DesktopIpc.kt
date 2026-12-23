@@ -15,7 +15,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import java.time.LocalDate
-import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 internal data class CalendulaLaunchCommand(
@@ -222,28 +221,6 @@ internal object DesktopIpc {
             null
         }
 
-    /** Asks the Quickshell Notification Center calendar service to refresh after CalDAV changes. */
-    fun notifyQuickshellCalendarChanged() {
-        val shellPath = Path.of(System.getProperty("user.home"), ".config", "quickshell", "shell.qml")
-        if (!Files.exists(shellPath)) return
-        try {
-            val process =
-                hostCommandProcessBuilder(
-                    "qs",
-                    "ipc",
-                    "--any-display",
-                    "--path",
-                    shellPath.toString(),
-                    "call",
-                    "calendar",
-                    "refresh",
-                ).redirectErrorStream(true).start()
-            process.waitFor(3, TimeUnit.SECONDS)
-        } catch (_: Exception) {
-            // Quickshell is optional (e.g. unit tests or non-Quickshell environments).
-        }
-    }
-
     /** Raises the active desktop window when activated via IPC / Notification Center. */
     fun bringWindowToFront(window: Window) {
         if (window is java.awt.Frame) {
@@ -253,20 +230,5 @@ internal object DesktopIpc {
         }
         window.toFront()
         window.requestFocus()
-        if (!System.getenv("HYPRLAND_INSTANCE_SIGNATURE").isNullOrBlank()) {
-            thread(isDaemon = true, name = "calendula-hypr-focus") {
-                try {
-                    val process =
-                        hostCommandProcessBuilder(
-                            "hyprctl",
-                            "dispatch",
-                            "focuswindow",
-                            "class:de-cresol-calendula-MainKt",
-                        ).redirectErrorStream(true).start()
-                    process.waitFor(2, TimeUnit.SECONDS)
-                } catch (_: Exception) {
-                }
-            }
-        }
     }
 }

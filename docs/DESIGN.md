@@ -67,4 +67,4 @@ Cached events load from SQLite on startup. Sync runs automatically or on
 demand. The app supports writes to writable calendars; integration tests have
 stricter limits described in [SYNC.md](SYNC.md). HTTP Basic passwords live in
 Linux Secret Service. The editor supports reminder offsets and new event
-recurrence presets. OAuth, series editing and alarm delivery remain future work.
+recurrence presets. OAuth and series editing remain future work.

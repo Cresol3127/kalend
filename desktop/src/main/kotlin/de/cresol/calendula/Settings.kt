@@ -170,8 +170,19 @@ internal fun SettingsScreen(
     var selectedSection by remember(initialSection) { mutableStateOf<SettingsSection?>(initialSection) }
     var showAgendaRangePicker by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
+    var showCalDavSettings by remember { mutableStateOf(false) }
+    var notificationPicker by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
+    val showNotificationPicker: ((@Composable () -> Unit)?) -> Unit = { content ->
+        notificationPicker = content
+    }
     val slideSpec = rememberCalendarSlideSpec()
     val fadeSpec = rememberCalendarFadeSpec()
+
+    val activePicker = notificationPicker
+    if (activePicker != null) {
+        activePicker()
+        return
+    }
 
     if (showBackup) {
         BackupScreen(
@@ -182,6 +193,21 @@ internal fun SettingsScreen(
             onExportBackup = onExportBackup,
             onImportBackup = onImportBackup,
             onBack = { showBackup = false },
+            modifier = modifier,
+        )
+        return
+    }
+
+    if (showCalDavSettings) {
+        CalDavSettingsPage(
+            preferences = preferences,
+            onPreferencesChange = onPreferencesChange,
+            connectionStatus = connectionStatus,
+            syncing = syncing,
+            onSync = onSync,
+            onOpenAccountSettings = onOpenAccountSettings,
+            onCheckSyncConfig = onCheckSyncConfig,
+            onBack = { showCalDavSettings = false },
             modifier = modifier,
         )
         return
@@ -234,15 +260,12 @@ internal fun SettingsScreen(
                             preferences = preferences,
                             onPreferencesChange = onPreferencesChange,
                             calendars = calendars,
-                            connectionStatus = connectionStatus,
-                            syncing = syncing,
-                            onSync = onSync,
-                            onOpenAccountSettings = onOpenAccountSettings,
-                            onCheckSyncConfig = onCheckSyncConfig,
                             onToggleCalendar = onToggleCalendar,
                             onSetCalendarsVisible = onSetCalendarsVisible,
                             onOpenBackup = { showBackup = true },
                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
+                            onOpenCalDavSettings = { showCalDavSettings = true },
+                            onShowPicker = showNotificationPicker,
                         )
                     } else {
                         val activeSection = selectedSection ?: SettingsSection.APPEARANCE
@@ -261,15 +284,12 @@ internal fun SettingsScreen(
                                     preferences = preferences,
                                     onPreferencesChange = onPreferencesChange,
                                     calendars = calendars,
-                                    connectionStatus = connectionStatus,
-                                    syncing = syncing,
-                                    onSync = onSync,
-                                    onOpenAccountSettings = onOpenAccountSettings,
-                                    onCheckSyncConfig = onCheckSyncConfig,
                                     onToggleCalendar = onToggleCalendar,
                                     onSetCalendarsVisible = onSetCalendarsVisible,
                                     onOpenBackup = { showBackup = true },
                                     onOpenAgendaRangePicker = { showAgendaRangePicker = true },
+                                    onOpenCalDavSettings = { showCalDavSettings = true },
+                                    onShowPicker = showNotificationPicker,
                                 )
                             }
                         }
@@ -289,15 +309,12 @@ private fun WideSettingsLayout(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
-    connectionStatus: String,
-    syncing: Boolean,
-    onSync: () -> Unit,
-    onOpenAccountSettings: () -> Unit,
-    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenCalDavSettings: () -> Unit,
+    onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -377,15 +394,12 @@ private fun WideSettingsLayout(
                                 preferences = preferences,
                                 onPreferencesChange = onPreferencesChange,
                                 calendars = calendars,
-                                connectionStatus = connectionStatus,
-                                syncing = syncing,
-                                onSync = onSync,
-                                onOpenAccountSettings = onOpenAccountSettings,
-                                onCheckSyncConfig = onCheckSyncConfig,
                                 onToggleCalendar = onToggleCalendar,
                                 onSetCalendarsVisible = onSetCalendarsVisible,
                                 onOpenBackup = onOpenBackup,
                                 onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                                onOpenCalDavSettings = onOpenCalDavSettings,
+                                onShowPicker = onShowPicker,
                             )
                         }
                     }
@@ -413,15 +427,12 @@ private fun NarrowSettingsLayout(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
-    connectionStatus: String,
-    syncing: Boolean,
-    onSync: () -> Unit,
-    onOpenAccountSettings: () -> Unit,
-    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenCalDavSettings: () -> Unit,
+    onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -460,15 +471,12 @@ private fun NarrowSettingsLayout(
                     preferences = preferences,
                     onPreferencesChange = onPreferencesChange,
                     calendars = calendars,
-                    connectionStatus = connectionStatus,
-                    syncing = syncing,
-                    onSync = onSync,
-                    onOpenAccountSettings = onOpenAccountSettings,
-                    onCheckSyncConfig = onCheckSyncConfig,
                     onToggleCalendar = onToggleCalendar,
                     onSetCalendarsVisible = onSetCalendarsVisible,
                     onOpenBackup = onOpenBackup,
                     onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                    onOpenCalDavSettings = onOpenCalDavSettings,
+                    onShowPicker = onShowPicker,
                 )
             }
         }
@@ -837,15 +845,12 @@ private fun SettingsSectionContent(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
-    connectionStatus: String,
-    syncing: Boolean,
-    onSync: () -> Unit,
-    onOpenAccountSettings: () -> Unit,
-    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenCalDavSettings: () -> Unit,
+    onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
     when (section) {
         SettingsSection.APPEARANCE ->
@@ -869,14 +874,11 @@ private fun SettingsSectionContent(
             )
 
         SettingsSection.SYNC_AND_NOTIFICATIONS ->
-            SyncAndNotificationsSection(
+            NotificationSettings(
                 preferences = preferences,
                 onPreferencesChange = onPreferencesChange,
-                connectionStatus = connectionStatus,
-                syncing = syncing,
-                onSync = onSync,
-                onOpenAccountSettings = onOpenAccountSettings,
-                onCheckSyncConfig = onCheckSyncConfig,
+                calendars = calendars,
+                onShowPicker = onShowPicker,
             )
 
         SettingsSection.CALENDARS ->
@@ -884,8 +886,8 @@ private fun SettingsSectionContent(
                 calendars = calendars,
                 onToggleCalendar = onToggleCalendar,
                 onSetCalendarsVisible = onSetCalendarsVisible,
-                onOpenAccountSettings = onOpenAccountSettings,
                 onOpenBackup = onOpenBackup,
+                onOpenCalDavSettings = onOpenCalDavSettings,
             )
 
         SettingsSection.OPEN_SOURCE_LICENSES -> OpenSourceLicensesSection()
@@ -1424,7 +1426,7 @@ private fun EventFormSection(
 }
 
 @Composable
-private fun SyncAndNotificationsSection(
+private fun CalDavSettingsPage(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     connectionStatus: String,
@@ -1432,135 +1434,109 @@ private fun SyncAndNotificationsSection(
     onSync: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onCheckSyncConfig: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SettingsDropdownRow(
-                title = "Default reminder",
-                subtitle = "For new timed events",
-                shape = groupedRowShape(0, 1),
-                selectedLabel = preferences.defaultReminder?.let(::formatReminderLeadTime) ?: "None",
-            ) { dismiss ->
-                listOf(null, 0, 10, 30, 60, 1440).forEach { minutes ->
-                    SettingsDropdownItem(
-                        label =
-                            minutes?.let(
-                                ::formatReminderLeadTime,
-                            ) ?: "None",
-                        selected = minutes == preferences.defaultReminder,
-                        onClick = {
-                            dismiss()
-                            onPreferencesChange(preferences.copy(defaultReminder = minutes))
-                        },
-                    )
-                }
-            }
-            SectionLabel("CalDAV sync")
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Surface(
-                    shape = groupedRowShape(0, 4),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    RegisterOverlayDismiss(visible = true, onDismiss = onBack)
+    SettingsPageScaffold(
+        title = "CalDAV account settings",
+        onBack = onBack,
+        modifier = modifier,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Surface(
+                        shape = groupedRowShape(0, 4),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        SettingsRowIcon(Icons.Outlined.Cloud)
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            Text(
-                                "CalDAV sync",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = Ink,
-                            )
-                            Text(
-                                connectionStatus,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MutedInk,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        FilledTonalButton(
-                            onClick = onSync,
-                            enabled = !syncing,
-                            shape = MaterialTheme.shapes.large,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        ) {
-                            if (syncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
+                            SettingsRowIcon(Icons.Outlined.Cloud)
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    "CalDAV sync",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Ink,
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Syncing…")
-                            } else {
-                                Icon(
-                                    Icons.Default.Sync,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                Text(
+                                    connectionStatus,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MutedInk,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Sync now")
+                            }
+                            FilledTonalButton(
+                                onClick = onSync,
+                                enabled = !syncing,
+                                shape = MaterialTheme.shapes.large,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                if (syncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Syncing…")
+                                } else {
+                                    Icon(
+                                        Icons.Default.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Sync now")
+                                }
                             }
                         }
                     }
-                }
-                SettingsDropdownRow(
-                    title = "Auto-sync interval",
-                    subtitle = "How often Calendula Desktop syncs in the background",
-                    selectedLabel = preferences.autoSyncInterval.label,
-                    shape = groupedRowShape(1, 4),
-                    leading = { SettingsRowIcon(Icons.Default.Autorenew) },
-                ) { dismiss ->
-                    AutoSyncInterval.entries.forEach { interval ->
-                        SettingsDropdownItem(
-                            label = interval.label,
-                            selected = interval == preferences.autoSyncInterval,
-                            onClick = {
-                                dismiss()
-                                onPreferencesChange(preferences.copy(autoSyncInterval = interval))
-                            },
-                        )
+                    SettingsDropdownRow(
+                        title = "Auto-sync interval",
+                        subtitle = "How often Calendula Desktop syncs in the background",
+                        selectedLabel = preferences.autoSyncInterval.label,
+                        shape = groupedRowShape(1, 4),
+                        leading = { SettingsRowIcon(Icons.Default.Autorenew) },
+                    ) { dismiss ->
+                        AutoSyncInterval.entries.forEach { interval ->
+                            SettingsDropdownItem(
+                                label = interval.label,
+                                selected = interval == preferences.autoSyncInterval,
+                                onClick = {
+                                    dismiss()
+                                    onPreferencesChange(preferences.copy(autoSyncInterval = interval))
+                                },
+                            )
+                        }
                     }
+                    SettingsActionRow(
+                        title = "CalDAV account",
+                        subtitle = "Server URL, username, and keyring password",
+                        shape = groupedRowShape(2, 4),
+                        leading = { SettingsRowIcon(Icons.Default.Settings) },
+                        onClick = onOpenAccountSettings,
+                    )
+                    SettingsActionRow(
+                        title = "Check sync config",
+                        subtitle = "Verify server discovery, credentials, and calendars",
+                        enabled = !syncing,
+                        shape = groupedRowShape(3, 4),
+                        leading = { SettingsRowIcon(Icons.AutoMirrored.Filled.FactCheck) },
+                        onClick = onCheckSyncConfig,
+                    )
                 }
-                SettingsActionRow(
-                    title = "CalDAV account",
-                    subtitle = "Server URL, username, and keyring password",
-                    shape = groupedRowShape(2, 4),
-                    leading = { SettingsRowIcon(Icons.Default.Settings) },
-                    onClick = onOpenAccountSettings,
-                )
-                SettingsActionRow(
-                    title = "Check sync config",
-                    subtitle = "Verify server discovery, credentials, and calendars",
-                    enabled = !syncing,
-                    shape = groupedRowShape(3, 4),
-                    leading = { SettingsRowIcon(Icons.AutoMirrored.Filled.FactCheck) },
-                    onClick = onCheckSyncConfig,
-                )
             }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Notifications")
-            SettingsSwitchRow(
-                title = "Notify Quickshell after sync",
-                subtitle = "Emit a calendar-changed notification when events sync",
-                checked = preferences.notifyQuickshell,
-                shape = groupedRowShape(0, 1),
-                leading = { SettingsRowIcon(Icons.Default.Notifications) },
-                onCheckedChange = { enabled ->
-                    onPreferencesChange(preferences.copy(notifyQuickshell = enabled))
-                },
-            )
         }
     }
 }
@@ -1570,8 +1546,8 @@ private fun CalendarsSection(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
-    onOpenAccountSettings: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenCalDavSettings: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
@@ -1588,6 +1564,13 @@ private fun CalendarsSection(
                     color = MutedInk,
                 )
             }
+            SettingsActionRow(
+                title = "CalDAV account settings",
+                subtitle = "Sync status, account credentials, and server checks",
+                shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+                leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
+                onClick = onOpenCalDavSettings,
+            )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
@@ -1597,7 +1580,7 @@ private fun CalendarsSection(
                             items = items,
                             onToggleCalendar = onToggleCalendar,
                             onSetCalendarsVisible = onSetCalendarsVisible,
-                            onOpenAccountSettings = onOpenAccountSettings,
+                            onOpenCalDavSettings = onOpenCalDavSettings,
                         )
                     }
                 }
@@ -1635,7 +1618,7 @@ private fun CalendarAccountGroup(
     items: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
-    onOpenAccountSettings: () -> Unit,
+    onOpenCalDavSettings: () -> Unit,
 ) {
     var menuExpanded by remember(owner) { mutableStateOf(false) }
     var collapsed by remember(owner) { mutableStateOf(false) }
@@ -1720,7 +1703,7 @@ private fun CalendarAccountGroup(
                         },
                         onClick = {
                             menuExpanded = false
-                            onOpenAccountSettings()
+                            onOpenCalDavSettings()
                         },
                     )
                 }

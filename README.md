@@ -15,8 +15,7 @@ are stored in the Linux Secret Service. Use the drawer or view button to switch
 between Month, Week, 3 days (configurable), Day and Agenda. The timeline places
 overlapping events in separate lanes. The minimum window size is 360 × 320 dp.
 The full-screen editor supports reminder offsets and repeat presets for new
-events. Desktop alarm delivery, changing existing series rules and OAuth
-remain future work. Use **Settings → Backup & restore** for iCalendar exports,
+events. Changing existing series rules and OAuth remain future work. Use **Settings → Backup & restore** for iCalendar exports,
 imports and scheduled backups. Do not use
 this build as the only copy of important calendar data without backups.
 
@@ -74,15 +73,22 @@ Run the desktop prototype:
 ./gradlew :desktop:run
 ```
 
-Open **Settings → Notifications → CalDAV account** to configure a
-server origin and optional HTTP Basic credentials. Passwords are stored using
-`secret-tool` in the desktop Secret Service, never in the app database. Use the
-adjacent sync control to trigger an immediate refresh; saving credentials or
-editing events also syncs automatically and notifies the Quickshell Notification
-Center over IPC. Collections marked writable by the server allow full two-way
-edits, while automated integration tests remain locked to
-`/collection-root/cresol/calendula-test/`. Unencrypted HTTP is permitted only for
-loopback servers; use HTTPS for remote CalDAV connections.
+Open **Calendars → account overflow menu → CalDAV account settings** (direct
+row if empty) to configure a server origin and optional HTTP Basic credentials. Passwords are stored using `secret-tool` in
+the desktop Secret Service, never in the app database. Use the adjacent sync
+control to trigger an immediate refresh; saving credentials or editing events
+also syncs automatically. Collections marked writable by the server allow full
+two-way edits, while automated integration tests remain locked to
+`/collection-root/cresol/calendula-test/`. Unencrypted HTTP is permitted only
+for loopback servers; use HTTPS for remote CalDAV connections.
+
+The **Notifications** settings page matches the Android screen: event
+reminders, timed and all-day defaults (including the all-day reminder time),
+per-calendar overrides, and snooze duration. Linux desktop reminders are sent
+through `org.freedesktop.Notifications`; snooze and other notification actions
+depend on what the running notification server supports. The app must be
+running to deliver reminders; opt-in **Reliable delivery** installs an XDG
+autostart entry that launches the app with `--background`.
 
 Choose **System (GTK)**, **Light**, or **Dark** in **Settings → Appearance**
 (`Ctrl+,` opens Settings). System mode follows the desktop portal or GNOME color preference,

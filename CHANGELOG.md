@@ -15,6 +15,14 @@ release process, so every entry lives under `[Unreleased]`.
   calendar and duration, per-calendar durations and timed reminders.
 - Configurable multi-day timeline (3 days by default) alongside Week and Day.
 - Isolated Android/Desktop screenshot and measurement harness in `scripts/parity`.
+- Notifications settings matching the Android screen: event reminders, timed
+  and all-day defaults (including all-day reminder time), per-calendar
+  overrides, snooze duration, and opt-in Reliable delivery via an XDG autostart
+  entry launching `--background`.
+- Linux reminder delivery through `org.freedesktop.Notifications`, with
+  notification actions subject to the running server's support; an app instance
+  must be running.
+- CalDAV account controls moved under **Calendars → CalDAV account settings**.
 
 ### Changed
 
@@ -51,9 +59,8 @@ release process, so every entry lives under `[Unreleased]`.
 - Desktop CalDAV sync across writable server collections (`CollectionOnly`
   write policy alongside `calendar-color` & privilege-set discovery), `lib-recur`
   recurrence expansion on calendar views, automatic 30s background sync +
-  immediate push on mutation, Quickshell Notification Center IPC refresh, and
-  single-instance UNIX domain socket CLI flags (`--date`, `--new`, `--event`,
-  `--sync`).
+  immediate push on mutation, and single-instance UNIX domain socket CLI flags
+  (`--date`, `--new`, `--event`, `--sync`).
 - Desktop sidebar integration for cached events, CalDAV discovery, event
   queueing, and automatic/manual sync.
 - Persisted System (GTK), Light, and Dark appearance modes; System follows Linux
@@ -141,6 +148,8 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Removed
 
+- Quickshell Notification Center IPC integration and its parity-harness `qs`
+  stub.
 - Debian installer packaging. The portable artifact is now a single-file
   AppImage for the dotfiles repository.
 - The GitHub remote, CI workflows, and release notes; the project is a single

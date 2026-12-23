@@ -45,10 +45,15 @@ enable `CalDavWritePolicy.CollectionOnly` for server collections whose
 integration tests remain locked to `CalDavWritePolicy.TestCollectionOnly`
 (accepting only the exact `/collection-root/cresol/calendula-test/` path on the
 configured origin). Endpoint and response URLs are constrained to that origin.
-The desktop provides account settings, periodic 30s and on-demand CalDAV sync,
-immediate mutation push, Quickshell Notification Center IPC refresh (`qs ipc`),
-and single-instance CLI routing (`--date`, `--new`, `--event`, `--sync`);
-cached events load at startup. The default origin is `http://127.0.0.1:5232`;
+The desktop provides account settings under **Calendars → account overflow
+menu → CalDAV account settings** (direct row if empty), configurable periodic
+and on-demand CalDAV sync, immediate mutation push,
+single-instance CLI routing (`--date`, `--new`, `--event`, `--sync`), and
+reminder notifications through the Linux `org.freedesktop.Notifications`
+service; cached events load at startup. Notification actions depend on the
+notification server, and reminders require a running app instance. Opt-in
+**Reliable delivery** installs an XDG autostart entry that launches the app with
+`--background`. The default origin is `http://127.0.0.1:5232`;
 `CALENDULA_CALDAV_URL` can provide an initial override. HTTP Basic credentials
 are sent only after a same-origin challenge. The server URL and username are
 stored in Java Preferences; the password is stored in the Linux Secret Service

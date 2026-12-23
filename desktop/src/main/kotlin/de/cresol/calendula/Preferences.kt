@@ -86,6 +86,10 @@ internal const val DEFAULT_AUTO_BACKUP_INTERVAL_MINUTES = 1_440L
 internal const val MAX_AUTO_BACKUP_INTERVAL_MINUTES = 525_600L
 internal const val MIN_EVENT_DURATION_MINUTES = 15
 internal const val MAX_EVENT_DURATION_MINUTES = 480
+internal const val DEFAULT_ALL_DAY_REMINDER_TIME_MINUTES = 540
+internal const val DEFAULT_SNOOZE_MINUTES = 10
+private const val MINUTES_PER_DAY = 1_440
+private const val NO_REMINDER_OVERRIDE = "none"
 
 private fun encodePerCalendarDurations(durations: Map<String, Int>): String =
     durations.entries
@@ -116,6 +120,60 @@ private fun decodePerCalendarDurations(raw: String?): Map<String, Int> =
             id to minutes
         }.toMap()
 
+private fun normalizeReminderMinutes(minutes: Iterable<Int>): List<Int> = minutes.filter { it >= 0 }.distinct().sorted()
+
+private fun encodeReminderList(minutes: Iterable<Int>): String {
+    val normalized = normalizeReminderMinutes(minutes)
+    return if (normalized.isEmpty()) {
+        NO_REMINDER_OVERRIDE
+    } else {
+        normalized.joinToString(",")
+    }
+}
+
+/** Parse a default list, migrating the original scalar (`30` or `-1` for none). */
+private fun decodeReminderList(raw: String?): List<Int> {
+    val value = raw?.trim().orEmpty()
+    if (value.isEmpty() || value.equals(NO_REMINDER_OVERRIDE, ignoreCase = true)) {
+        return emptyList()
+    }
+    return normalizeReminderMinutes(value.split(',').mapNotNull { it.trim().toIntOrNull() })
+}
+
+/** Parse one override value; null means malformed so the calendar inherits. */
+private fun decodeReminderOverrideList(raw: String): List<Int>? {
+    val value = raw.trim()
+    if (value.equals(NO_REMINDER_OVERRIDE, ignoreCase = true)) return emptyList()
+    val parsed = value.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it >= 0 }
+    return parsed.takeIf { it.isNotEmpty() }?.let(::normalizeReminderMinutes)
+}
+
+private fun encodeReminderOverrides(overrides: Map<String, List<Int>>): String =
+    overrides.entries
+        .filter { (id, _) -> id.isNotBlank() }
+        .sortedBy { it.key }
+        .joinToString("\n") { (id, minutes) ->
+            val encodedId = URLEncoder.encode(id, StandardCharsets.UTF_8)
+            "$encodedId=${encodeReminderList(minutes)}"
+        }
+
+private fun decodeReminderOverrides(raw: String?): Map<String, List<Int>> =
+    raw
+        .orEmpty()
+        .split('\n', ';')
+        .mapNotNull { line ->
+            val separator = line.indexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            val id =
+                runCatching {
+                    URLDecoder.decode(line.substring(0, separator).trim(), StandardCharsets.UTF_8)
+                }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val minutes =
+                decodeReminderOverrideList(line.substring(separator + 1))
+                    ?: return@mapNotNull null
+            id to minutes
+        }.toMap()
+
 /** App-wide time formatting, provided once from the user's preferences. */
 internal val LocalUse24HourFormat = compositionLocalOf { false }
 
@@ -127,6 +185,29 @@ internal val LocalAgendaRange = compositionLocalOf<AgendaRange> { AgendaRange.Mo
 
 /** Settings shared by calendar, event editor, and app chrome. */
 internal val LocalCalendulaPreferences = compositionLocalOf { CalendulaPreferences() }
+
+/**
+ * Resolve the default reminder lead time (in minutes) for a new event.
+ * A matching per-calendar entry wins; `null` there means explicitly no
+ * reminder, while an absent entry inherits the global default. All-day
+ * defaults use Calendula's Android day-scale convention (for example 1_440 is
+ * one day before, fired at [CalendulaPreferences.allDayReminderTimeMinutes]).
+ */
+internal fun CalendulaPreferences.reminderFor(
+    calendarId: String,
+    allDay: Boolean,
+): List<Int> {
+    val overrides =
+        if (allDay) perCalendarAllDayReminderOverride else perCalendarReminderOverride
+    val global = if (allDay) defaultAllDayReminder else defaultReminder
+    val resolved =
+        if (calendarId.isNotBlank() && overrides.containsKey(calendarId)) {
+            overrides.getValue(calendarId)
+        } else {
+            global
+        }
+    return normalizeReminderMinutes(resolved)
+}
 
 /** Current local time, refreshed by the app so completed-event options stay live. */
 internal val LocalCalendulaNow = compositionLocalOf { LocalDateTime.now() }
@@ -229,7 +310,13 @@ internal data class CalendulaPreferences(
     val agendaRangeBar: Boolean = true,
     val showLocation: Boolean = true,
     val showDescription: Boolean = true,
-    val defaultReminder: Int? = null,
+    val defaultReminder: List<Int> = emptyList(),
+    val remindersEnabled: Boolean = true,
+    val defaultAllDayReminder: List<Int> = emptyList(),
+    val allDayReminderTimeMinutes: Int = DEFAULT_ALL_DAY_REMINDER_TIME_MINUTES,
+    val snoozeMinutes: Int = DEFAULT_SNOOZE_MINUTES,
+    val perCalendarReminderOverride: Map<String, List<Int>> = emptyMap(),
+    val perCalendarAllDayReminderOverride: Map<String, List<Int>> = emptyMap(),
     val dimCompletedEvents: Boolean = false,
     val tapOpensEditor: Boolean = false,
     val pastEventDisplay: PastEventDisplay = PastEventDisplay.SHOW,
@@ -241,7 +328,6 @@ internal data class CalendulaPreferences(
     val defaultFormFields: Set<MoreFieldKind> = emptySet(),
     val agendaRange: AgendaRange = AgendaRange.Month,
     val autoSyncInterval: AutoSyncInterval = AutoSyncInterval.THIRTY_SECONDS,
-    val notifyQuickshell: Boolean = true,
     val monthDayPanelWidthDp: Float = 320f,
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null,
@@ -332,7 +418,29 @@ internal class DesktopPreferencesStore(
             agendaRangeBar = preferences.getBoolean(KEY_AGENDA_RANGE_BAR, defaults.agendaRangeBar),
             showLocation = preferences.getBoolean(KEY_LOCATION, defaults.showLocation),
             showDescription = preferences.getBoolean(KEY_DESCRIPTION, defaults.showDescription),
-            defaultReminder = preferences.getInt(KEY_DEFAULT_REMINDER, -1).takeIf { it >= 0 },
+            defaultReminder =
+                decodeReminderList(preferences.get(KEY_DEFAULT_REMINDER, null)),
+            remindersEnabled =
+                preferences.storedBoolean(
+                    KEY_REMINDERS_ENABLED,
+                    defaults.remindersEnabled,
+                ),
+            defaultAllDayReminder =
+                decodeReminderList(preferences.get(KEY_DEFAULT_ALL_DAY_REMINDER, null)),
+            allDayReminderTimeMinutes =
+                (
+                    preferences.storedInt(KEY_ALL_DAY_REMINDER_TIME_MINUTES)
+                        ?: defaults.allDayReminderTimeMinutes
+                ).coerceIn(0, MINUTES_PER_DAY - 1),
+            snoozeMinutes =
+                (preferences.storedInt(KEY_SNOOZE_MINUTES) ?: defaults.snoozeMinutes)
+                    .coerceAtLeast(1),
+            perCalendarReminderOverride =
+                decodeReminderOverrides(preferences.get(KEY_PER_CALENDAR_REMINDER_OVERRIDE, null)),
+            perCalendarAllDayReminderOverride =
+                decodeReminderOverrides(
+                    preferences.get(KEY_PER_CALENDAR_ALL_DAY_REMINDER_OVERRIDE, null),
+                ),
             showMonthStartTimes =
                 preferences.getBoolean(
                     KEY_SHOW_MONTH_START_TIMES,
@@ -396,11 +504,6 @@ internal class DesktopPreferencesStore(
                 enumValue(
                     preferences.get(KEY_AUTO_SYNC_INTERVAL, null),
                     defaults.autoSyncInterval,
-                ),
-            notifyQuickshell =
-                preferences.getBoolean(
-                    KEY_NOTIFY_QUICKSHELL,
-                    defaults.notifyQuickshell,
                 ),
             monthDayPanelWidthDp =
                 preferences
@@ -486,7 +589,33 @@ internal class DesktopPreferencesStore(
             preferences.putBoolean(KEY_AGENDA_RANGE_BAR, value.agendaRangeBar)
             preferences.putBoolean(KEY_LOCATION, value.showLocation)
             preferences.putBoolean(KEY_DESCRIPTION, value.showDescription)
-            preferences.putInt(KEY_DEFAULT_REMINDER, value.defaultReminder ?: -1)
+            preferences.put(KEY_DEFAULT_REMINDER, encodeReminderList(value.defaultReminder))
+            preferences.putBoolean(KEY_REMINDERS_ENABLED, value.remindersEnabled)
+            preferences.put(
+                KEY_DEFAULT_ALL_DAY_REMINDER,
+                encodeReminderList(value.defaultAllDayReminder),
+            )
+            preferences.putInt(
+                KEY_ALL_DAY_REMINDER_TIME_MINUTES,
+                value.allDayReminderTimeMinutes.coerceIn(0, MINUTES_PER_DAY - 1),
+            )
+            preferences.putInt(KEY_SNOOZE_MINUTES, value.snoozeMinutes.coerceAtLeast(1))
+            val encodedReminderOverrides = encodeReminderOverrides(value.perCalendarReminderOverride)
+            if (encodedReminderOverrides.isEmpty()) {
+                preferences.remove(KEY_PER_CALENDAR_REMINDER_OVERRIDE)
+            } else {
+                preferences.put(KEY_PER_CALENDAR_REMINDER_OVERRIDE, encodedReminderOverrides)
+            }
+            val encodedAllDayReminderOverrides =
+                encodeReminderOverrides(value.perCalendarAllDayReminderOverride)
+            if (encodedAllDayReminderOverrides.isEmpty()) {
+                preferences.remove(KEY_PER_CALENDAR_ALL_DAY_REMINDER_OVERRIDE)
+            } else {
+                preferences.put(
+                    KEY_PER_CALENDAR_ALL_DAY_REMINDER_OVERRIDE,
+                    encodedAllDayReminderOverrides,
+                )
+            }
             preferences.putBoolean(KEY_DIM_COMPLETED_EVENTS, value.dimCompletedEvents)
             preferences.putBoolean(KEY_TAP_OPENS_EDITOR, value.tapOpensEditor)
             preferences.put(KEY_PAST_EVENT_DISPLAY, value.pastEventDisplay.name)
@@ -507,7 +636,6 @@ internal class DesktopPreferencesStore(
             )
             preferences.put(KEY_AGENDA_RANGE, value.agendaRange.storageValue())
             preferences.put(KEY_AUTO_SYNC_INTERVAL, value.autoSyncInterval.name)
-            preferences.put(KEY_NOTIFY_QUICKSHELL, value.notifyQuickshell.toString())
             preferences.putFloat(
                 KEY_MONTH_DAY_PANEL_WIDTH_DP,
                 value.monthDayPanelWidthDp.coerceIn(240f, 520f),
@@ -546,6 +674,18 @@ internal class DesktopPreferencesStore(
             ?.let { runCatching { enumValueOf<T>(it) }.getOrNull() }
             ?: fallback
 
+    private fun Preferences.storedInt(key: String): Int? = runCatching { get(key, null)?.trim()?.toIntOrNull() }.getOrNull()
+
+    private fun Preferences.storedBoolean(
+        key: String,
+        fallback: Boolean,
+    ): Boolean =
+        when (runCatching { get(key, null)?.trim() }.getOrNull()?.lowercase(Locale.ROOT)) {
+            "true" -> true
+            "false" -> false
+            else -> fallback
+        }
+
     private companion object {
         const val MIN_MULTI_DAY_VIEW_DAYS = 2
         const val MAX_MULTI_DAY_VIEW_DAYS = 7
@@ -570,6 +710,13 @@ internal class DesktopPreferencesStore(
         const val KEY_LOCATION = "show-location"
         const val KEY_DESCRIPTION = "show-description"
         const val KEY_DEFAULT_REMINDER = "default-reminder-minutes"
+        const val KEY_REMINDERS_ENABLED = "reminders-enabled"
+        const val KEY_DEFAULT_ALL_DAY_REMINDER = "default-all-day-reminder-minutes"
+        const val KEY_ALL_DAY_REMINDER_TIME_MINUTES = "all-day-reminder-time-minutes"
+        const val KEY_SNOOZE_MINUTES = "snooze-minutes"
+        const val KEY_PER_CALENDAR_REMINDER_OVERRIDE = "per-calendar-reminder-override"
+        const val KEY_PER_CALENDAR_ALL_DAY_REMINDER_OVERRIDE =
+            "per-calendar-all-day-reminder-override"
         const val KEY_DIM_COMPLETED_EVENTS = "dim-completed-events"
         const val KEY_TAP_OPENS_EDITOR = "tap-opens-editor"
         const val KEY_PAST_EVENT_DISPLAY = "past-event-display"
@@ -582,7 +729,6 @@ internal class DesktopPreferencesStore(
         const val KEY_AGENDA_RANGE = "agenda-range"
         const val KEY_AGENDA_RANGE_DAYS = "agenda-range-days"
         const val KEY_AUTO_SYNC_INTERVAL = "auto-sync-interval"
-        const val KEY_NOTIFY_QUICKSHELL = "notify-quickshell"
         const val KEY_MONTH_DAY_PANEL_WIDTH_DP = "month-day-panel-width-dp"
         const val KEY_AUTO_BACKUP_ENABLED = "auto-backup-enabled"
         const val KEY_AUTO_BACKUP_FOLDER = "auto-backup-folder"
