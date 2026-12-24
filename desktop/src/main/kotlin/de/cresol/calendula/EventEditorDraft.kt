@@ -6,11 +6,13 @@ import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
 import de.cresol.calendula.core.domain.EventVisibility
+import de.cresol.calendula.core.domain.parseSimpleRecurrence
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 internal enum class EventTimeKind {
     ZONED,
@@ -32,6 +34,25 @@ internal fun EventEditorDraft.selectCalendar(
     if (end != start.plusMinutes(preferences.durationFor(calendarId))) return changed
     val adjusted = start.plusMinutes(preferences.durationFor(calendar))
     return changed.copy(endDate = adjusted.toLocalDate().toString(), endTime = adjusted.toLocalTime().toString())
+}
+
+/** Applies a new recurrence rule, moving the start onto a monthly weekday position. */
+internal fun EventEditorDraft.applyRecurrenceRule(
+    rule: String?,
+    zone: ZoneId = ZoneId.systemDefault(),
+): EventEditorDraft {
+    val previous = recurrenceRule?.let { runCatching { parseSimpleRecurrence(it, zone) }.getOrNull() }?.monthlyWeekday
+    val next = rule?.let { runCatching { parseSimpleRecurrence(it, zone) }.getOrNull() }?.monthlyWeekday
+    val updated = copy(recurrenceRule = rule)
+    if (next == null || next == previous) return updated
+    val start = runCatching { LocalDate.parse(startDate.trim()) }.getOrNull() ?: return updated
+    val delta = ChronoUnit.DAYS.between(start, next.firstOnOrAfter(start))
+    if (delta == 0L) return updated
+    val end = runCatching { LocalDate.parse(endDate.trim()) }.getOrNull()
+    return updated.copy(
+        startDate = start.plusDays(delta).toString(),
+        endDate = end?.plusDays(delta)?.toString() ?: endDate,
+    )
 }
 
 /**

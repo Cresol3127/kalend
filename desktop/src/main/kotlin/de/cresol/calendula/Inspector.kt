@@ -124,6 +124,7 @@ private enum class EditorSubScreen {
     TimeZonePicker,
     ColorPicker,
     GuestsEditor,
+    RecurrencePicker,
 }
 
 internal enum class MoreFieldKind(
@@ -141,20 +142,6 @@ internal enum class MoreFieldKind(
     COLOR("Color", Icons.Default.Palette),
     GUESTS("Guests", Icons.Default.Group),
 }
-
-private data class RecurrenceOption(
-    val label: String,
-    val rule: String?,
-)
-
-private val recurrenceOptions =
-    listOf(
-        RecurrenceOption("Does not repeat", null),
-        RecurrenceOption("Every day", "FREQ=DAILY"),
-        RecurrenceOption("Every week", "FREQ=WEEKLY"),
-        RecurrenceOption("Every month", "FREQ=MONTHLY"),
-        RecurrenceOption("Every year", "FREQ=YEARLY"),
-    )
 
 private val reminderPresetMinutes = listOf(0, 5, 10, 15, 30, 60, 120, 1440)
 
@@ -180,6 +167,7 @@ internal fun Inspector(
 ) {
     val scope = rememberCoroutineScope()
     val preferences = LocalCalendulaPreferences.current
+    val formatLocale = LocalFormatLocale.current
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -615,6 +603,19 @@ internal fun Inspector(
                                     onChange = { draft = draft.copy(guests = it) },
                                 )
 
+                            EditorSubScreen.RecurrencePicker ->
+                                RecurrencePickerPane(
+                                    currentRule = draft.recurrenceRule,
+                                    startDate =
+                                        runCatching { LocalDate.parse(draft.startDate.trim()) }
+                                            .getOrDefault(LocalDate.now()),
+                                    onSelect = { rule ->
+                                        draft = draft.applyRecurrenceRule(rule)
+                                        subScreen = EditorSubScreen.Form
+                                    },
+                                    onDismiss = { subScreen = EditorSubScreen.Form },
+                                )
+
                             EditorSubScreen.Form -> Unit
                         }
                     } else {
@@ -923,14 +924,17 @@ internal fun Inspector(
                                                 )
                                             }
                                             if (MoreFieldKind.RECURRENCE in revealedFields || !draft.recurrenceRule.isNullOrBlank()) {
-                                                EditorChoice(
+                                                EditorFieldSummaryCard(
                                                     icon = Icons.Default.Repeat,
                                                     title = "Recurrence",
-                                                    value = formatRecurrenceLabel(draft.recurrenceRule),
+                                                    value =
+                                                        describeRecurrence(
+                                                            draft.recurrenceRule,
+                                                            formatLocale,
+                                                            ZoneId.systemDefault(),
+                                                        ),
                                                     enabled = !saving && recurrenceEditable && scheduleEditable,
-                                                    options = recurrenceOptions.map { it.rule to it.label },
-                                                    selected = { it == draft.recurrenceRule },
-                                                    onSelect = { draft = draft.copy(recurrenceRule = it) },
+                                                    onClick = { subScreen = EditorSubScreen.RecurrencePicker },
                                                 )
                                             }
                                             if (MoreFieldKind.AVAILABILITY in revealedFields || draft.availability != null) {
@@ -1177,7 +1181,12 @@ internal fun Inspector(
                                                 GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
                                                     DetailInfoRow(
                                                         icon = Icons.Default.Repeat,
-                                                        title = formatRecurrenceLabel(domain.recurrenceRule),
+                                                        title =
+                                                            describeRecurrence(
+                                                                domain.recurrenceRule,
+                                                                formatLocale,
+                                                                ZoneId.systemDefault(),
+                                                            ),
                                                     )
                                                 }
                                             }
@@ -1529,6 +1538,7 @@ private fun subScreenTitle(subScreen: EditorSubScreen): String =
         EditorSubScreen.TimeZonePicker -> "Time zone"
         EditorSubScreen.ColorPicker -> "Color"
         EditorSubScreen.GuestsEditor -> "Guests"
+        EditorSubScreen.RecurrencePicker -> "Recurrence"
     }
 
 /** Overflow menu for a saved event: duplicate, share, delete. */
@@ -1957,6 +1967,7 @@ private fun EditorMoreFieldsMenuPane(
     onSelectField: (MoreFieldKind) -> Unit,
 ) {
     val preferences = LocalCalendulaPreferences.current
+    val formatLocale = LocalFormatLocale.current
     val fields =
         MoreFieldKind.entries
             .filterNot {
@@ -1990,7 +2001,9 @@ private fun EditorMoreFieldsMenuPane(
                             MoreFieldKind.REMINDERS ->
                                 formatReminderSummary(draft.reminderMinutes).takeIf(String::isNotBlank)
                             MoreFieldKind.RECURRENCE ->
-                                draft.recurrenceRule?.let(::formatRecurrenceLabel)
+                                draft.recurrenceRule?.let {
+                                    describeRecurrence(it, formatLocale, ZoneId.systemDefault())
+                                }
                             MoreFieldKind.AVAILABILITY -> draft.availability?.label
                             MoreFieldKind.STATUS -> draft.status?.label
                             MoreFieldKind.VISIBILITY -> draft.visibility?.label
@@ -2367,23 +2380,4 @@ internal fun formatReminderSummary(minutesList: List<Int>): String =
         .sorted()
         .joinToString(", ") { formatReminderLeadTime(it) }
 
-internal fun formatRecurrenceLabel(rule: String?): String {
-    if (rule.isNullOrBlank()) return "Does not repeat"
-    val counted = Regex("FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY);COUNT=([0-9]+)").matchEntire(rule)
-    if (counted != null) {
-        val unit =
-            counted.groupValues[1]
-                .lowercase()
-                .removeSuffix("ly")
-                .replace("dai", "day")
-        val count = counted.groupValues[2]
-        return "Every $unit, $count " + if (count == "1") "time" else "times"
-    }
-    return when {
-        rule == "FREQ=DAILY" -> "Daily"
-        rule == "FREQ=WEEKLY" -> "Weekly"
-        rule == "FREQ=MONTHLY" -> "Monthly"
-        rule == "FREQ=YEARLY" -> "Yearly"
-        else -> rule
-    }
-}
+internal fun formatRecurrenceLabel(rule: String?): String = describeRecurrence(rule, java.util.Locale.getDefault())

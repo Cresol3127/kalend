@@ -243,6 +243,33 @@ class EventEditorDraftTest {
         )
     }
 
+    @Test
+    fun `choosing a monthly weekday rule moves the start onto its first matching day`() {
+        val draft =
+            EventEditorDraft.from(sampleEvent()).copy(
+                startDate = "2026-11-18",
+                endDate = "2026-11-18",
+                recurrenceRule = null,
+            )
+
+        val aligned =
+            draft.applyRecurrenceRule(
+                "FREQ=MONTHLY;BYDAY=2TU",
+                ZoneId.of("Europe/Berlin"),
+            )
+
+        assertEquals("2026-12-08", aligned.startDate)
+        assertEquals("2026-12-08", aligned.endDate)
+        assertEquals("FREQ=MONTHLY;BYDAY=2TU", aligned.recurrenceRule)
+        assertEquals(
+            aligned,
+            aligned.applyRecurrenceRule(
+                "FREQ=MONTHLY;BYDAY=2TU",
+                ZoneId.of("Europe/Berlin"),
+            ),
+        )
+    }
+
     private fun sampleEvent() =
         CalendarEvent(
             uid = "meeting@example.test",

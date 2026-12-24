@@ -44,6 +44,11 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Custom repeat rules in the event editor: choose a preset or build a custom
+  daily/weekly/monthly/yearly rule with interval, weekday picks, monthly
+  weekday position and never/date/count end conditions, with localized
+  descriptions and next-occurrence previews. Rules with parts the picker
+  cannot model remain intact unless replaced.
 - Settings hub with a two-pane layout on wide screens, collapsing headings,
   separate heading and body fonts, and inline preference menus.
 - Backup & restore for iCalendar import, export and automatic backups.

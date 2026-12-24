@@ -98,7 +98,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/common/TimelineScale.kt` | `desktop/.../Preferences.kt` | different | Hour height presets exist. |
 | `ui/common/EventSelectionHost.kt` | `desktop/.../SearchScreen.kt` | different | Search selection exists; timeline selection missing. |
 | `ui/common/EventTemplateUi.kt` | — | missing | Event templates missing. |
-| `ui/common/RecurrenceText.kt` | `desktop/.../Inspector.kt` | different | Only preset labels shown, no detailed rule formatting. |
+| `ui/common/RecurrenceText.kt` | `desktop/.../RecurrenceText.kt` | same | Localized rule descriptions (interval, weekdays, monthly position, UNTIL/COUNT) and next-occurrence previews; custom rules outside the simple shape are described generically. |
 | `ui/common/ReminderFormatting.kt` | `desktop/.../EditorReminder.kt` | different | Reminder labels approximated. |
 | `ui/common/FixedTimeReminderUi.kt` | — | missing | Fixed-time reminders missing. |
 | `ui/common/PastEvents.kt` | `desktop/.../Agenda.kt` | different | Past-event display incomplete. |
@@ -144,8 +144,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Event deleted elsewhere prompt | `DesktopCalendarSession.kt` | different | Saving after the event disappeared elsewhere throws an error; no dedicated dialog. |
 | Unsaved changes discard/keep/save | `Inspector.kt` | different | Dialog exists with approximate wording. |
 | Apply default reminder to imported event | — | missing | Import does not prompt. |
-| Recurrence picker (presets + custom) | `Inspector.kt` | different | Only five fixed presets; custom interval/weekdays/end missing. |
-| Recurrence end condition and monthly position | — | missing | Missing. |
+| Recurrence picker (presets + custom) | `desktop/.../RecurrencePicker.kt`, `Inspector.kt` | same | Two-step picker: presets or Custom with interval, weekday toggles, monthly weekday position, and never/date/count end conditions. |
+| Recurrence end condition and monthly position | `core/.../SimpleRecurrence.kt`, `RecurrencePicker.kt` | same | Never/Until/Count, BYDAY weekday sets, and monthly ordinal weekday; new monthly positions realign the start date. |
 | Time zone picker search/recent | `Inspector.kt` | different | Basic picker only. |
 | Guest editor add/remove/required/optional | `Inspector.kt` | different | Guests editable; response status and roles partial. |
 | Invitation response (accept/maybe/decline + scope) | — | missing | Missing. |
@@ -211,9 +211,9 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 
 | Upstream feature | Desktop file | Status | Notes |
 | --- | --- | --- | --- |
-| Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | different | Window cap and EXDATE/override expansion work; custom rule authoring still differs. |
-| Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | different | Deleting an override or one occurrence preserves the series and unmodelled data; scoped edit dialogs/choices still missing. |
-| Custom repeat rules | `Inspector.kt` | missing | Picker cannot author custom rules; unmodelled rules preserved on unrelated edits. |
+| Recurrence expansion (`domain/RecurrenceOccurrences.kt`, `Recurrence.kt`) | `core/.../RecurrenceExpander.kt` | same | Window-capped expansion honours EXDATE/overrides; simple-rule parsing/rendering and picker previews match. |
+| Scoped recurring writes (`RecurrenceRealign.kt`) | `DesktopCalendarSession.kt` | same | Occurrence overrides, following-series splits, whole-series shifts, deletes and timeline drag scope prompts are implemented; unmodelled data is preserved. |
+| Custom repeat rules | `core/.../SimpleRecurrence.kt`, `RecurrencePicker.kt` | same | Presets and custom interval/weekday/monthly-position/end rules can be authored; unmodelled rules are preserved on unrelated edits and shown as Custom. |
 | Move event | `DesktopCalendarSession.kt` | different | Writes the recurrence set with preserved overrides/unmodelled data before deleting the source; failure keeps source. Scoped move UI choices missing. |
 | Resize/move occurrence scopes | `TimelineDrag.kt` | missing | Recurring drag blocked. |
 | ICS import/export | `CalendarBackup.kt`, `core/.../IcalendarCodec.kt` | different | Preserves unknown data on updates; upstream parser handles more warnings/dedup. |
