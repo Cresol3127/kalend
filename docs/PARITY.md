@@ -34,7 +34,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/week/ColumnGeometry.kt` | `desktop/.../TimedEventPlacement.kt` | different | Column overlap geometry implemented separately. |
 | `ui/week/DayCountPinch.kt` | — | missing | Multi-day pinch count; desktop has setting only. |
 | `ui/week/WeekPaging.kt` | `desktop/.../WeekDay.kt` | missing | Swipe/trackpad paging missing. |
-| `ui/week/TimelineActions.kt` | `desktop/.../TimelineDrag.kt` | different | Drag-to-move/resize exists; scoped recurring moves blocked. |
+| `ui/week/TimelineActions.kt` | `desktop/.../TimelineDrag.kt` | different | Drag-to-move/resize exists, including scoped recurring reschedules via a scope prompt. |
 | `ui/week/WeekViewPreview.kt` | — | missing | Preview not ported. |
 | `ui/agenda/AgendaScreen.kt` | `desktop/.../Agenda.kt` | different | Forward multi-day agenda implemented. |
 | `ui/agenda/AgendaRange.kt` | `desktop/.../AgendaRange.kt` | same | Range model matches upstream values. |
@@ -44,7 +44,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/detail/InvitationResponseCard.kt` | — | missing | Guest accept/maybe/decline response UI missing. |
 | `ui/detail/PhoneLinks.kt` | — | missing | Phone links in description not detected. |
 | `ui/detail/WebLinks.kt` | `desktop/.../Inspector.kt` | different | Web links partially handled. |
-| `ui/edit/EventEditScreen.kt` | `desktop/.../Inspector.kt` | different | Editor is full-screen; scope dialog and conflict/gone dialogs missing. |
+| `ui/edit/EventEditScreen.kt` | `desktop/.../Inspector.kt` | different | Editor is full-screen; scoped recurring save and conflict dialogs present; dedicated deleted-gone dialog missing. |
 | `ui/edit/WhenCard.kt` | `desktop/.../Inspector.kt` | different | Schedule card approximated. |
 | `ui/search/SearchScreen.kt` | `desktop/.../SearchScreen.kt` | different | Search with selection; no batch delete with partial results UI. |
 | `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | CalDAV calendars listed; local calendars missing. |
@@ -90,8 +90,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/common/CalendarDatePickerDialog.kt` | `desktop/.../Inspector.kt` | different | Desktop date pickers used. |
 | `ui/common/TimePickerAlert.kt` | `desktop/.../Inspector.kt` | different | Time picker implementation differs. |
 | `ui/common/TimeZonePicker.kt` | `desktop/.../Inspector.kt` | different | Time zone field exists; search/catalog parity partial. |
-| `ui/common/RecurringScopeDialog.kt` | — | missing | Scoped edit/delete/move dialog missing. |
-| `ui/common/EventMoveHost.kt` | `desktop/.../TimelineDrag.kt` | different | Cross-calendar move on save; scoped drag missing. |
+| `ui/common/RecurringScopeDialog.kt` | `desktop/.../Inspector.kt` | different | Scope dialog used for edit, move and delete; wording/option cards approximated. |
+| `ui/common/EventMoveHost.kt` | `desktop/.../TimelineDrag.kt`, `Main.kt` | different | Cross-calendar move on save; timeline drag supports this/following/series scope prompts. Month drag still missing. |
 | `ui/common/EventDrag.kt` | `desktop/.../TimelineDrag.kt`, `Month.kt` | different | Timeline drag exists; Month drag missing. |
 | `ui/common/TimelineZoom.kt` | — | missing | Pinch/Ctrl+scroll zoom missing. |
 | `ui/common/TimelineHours.kt` | — | missing | Visible-hours range setting missing. |
@@ -137,9 +137,9 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 
 | Upstream item | Desktop file | Status | Notes |
 | --- | --- | --- | --- |
-| Delete event confirmation | `Inspector.kt` | different | Single confirmation; no recurring scope options. |
-| Delete recurring event (occurrence/following/series) | `DesktopCalendarSession.kt` | different | Session can exclude one occurrence; UI scope dialog missing. |
-| Edit recurring event scope (occurrence/following/series) | — | missing | Recurrence editing blocked in editor/session. |
+| Delete event confirmation | `Inspector.kt` | different | Single confirmation for non-recurring events; recurring events offer occurrence/following/series scope choices. |
+| Delete recurring event (occurrence/following/series) | `DesktopCalendarSession.kt`, `Inspector.kt` | same | Single occurrence adds EXDATE, following truncates with UNTIL, series deletes resource; later overrides and unmodelled data preserved by codec. |
+| Edit recurring event scope (occurrence/following/series) | `DesktopCalendarSession.kt`, `Inspector.kt`, `Main.kt` | different | Occurrence override, following-series split and whole-series shift implemented and prompted; split uses a new series UID on desktop. |
 | Save conflict prompt (changed elsewhere / save mine / discard mine) | `Main.kt`, `DesktopCalendarSession.kt` | same | Conflicted entries show a dialog; keeping mine merges only locally edited fields onto the latest server ETag; discard drops the local change. |
 | Event deleted elsewhere prompt | `DesktopCalendarSession.kt` | different | Saving after the event disappeared elsewhere throws an error; no dedicated dialog. |
 | Unsaved changes discard/keep/save | `Inspector.kt` | different | Dialog exists with approximate wording. |

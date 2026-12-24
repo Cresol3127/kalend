@@ -27,6 +27,7 @@ import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
 import de.cresol.calendula.core.domain.EventVisibility
+import de.cresol.calendula.core.domain.RecurrenceRuleEditing
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -164,39 +165,36 @@ class IcalendarCodec {
                 component.uid?.value == event.uid &&
                     component.toDomain(calendar, event.calendarId, event.etag).recurrenceId == event.recurrenceId
             }
-        require(matches.size == 1) {
-            "Expected exactly one VEVENT matching UID and RECURRENCE-ID."
+        require(matches.size <= 1) {
+            "Expected at most one VEVENT matching UID and RECURRENCE-ID."
         }
-        val component = matches.single()
-
-        component.dateStart?.let { removeTimezone(calendar, it) }
-        component.dateEnd?.let { removeTimezone(calendar, it) }
-        component.removeProperties(DurationProperty::class.java)
-
-        when (val schedule = event.schedule) {
-            is EventSchedule.AllDay -> {
-                component.dateStart = DateStart(schedule.startDate.toICalDate())
-                component.dateEnd = DateEnd(schedule.endDateExclusive.toICalDate())
+        val component =
+            if (matches.size == 1) {
+                matches.single()
+            } else {
+                require(event.recurrenceId != null) {
+                    "Expected exactly one VEVENT matching UID and RECURRENCE-ID."
+                }
+                require(
+                    calendar.events.any { candidate ->
+                        candidate.uid?.value == event.uid && candidate.recurrenceId == null
+                    },
+                ) {
+                    "A RECURRENCE-ID override needs a matching master VEVENT."
+                }
+                buildEventComponent(calendar, event.copy(recurrenceRule = null)).also { added ->
+                    calendar.addEvent(added)
+                }
+            }
+        val previousRecurrenceRule = component.recurrenceRule?.toRfc5545Value()
+        val previousSchedule =
+            if (event.recurrenceId == null && matches.size == 1) {
+                runCatching { component.toDomain(calendar, event.calendarId, null).schedule }.getOrNull()
+            } else {
+                null
             }
 
-            is EventSchedule.Floating -> {
-                val start = DateStart(schedule.start.toICalDate())
-                val end = DateEnd(schedule.end.toICalDate())
-                component.dateStart = start
-                component.dateEnd = end
-                calendar.timezoneInfo.setFloating(start, true)
-                calendar.timezoneInfo.setFloating(end, true)
-            }
-
-            is EventSchedule.Timed -> {
-                val start = DateStart(schedule.start.toDate())
-                val end = DateEnd(schedule.end.toDate())
-                component.dateStart = start
-                component.dateEnd = end
-                setTimezone(calendar, start, schedule.start.zone)
-                setTimezone(calendar, end, schedule.end.zone)
-            }
-        }
+        writeSchedule(calendar, component, event.schedule)
 
         component.setSummary(event.title)
         component.setDescription(event.description.takeIf(String::isNotEmpty))
@@ -206,6 +204,60 @@ class IcalendarCodec {
         component.removeProperties(RecurrenceRule::class.java)
         event.recurrenceRule?.let { rule ->
             component.recurrenceRule = parseRecurrenceRule(rule)
+        }
+        val scheduleDelta =
+            if (event.recurrenceId == null &&
+                previousSchedule != null &&
+                previousSchedule::class == event.schedule::class
+            ) {
+                RecurrenceRuleEditing.scheduleShift(previousSchedule, event.schedule)
+            } else {
+                null
+            }
+        val shiftedOverrideIds = java.util.IdentityHashMap<VEvent, EventDateTime>()
+        if (
+            event.recurrenceId == null &&
+            scheduleDelta != null &&
+            (scheduleDelta.first != 0L || scheduleDelta.second != 0L)
+        ) {
+            val (days, seconds) = scheduleDelta
+            calendar.events
+                .filter { candidate ->
+                    candidate.uid?.value == event.uid &&
+                        candidate.recurrenceId != null &&
+                        candidate !== component
+                }.forEach { candidate ->
+                    val override = candidate.toDomain(calendar, event.calendarId, null)
+                    override.recurrenceId?.let { recurrenceId ->
+                        val shifted = RecurrenceRuleEditing.shiftOccurrence(recurrenceId, days, seconds)
+                        shiftedOverrideIds[candidate] = shifted
+                        candidate.recurrenceId?.let { removeTimezone(calendar, it) }
+                        val property = RecurrenceId(shifted.toICalDate())
+                        candidate.recurrenceId = property
+                        configureTimezone(calendar, property, shifted)
+                    }
+                    writeSchedule(
+                        calendar,
+                        candidate,
+                        RecurrenceRuleEditing.shiftSchedule(override.schedule, days, seconds),
+                    )
+                }
+        }
+        if (event.recurrenceId == null && (previousRecurrenceRule != event.recurrenceRule || scheduleDelta != null)) {
+            if (event.recurrenceRule == null) {
+                calendar.events.removeAll { candidate ->
+                    candidate.uid?.value == event.uid && candidate.recurrenceId != null
+                }
+            } else {
+                calendar.events.removeAll { candidate ->
+                    val recurrenceProperty = candidate.recurrenceId ?: return@removeAll false
+                    val recurrenceId =
+                        shiftedOverrideIds[candidate]
+                            ?: recurrenceProperty.value.toDomainDateTime(calendar, recurrenceProperty)
+                    candidate.uid?.value == event.uid &&
+                        !RecurrenceRuleEditing.matchesRule(event, recurrenceId)
+                }
+            }
         }
 
         component.exceptionDates.forEach { removeTimezone(calendar, it) }
@@ -230,6 +282,41 @@ class IcalendarCodec {
         writeOptionalFields(component, event, preserveUnchanged = true)
 
         return calendar.write()
+    }
+
+    private fun writeSchedule(
+        calendar: ICalendar,
+        component: VEvent,
+        schedule: EventSchedule,
+    ) {
+        component.dateStart?.let { removeTimezone(calendar, it) }
+        component.dateEnd?.let { removeTimezone(calendar, it) }
+        component.removeProperties(DurationProperty::class.java)
+
+        when (schedule) {
+            is EventSchedule.AllDay -> {
+                component.dateStart = DateStart(schedule.startDate.toICalDate())
+                component.dateEnd = DateEnd(schedule.endDateExclusive.toICalDate())
+            }
+
+            is EventSchedule.Floating -> {
+                val start = DateStart(schedule.start.toICalDate())
+                val end = DateEnd(schedule.end.toICalDate())
+                component.dateStart = start
+                component.dateEnd = end
+                calendar.timezoneInfo.setFloating(start, true)
+                calendar.timezoneInfo.setFloating(end, true)
+            }
+
+            is EventSchedule.Timed -> {
+                val start = DateStart(schedule.start.toDate())
+                val end = DateEnd(schedule.end.toDate())
+                component.dateStart = start
+                component.dateEnd = end
+                setTimezone(calendar, start, schedule.start.zone)
+                setTimezone(calendar, end, schedule.end.zone)
+            }
+        }
     }
 
     /**

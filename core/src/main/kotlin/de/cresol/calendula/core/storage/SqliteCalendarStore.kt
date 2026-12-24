@@ -4,6 +4,7 @@ import de.cresol.calendula.core.caldav.CalDavCalendar
 import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
+import de.cresol.calendula.core.domain.RecurrenceRuleEditing
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.ical.IcalendarFormatException
 import okhttp3.HttpUrl
@@ -288,14 +289,27 @@ class SqliteCalendarStore(
             }
         }
         // A pending master update that adds EXDATEs also hides any cached
-        // override for those excluded occurrences.
+        // override for those excluded occurrences, and an edited recurrence
+        // rule hides overrides the rule no longer generates.
         pendingEntries.forEach { entry ->
             val command = entry.command as? OutboxCommand.Update ?: return@forEach
             val master = command.event
-            if (master.recurrenceId != null || master.exceptionDates.isEmpty()) return@forEach
-            val excludedKeys = master.exceptionDates.map { recurrenceKey(it) }.toSet()
-            visibleEvents.keys.removeAll { key ->
-                key.first == master.uid && key.second in excludedKeys
+            if (master.recurrenceId != null) return@forEach
+            if (master.exceptionDates.isNotEmpty()) {
+                val excludedKeys = master.exceptionDates.map { recurrenceKey(it) }.toSet()
+                visibleEvents.keys.removeAll { key ->
+                    key.first == master.uid && key.second in excludedKeys
+                }
+            }
+            visibleEvents.entries.removeAll { (key, event) ->
+                val recurrenceId = event.recurrenceId
+                key.first == master.uid &&
+                    key.second.isNotEmpty() &&
+                    recurrenceId != null &&
+                    (
+                        master.recurrenceRule == null ||
+                            !RecurrenceRuleEditing.matchesRule(master, recurrenceId)
+                    )
             }
         }
         return visibleEvents.values.sortedWith(

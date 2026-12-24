@@ -70,6 +70,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -108,6 +109,7 @@ import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
 import de.cresol.calendula.core.domain.EventVisibility
+import de.cresol.calendula.core.domain.RecurrenceEditScope
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
@@ -167,8 +169,8 @@ internal fun Inspector(
     event: CalendarEntry?,
     calendars: List<CalendarItem>,
     onClose: () -> Unit,
-    onSave: suspend (original: CalendarEntry, updated: CalendarEntry) -> Unit,
-    onDelete: suspend (String) -> Unit,
+    onSave: suspend (original: CalendarEntry, updated: CalendarEntry, scope: RecurrenceEditScope) -> Unit,
+    onDelete: suspend (String, RecurrenceEditScope) -> Unit,
     modifier: Modifier = Modifier,
     startEditing: Boolean = false,
     onDuplicate: ((String) -> Unit)? = null,
@@ -194,16 +196,12 @@ internal fun Inspector(
                     event.domainEvent == null ||
                     calendar?.mutable == true &&
                     (event.domainEvent.etag != null || event.isPendingCreate)
-            val scheduleEditable =
-                event.domainEvent?.let { domainEvent ->
-                    domainEvent.recurrenceRule == null &&
-                        domainEvent.recurrenceId == null &&
-                        domainEvent.exceptionDates.isEmpty()
-                } ?: true
+            val scheduleEditable = canEdit
             // Saved events can also be moved to another writable calendar;
             // pushEvent() re-files them on save.
             val calendarEditable = calendars.any { it.mutable }
-            val recurrenceEditable = event.isUnsavedDraft
+            val recurrenceEditable = canEdit
+            val recurringEvent = event.isRecurringEntry()
             var editing by remember(event.id, startEditing) {
                 mutableStateOf(event.isUnsavedDraft || (startEditing && canEdit))
             }
@@ -234,6 +232,8 @@ internal fun Inspector(
             var saving by remember(event.id) { mutableStateOf(false) }
             var saveError by remember(event.id) { mutableStateOf<String?>(null) }
             var confirmDeleteEvent by remember(event.id) { mutableStateOf(false) }
+            var deleteScope by remember(event.id) { mutableStateOf(RecurrenceEditScope.THIS_OCCURRENCE) }
+            var pendingRecurringEdit by remember(event.id) { mutableStateOf<CalendarEntry?>(null) }
             var eventActionsOpen by remember(event.id) { mutableStateOf(false) }
             LaunchedEffect(event.id, editing, preferences.autofocusEventTitle) {
                 if (event.isUnsavedDraft && editing && preferences.autofocusEventTitle) {
@@ -296,6 +296,27 @@ internal fun Inspector(
                 }
             }
 
+            fun launchSave(
+                original: CalendarEntry,
+                updated: CalendarEntry,
+                chosenScope: RecurrenceEditScope,
+            ) {
+                scope.launch {
+                    saving = true
+                    saveError = null
+                    try {
+                        onSave(original, updated, chosenScope)
+                        editing = false
+                        editingBase = null
+                        subScreen = EditorSubScreen.Form
+                    } catch (failure: Exception) {
+                        saveError = failure.message?.take(140) ?: "Could not save this event."
+                    } finally {
+                        saving = false
+                    }
+                }
+            }
+
             fun saveDraft() {
                 if (saving || draftError != null) return
                 val original = editingBase ?: event
@@ -324,20 +345,11 @@ internal fun Inspector(
                     subScreen = EditorSubScreen.Form
                     return
                 }
-                scope.launch {
-                    saving = true
-                    saveError = null
-                    try {
-                        onSave(original, updated)
-                        editing = false
-                        editingBase = null
-                        subScreen = EditorSubScreen.Form
-                    } catch (failure: Exception) {
-                        saveError = failure.message?.take(140) ?: "Could not save this event."
-                    } finally {
-                        saving = false
-                    }
+                if (recurringEvent && updated.calendarId == original.calendarId) {
+                    pendingRecurringEdit = updated
+                    return
                 }
+                launchSave(original, updated, RecurrenceEditScope.ENTIRE_SERIES)
             }
 
             val handleCtrlEnterSave by rememberUpdatedState {
@@ -757,16 +769,6 @@ internal fun Inspector(
                                                             modifier = Modifier.padding(start = 40.dp, top = 2.dp),
                                                         )
                                                     }
-                                                }
-                                                if (!scheduleEditable) {
-                                                    Spacer(Modifier.height(6.dp))
-                                                    Text(
-                                                        "This recurring event’s schedule is preserved. " +
-                                                            "Recurrence editing is not available yet.",
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MutedInk,
-                                                        modifier = Modifier.padding(start = 40.dp),
-                                                    )
                                                 }
                                                 scheduleError?.let { message ->
                                                     Spacer(Modifier.height(6.dp))
@@ -1342,19 +1344,60 @@ internal fun Inspector(
                 )
             }
 
+            pendingRecurringEdit?.let { updated ->
+                RegisterOverlayDismiss(true) { if (!saving) pendingRecurringEdit = null }
+                RecurringScopeDialog(
+                    title = "Edit recurring event",
+                    onSelect = { chosen ->
+                        pendingRecurringEdit = null
+                        launchSave(editingBase ?: event, updated, chosen)
+                    },
+                    onDismiss = { if (!saving) pendingRecurringEdit = null },
+                )
+            }
+
             if (confirmDeleteEvent) {
                 RegisterOverlayDismiss(true) { if (!saving) confirmDeleteEvent = false }
                 AlertDialog(
                     onDismissRequest = { if (!saving) confirmDeleteEvent = false },
-                    title = { Text(if (event.isUnsavedDraft) "Delete this draft?" else "Delete event?") },
-                    text = {
+                    title = {
                         Text(
-                            if (event.isUnsavedDraft) {
-                                "This new event has not been saved."
-                            } else {
-                                "The event is removed from your calendar and from every device it syncs to."
+                            when {
+                                event.isUnsavedDraft -> "Delete this draft?"
+                                recurringEvent -> "Delete recurring event"
+                                else -> "Delete event?"
                             },
                         )
+                    },
+                    text = {
+                        if (recurringEvent) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Choose which events to delete.")
+                                DeleteScopeRow(
+                                    label = "Only this event",
+                                    selected = deleteScope == RecurrenceEditScope.THIS_OCCURRENCE,
+                                    onClick = { deleteScope = RecurrenceEditScope.THIS_OCCURRENCE },
+                                )
+                                DeleteScopeRow(
+                                    label = "This and all following events",
+                                    selected = deleteScope == RecurrenceEditScope.THIS_AND_FOLLOWING,
+                                    onClick = { deleteScope = RecurrenceEditScope.THIS_AND_FOLLOWING },
+                                )
+                                DeleteScopeRow(
+                                    label = "All events in the series",
+                                    selected = deleteScope == RecurrenceEditScope.ENTIRE_SERIES,
+                                    onClick = { deleteScope = RecurrenceEditScope.ENTIRE_SERIES },
+                                )
+                            }
+                        } else {
+                            Text(
+                                if (event.isUnsavedDraft) {
+                                    "This new event has not been saved."
+                                } else {
+                                    "The event is removed from your calendar and from every device it syncs to."
+                                },
+                            )
+                        }
                     },
                     confirmButton = {
                         TextButton(
@@ -1364,7 +1407,10 @@ internal fun Inspector(
                                     saving = true
                                     saveError = null
                                     try {
-                                        onDelete(event.id)
+                                        onDelete(
+                                            event.id,
+                                            if (recurringEvent) deleteScope else RecurrenceEditScope.ENTIRE_SERIES,
+                                        )
                                         confirmDeleteEvent = false
                                         onClose()
                                     } catch (failure: Exception) {
@@ -1387,6 +1433,90 @@ internal fun Inspector(
                     },
                 )
             }
+        }
+    }
+}
+
+private fun CalendarEntry.isRecurringEntry(): Boolean {
+    val domain = domainEvent ?: return false
+    return domain.recurrenceRule != null ||
+        domain.recurrenceId != null ||
+        domain.exceptionDates.isNotEmpty()
+}
+
+@Composable
+internal fun RecurringScopeDialog(
+    title: String,
+    onSelect: (RecurrenceEditScope) -> Unit,
+    onDismiss: () -> Unit,
+    reason: String? = null,
+    allowOccurrence: Boolean = true,
+    allowFollowing: Boolean = true,
+    allowSeries: Boolean = true,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (allowOccurrence) {
+                    ScopeChoiceRow("Only this event") { onSelect(RecurrenceEditScope.THIS_OCCURRENCE) }
+                }
+                if (allowFollowing) {
+                    ScopeChoiceRow("This and all following events") {
+                        onSelect(RecurrenceEditScope.THIS_AND_FOLLOWING)
+                    }
+                }
+                if (allowSeries) {
+                    ScopeChoiceRow("All events in the series") { onSelect(RecurrenceEditScope.ENTIRE_SERIES) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
+}
+
+@Composable
+private fun ScopeChoiceRow(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun DeleteScopeRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Text(label, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -1861,7 +1991,6 @@ private fun EditorMoreFieldsMenuPane(
                                 formatReminderSummary(draft.reminderMinutes).takeIf(String::isNotBlank)
                             MoreFieldKind.RECURRENCE ->
                                 draft.recurrenceRule?.let(::formatRecurrenceLabel)
-                                    ?: if (recurrenceEditable) null else "Editing series recurrence is unavailable"
                             MoreFieldKind.AVAILABILITY -> draft.availability?.label
                             MoreFieldKind.STATUS -> draft.status?.label
                             MoreFieldKind.VISIBILITY -> draft.visibility?.label

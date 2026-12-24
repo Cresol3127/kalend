@@ -2,6 +2,7 @@ package de.cresol.calendula
 
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventAvailability
+import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
@@ -190,6 +191,56 @@ class EventEditorDraftTest {
 
         val created = draft.toEvent(source.copy(etag = null), scheduleEditable = true, calendarEditable = true, recurrenceEditable = true)
         assertEquals("FREQ=WEEKLY", created.recurrenceRule)
+    }
+
+    @Test
+    fun `editing an expanded recurring occurrence starts from that occurrence schedule`() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val master =
+            sampleEvent().copy(
+                etag = "\"revision-1\"",
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 11, 2, 9, 0, 0, 0, zone),
+                        ZonedDateTime.of(2026, 11, 2, 10, 0, 0, 0, zone),
+                    ),
+                recurrenceRule = "FREQ=WEEKLY;COUNT=3",
+            )
+        val occurrenceSchedule =
+            EventSchedule.Timed(
+                ZonedDateTime.of(2026, 11, 9, 9, 0, 0, 0, zone),
+                ZonedDateTime.of(2026, 11, 9, 10, 0, 0, 0, zone),
+            )
+        val occurrenceEntry =
+            master.toCalendarEntry(
+                overrideSchedule = occurrenceSchedule,
+                occurrenceKey = "2026-11-09T08:00:00Z",
+            )
+
+        val draft = occurrenceEntry.editorDraft()
+        assertEquals("2026-11-09", draft.startDate)
+        assertEquals("09:00", draft.startTime)
+        assertEquals("10:00", draft.endTime)
+
+        val updated =
+            draft
+                .copy(title = "Only this", startTime = "10:00", endTime = "11:00")
+                .toCalendarEntry(
+                    base = occurrenceEntry,
+                    scheduleEditable = true,
+                    calendarEditable = true,
+                    recurrenceEditable = true,
+                )
+
+        assertEquals(EventDateTime.Zoned(occurrenceSchedule.start), updated.occurrenceStart)
+        assertEquals("FREQ=WEEKLY;COUNT=3", updated.domainEvent?.recurrenceRule)
+        assertEquals(
+            EventSchedule.Timed(
+                ZonedDateTime.of(2026, 11, 9, 10, 0, 0, 0, zone),
+                ZonedDateTime.of(2026, 11, 9, 11, 0, 0, 0, zone),
+            ),
+            updated.domainEvent?.schedule,
+        )
     }
 
     private fun sampleEvent() =

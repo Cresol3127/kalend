@@ -64,6 +64,7 @@ import androidx.compose.ui.window.rememberWindowState
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.RecurrenceEditScope
 import de.cresol.calendula.core.domain.RecurrenceExpander
 import de.cresol.calendula.core.ical.IcalendarCodec
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +137,19 @@ internal data class CalendarEntry(
     val isUnsavedDraft: Boolean = false,
     val colorOverride: Color? = null,
     val useNewEventDefaults: Boolean = false,
+    val occurrenceStart: EventDateTime? = null,
+)
+
+private fun CalendarEntry.isRecurringEntry(): Boolean {
+    val domain = domainEvent ?: return false
+    return domain.recurrenceRule != null ||
+        domain.recurrenceId != null ||
+        domain.exceptionDates.isNotEmpty()
+}
+
+private data class PendingRecurringReschedule(
+    val entry: CalendarEntry,
+    val updated: CalendarEntry,
 )
 
 private fun sampleCalendars() =
@@ -496,6 +510,13 @@ private fun parseRadicaleColor(colorHex: String?): Color? {
     return Color(0xFF000000L or rgb)
 }
 
+private fun EventSchedule.startAsOccurrence(): EventDateTime =
+    when (this) {
+        is EventSchedule.AllDay -> EventDateTime.Date(startDate)
+        is EventSchedule.Floating -> EventDateTime.Floating(start)
+        is EventSchedule.Timed -> EventDateTime.Zoned(start)
+    }
+
 internal fun CalendarEvent.toCalendarEntry(
     isPendingCreate: Boolean = false,
     overrideSchedule: EventSchedule? = null,
@@ -559,27 +580,46 @@ internal fun CalendarEvent.toCalendarEntry(
         isPendingCreate = isPendingCreate,
         endDate = endDate,
         colorOverride = colorArgb?.let(::Color),
+        occurrenceStart = recurrenceId ?: overrideSchedule?.startAsOccurrence()?.takeIf { occurrenceKey != null },
     )
 }
 
-private fun CalendarEntry.editorTemplate(): CalendarEvent =
-    domainEvent
-        ?: CalendarEvent(
+private fun CalendarEntry.scheduleForEntry(template: EventSchedule? = null): EventSchedule =
+    when (template) {
+        is EventSchedule.Floating -> EventSchedule.Floating(LocalDateTime.of(date, start), LocalDateTime.of(endDate, end))
+        is EventSchedule.Timed ->
+            EventSchedule.Timed(
+                ZonedDateTime.of(date, start, template.start.zone),
+                ZonedDateTime.of(endDate, end, template.start.zone),
+            )
+        is EventSchedule.AllDay, null ->
+            if (isAllDay) {
+                EventSchedule.AllDay(date, endDate.plusDays(1))
+            } else {
+                EventSchedule.Timed(
+                    ZonedDateTime.of(date, start, ZoneId.systemDefault()),
+                    ZonedDateTime.of(endDate, end, ZoneId.systemDefault()),
+                )
+            }
+    }
+
+private fun CalendarEntry.editorTemplate(): CalendarEvent {
+    val existing = domainEvent
+    if (existing == null) {
+        return CalendarEvent(
             uid = "$id@local.calendula.desktop",
             calendarId = calendarId,
             title = title,
-            schedule =
-                if (isAllDay) {
-                    EventSchedule.AllDay(date, endDate.plusDays(1))
-                } else {
-                    EventSchedule.Timed(
-                        ZonedDateTime.of(date, start, ZoneId.systemDefault()),
-                        ZonedDateTime.of(endDate, end, ZoneId.systemDefault()),
-                    )
-                },
+            schedule = scheduleForEntry(),
             description = description,
             location = location,
         )
+    }
+    if (existing.recurrenceId == null && occurrenceStart != null) {
+        return existing.copy(schedule = scheduleForEntry(existing.schedule))
+    }
+    return existing
+}
 
 internal fun CalendarEntry.editorDraft(): EventEditorDraft = EventEditorDraft.from(editorTemplate())
 
@@ -608,6 +648,7 @@ internal fun EventEditorDraft.toCalendarEntry(
                 },
             domainEvent = updatedEvent.takeIf { base.domainEvent != null },
             isUnsavedDraft = false,
+            occurrenceStart = base.occurrenceStart,
         )
 }
 
@@ -1097,6 +1138,7 @@ internal fun CalendulaApp(
     }
     var settingsInitialSection by remember(session) { mutableStateOf<SettingsSection?>(null) }
     var blockedRescheduleMessage by remember(session) { mutableStateOf<String?>(null) }
+    var pendingRecurringReschedule by remember(session) { mutableStateOf<PendingRecurringReschedule?>(null) }
     var creationDraft by remember(session) { mutableStateOf<CalendarEntry?>(null) }
     var query by remember(session) { mutableStateOf("") }
     var showAccountSettings by remember(session) { mutableStateOf(false) }
@@ -1335,6 +1377,7 @@ internal fun CalendulaApp(
     suspend fun saveEntry(
         original: CalendarEntry,
         updated: CalendarEntry,
+        editScope: RecurrenceEditScope = RecurrenceEditScope.ENTIRE_SERIES,
     ) {
         when {
             original.isUnsavedDraft && hasRemoteCalendars -> {
@@ -1370,10 +1413,34 @@ internal fun CalendulaApp(
                     }
                 val snapshot =
                     withContext(Dispatchers.IO) {
-                        if (updatedEvent.calendarId == originalEvent.calendarId) {
-                            session.updateEvent(originalEvent, updatedEvent)
-                        } else {
-                            session.moveEvent(originalEvent, updatedEvent)
+                        when {
+                            updatedEvent.calendarId != originalEvent.calendarId ->
+                                session.moveEvent(originalEvent, updatedEvent)
+
+                            original.isRecurringEntry() -> {
+                                when (editScope) {
+                                    RecurrenceEditScope.THIS_OCCURRENCE -> {
+                                        val occurrence =
+                                            original.occurrenceStart
+                                                ?: originalEvent.recurrenceId
+                                                ?: throw IllegalStateException("The occurrence is no longer available.")
+                                        session.updateOccurrence(originalEvent, occurrence, updatedEvent)
+                                    }
+
+                                    RecurrenceEditScope.THIS_AND_FOLLOWING -> {
+                                        val occurrence =
+                                            original.occurrenceStart
+                                                ?: originalEvent.recurrenceId
+                                                ?: throw IllegalStateException("The occurrence is no longer available.")
+                                        session.updateFromOccurrence(originalEvent, occurrence, updatedEvent)
+                                    }
+
+                                    RecurrenceEditScope.ENTIRE_SERIES ->
+                                        session.updateSeries(originalEvent, original.occurrenceStart, updatedEvent)
+                                }
+                            }
+
+                            else -> session.updateEvent(originalEvent, updatedEvent)
                         }
                         session.cachedSnapshot()
                     }
@@ -1384,7 +1451,10 @@ internal fun CalendulaApp(
         if (original.isUnsavedDraft) creationDraft = null
     }
 
-    suspend fun deleteEntry(id: String) {
+    suspend fun deleteEntry(
+        id: String,
+        editScope: RecurrenceEditScope = RecurrenceEditScope.THIS_OCCURRENCE,
+    ) {
         val entry = events.firstOrNull { it.id == id }
         if (entry == null) {
             if (creationDraft?.id == id) creationDraft = null
@@ -1398,7 +1468,7 @@ internal fun CalendulaApp(
         } else {
             val snapshot =
                 withContext(Dispatchers.IO) {
-                    session.deleteEvent(domainEvent)
+                    session.deleteEvent(domainEvent, entry.occurrenceStart, editScope)
                     session.cachedSnapshot()
                 }
             applySnapshot(snapshot)
@@ -1602,16 +1672,26 @@ internal fun CalendulaApp(
         editOnOpen = false
     }
 
+    fun commitReschedule(
+        pending: PendingRecurringReschedule,
+        editScope: RecurrenceEditScope,
+    ) {
+        scope.launch {
+            runCatching {
+                saveEntry(pending.entry, pending.updated, editScope)
+            }.onFailure { failure ->
+                connectionStatus =
+                    failure.message?.take(72)?.ifBlank { null } ?: "Could not reschedule event"
+            }
+        }
+    }
+
     fun rescheduleEntry(
         entry: CalendarEntry,
         targetDate: LocalDate,
         newStart: LocalTime,
     ) {
         val originalEvent = entry.domainEvent ?: return
-        if (isRecurringOccurrence(entry)) {
-            blockedRescheduleMessage = BLOCKED_RECURRING_RESCHEDULE_REASON
-            return
-        }
         val updatedSchedule =
             when (val existing = originalEvent.schedule) {
                 is EventSchedule.Timed -> {
@@ -1633,14 +1713,13 @@ internal fun CalendulaApp(
                 .copy(
                     id = entry.id,
                     reminder = entry.reminder,
+                    occurrenceStart = entry.occurrenceStart,
                 )
-        scope.launch {
-            runCatching {
-                saveEntry(entry, updatedEntry)
-            }.onFailure { failure ->
-                connectionStatus =
-                    failure.message?.take(72)?.ifBlank { null } ?: "Could not reschedule event"
-            }
+        val pending = PendingRecurringReschedule(entry = entry, updated = updatedEntry)
+        if (entry.isRecurringEntry() || entry.occurrenceStart != null) {
+            pendingRecurringReschedule = pending
+        } else {
+            commitReschedule(pending, RecurrenceEditScope.ENTIRE_SERIES)
         }
     }
 
@@ -1991,8 +2070,8 @@ internal fun CalendulaApp(
                                 event = creationDraft ?: lastCreationDraft,
                                 calendars = calendars,
                                 onClose = { creationDraft = null },
-                                onSave = ::saveEntry,
-                                onDelete = ::deleteEntry,
+                                onSave = { original, updated, scope -> saveEntry(original, updated, scope) },
+                                onDelete = { id, scope -> deleteEntry(id, scope) },
                                 startEditing = true,
                                 onOpenCalendarsSettings = {
                                     creationDraft = null
@@ -2009,8 +2088,8 @@ internal fun CalendulaApp(
                                     showInspector = false
                                     editOnOpen = false
                                 },
-                                onSave = ::saveEntry,
-                                onDelete = ::deleteEntry,
+                                onSave = { original, updated, scope -> saveEntry(original, updated, scope) },
+                                onDelete = { id, scope -> deleteEntry(id, scope) },
                                 startEditing = currentDestination.startEditing,
                                 onDuplicate = ::duplicateEntry,
                                 canDuplicate = !hasRemoteCalendars || writableCalendarIds.isNotEmpty(),
@@ -2275,6 +2354,17 @@ internal fun CalendulaApp(
                         Text("Discard my changes")
                     }
                 },
+            )
+        }
+        pendingRecurringReschedule?.let { pending ->
+            RegisterOverlayDismiss(true) { pendingRecurringReschedule = null }
+            RecurringScopeDialog(
+                title = "Move recurring event",
+                onSelect = { chosen ->
+                    pendingRecurringReschedule = null
+                    commitReschedule(pending, chosen)
+                },
+                onDismiss = { pendingRecurringReschedule = null },
             )
         }
         blockedRescheduleMessage?.let { message ->

@@ -6,6 +6,7 @@ import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.RecurrenceEditScope
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.storage.OutboxCommand
 import de.cresol.calendula.core.storage.SqliteCalendarStore
@@ -245,6 +246,327 @@ class DesktopCalendarSessionTest {
             assertTrue(remaining.single().exceptionDates.contains(occurrence))
         } finally {
             session.close()
+        }
+    }
+
+    @Test
+    fun `editing one occurrence queues an override that preserves the master resource`() {
+        val calendar = testCalendar()
+        val recurringData =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("series.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = recurringData,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("edit-occurrence.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val master = session.cachedSnapshot().events.single()
+            val occurrence = EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+            val updated =
+                master.copy(
+                    title = "Moved standup",
+                    schedule =
+                        EventSchedule.Timed(
+                            ZonedDateTime.parse("2026-11-09T10:00:00Z"),
+                            ZonedDateTime.parse("2026-11-09T10:30:00Z"),
+                        ),
+                    sequence = master.sequence + 1,
+                )
+
+            session.updateOccurrence(master, occurrence, updated)
+
+            val command = store.pendingOutbox().single().command as OutboxCommand.Update
+            assertEquals(resource, command.baseResource)
+            assertEquals(occurrence, command.event.recurrenceId)
+            assertEquals(null, command.event.recurrenceRule)
+            val updatedData = codec.updateResource(resource.calendarData, command.event)
+            assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+            assertTrue(updatedData.contains("RRULE:FREQ=WEEKLY;COUNT=4"))
+            val decoded = codec.decode(updatedData, calendar.id)
+            assertEquals(setOf("Standup", "Moved standup"), decoded.map { it.title }.toSet())
+            val cached = session.cachedSnapshot().events
+            assertEquals(setOf("Standup", "Moved standup"), cached.map { it.title }.toSet())
+            assertEquals(
+                occurrence,
+                cached.single { it.title == "Moved standup" }.recurrenceId,
+            )
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `deleting this and following truncates the rule in the existing resource`() {
+        val calendar = testCalendar()
+        val recurringData =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("series.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = recurringData,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("delete-following.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val master = session.cachedSnapshot().events.single()
+            val cutoff = EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+
+            session.deleteEvent(master, cutoff, RecurrenceEditScope.THIS_AND_FOLLOWING)
+
+            val command = store.pendingOutbox().single().command as OutboxCommand.Update
+            assertEquals("FREQ=WEEKLY;UNTIL=20261109T085959Z", command.event.recurrenceRule)
+            val updatedData = codec.updateResource(resource.calendarData, command.event)
+            assertTrue(updatedData.contains("RRULE:FREQ=WEEKLY;UNTIL=20261109T085959Z"))
+            assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+            val remaining = codec.decode(updatedData, calendar.id).single()
+            assertEquals("Standup", remaining.title)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `deleting the entire recurring series queues one conditional delete`() {
+        val calendar = testCalendar()
+        val master =
+            originalEvent(calendar.id).copy(
+                uid = "series@example.test",
+                recurrenceRule = "FREQ=DAILY;COUNT=3",
+            )
+        val resource = testResource(calendar, "\"revision-1\"", master)
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("delete-series.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val cached = session.cachedSnapshot().events.single()
+            session.deleteEvent(
+                cached,
+                EventDateTime.Zoned(ZonedDateTime.parse("2026-11-19T08:00:00Z")),
+                RecurrenceEditScope.ENTIRE_SERIES,
+            )
+
+            val command = store.pendingOutbox().single().command as OutboxCommand.Delete
+            assertEquals(resource, command.baseResource)
+            assertEquals(cached.uid, command.event.uid)
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `editing the whole series from one occurrence shifts the master schedule`() {
+        val calendar = testCalendar()
+        val recurringData =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("series.ics")
+                        .build(),
+                etag = "\"revision-1\"",
+                calendarData = recurringData,
+            )
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("edit-series.sqlite"))
+        store.saveCalendar(calendar)
+        store.saveRemoteResource(calendar.id, resource)
+        val session = testSession(store)
+        try {
+            val master = session.cachedSnapshot().events.single()
+            val occurrence = EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+            val updated =
+                master.copy(
+                    title = "Renamed series",
+                    schedule =
+                        EventSchedule.Timed(
+                            ZonedDateTime.parse("2026-11-09T10:00:00Z"),
+                            ZonedDateTime.parse("2026-11-09T10:30:00Z"),
+                        ),
+                    sequence = master.sequence + 1,
+                )
+
+            session.updateSeries(master, occurrence, updated)
+
+            val command = store.pendingOutbox().single().command as OutboxCommand.Update
+            assertEquals(resource, command.baseResource)
+            assertEquals("Renamed series", command.event.title)
+            assertEquals("FREQ=WEEKLY;COUNT=4", command.event.recurrenceRule)
+            assertEquals(
+                EventSchedule.Timed(
+                    ZonedDateTime.parse("2026-11-02T10:00:00Z"),
+                    ZonedDateTime.parse("2026-11-02T10:30:00Z"),
+                ),
+                command.event.schedule,
+            )
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `editing this and following splits the series and shifts later overrides`() {
+        withServer { baseUrl, requests, respond ->
+            respond { request ->
+                if (request.method == "PUT") {
+                    TestResponse(201, headers = mapOf("ETag" to "\"new-series-1\""))
+                } else {
+                    TestResponse(404)
+                }
+            }
+            val calendar =
+                testCalendar().copy(
+                    href =
+                        baseUrl
+                            .newBuilder()
+                            .encodedPath("/collection-root/cresol/split/")
+                            .build(),
+                    displayName = "Split",
+                )
+            val recurringData =
+                """
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Example//Test//EN
+                BEGIN:VEVENT
+                UID:series@example.test
+                DTSTART:20261102T090000Z
+                DTEND:20261102T093000Z
+                RRULE:FREQ=WEEKLY;COUNT=4
+                SUMMARY:Standup
+                X-KEEP-ME:vendor-value
+                END:VEVENT
+                BEGIN:VEVENT
+                UID:series@example.test
+                RECURRENCE-ID:20261116T090000Z
+                DTSTART:20261116T100000Z
+                DTEND:20261116T103000Z
+                SUMMARY:Override later
+                END:VEVENT
+                END:VCALENDAR
+                """.trimIndent()
+            val resource =
+                CalDavObject(
+                    href =
+                        calendar.href
+                            .newBuilder()
+                            .addPathSegment("series.ics")
+                            .build(),
+                    etag = "\"revision-1\"",
+                    calendarData = recurringData,
+                )
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("split-series.sqlite"))
+            store.saveCalendar(calendar)
+            store.saveRemoteResource(calendar.id, resource)
+            val session =
+                DesktopCalendarSession(
+                    account =
+                        CalDavAccountConfiguration(
+                            serviceUrl = baseUrl.toString(),
+                            username = "",
+                            hasSavedPassword = false,
+                        ),
+                    credentialProvider = { null },
+                    store = store,
+                    codec = codec,
+                )
+            try {
+                val master = session.cachedSnapshot().events.single { it.recurrenceId == null }
+                val cutoff = EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+                val updated =
+                    master.copy(
+                        title = "New tail",
+                        schedule =
+                            EventSchedule.Timed(
+                                ZonedDateTime.parse("2026-11-09T10:00:00Z"),
+                                ZonedDateTime.parse("2026-11-09T10:30:00Z"),
+                            ),
+                        recurrenceRule = "FREQ=WEEKLY;COUNT=2",
+                        sequence = master.sequence + 1,
+                    )
+
+                runBlocking { session.updateFromOccurrence(master, cutoff, updated) }
+
+                val put = requests.single()
+                assertEquals("PUT", put.method)
+                assertTrue(put.body.contains("SUMMARY:New tail"))
+                assertTrue(put.body.contains("SUMMARY:Override later"))
+                assertTrue(put.body.contains("RRULE:FREQ=WEEKLY;COUNT=2"))
+                assertTrue(put.body.contains("RECURRENCE-ID:20261116T100000Z"))
+                assertTrue(put.body.contains("DTSTART:20261116T110000Z"))
+                val pending = store.pendingOutbox().single().command as OutboxCommand.Update
+                assertEquals(resource, pending.baseResource)
+                assertEquals(
+                    "FREQ=WEEKLY;UNTIL=20261109T085959Z",
+                    pending.event.recurrenceRule,
+                )
+                val oldData = codec.updateResource(resource.calendarData, pending.event)
+                assertEquals(listOf("Standup"), codec.decode(oldData, calendar.id).map { it.title })
+                assertTrue(oldData.contains("X-KEEP-ME:vendor-value"))
+                val events = session.cachedSnapshot().events
+                assertEquals(
+                    setOf("Standup", "New tail", "Override later"),
+                    events.map { it.title }.toSet(),
+                )
+            } finally {
+                session.close()
+            }
         }
     }
 

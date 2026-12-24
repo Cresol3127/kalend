@@ -279,6 +279,138 @@ class IcalendarCodecTest {
         assertTrue(codec.decode(encoded, "calendar").isEmpty())
     }
 
+    @Test
+    fun `updating one occurrence adds an override while keeping the master untouched`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val master = codec.decode(data, "calendar").single()
+        val occurrence = EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+        val updated =
+            master.copy(
+                title = "Moved standup",
+                recurrenceId = occurrence,
+                recurrenceRule = null,
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.parse("2026-11-09T10:00:00Z"),
+                        ZonedDateTime.parse("2026-11-09T10:30:00Z"),
+                    ),
+                sequence = master.sequence + 1,
+            )
+
+        val updatedData = codec.updateResource(data, updated)
+        val decoded = codec.decode(updatedData, "calendar")
+
+        assertEquals(2, decoded.size)
+        assertEquals("Standup", decoded.single { it.recurrenceId == null }.title)
+        assertEquals("Moved standup", decoded.single { it.recurrenceId != null }.title)
+        assertTrue(updatedData.contains("RRULE:FREQ=WEEKLY;COUNT=4"))
+        assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+    }
+
+    @Test
+    fun `shifting the whole series also shifts recurrence ids and override schedules`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:series@example.test
+            RECURRENCE-ID:20261109T090000Z
+            DTSTART:20261109T100000Z
+            DTEND:20261109T103000Z
+            SUMMARY:Moved standup
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val master = codec.decode(data, "calendar").single { it.recurrenceId == null }
+        val shifted =
+            master.copy(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.parse("2026-11-02T10:00:00Z"),
+                        ZonedDateTime.parse("2026-11-02T10:30:00Z"),
+                    ),
+            )
+
+        val updatedData = codec.updateResource(data, shifted)
+        val decoded = codec.decode(updatedData, "calendar")
+
+        assertEquals(2, decoded.size)
+        assertEquals(
+            EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T10:00:00Z")),
+            decoded.single { it.recurrenceId != null }.recurrenceId,
+        )
+        assertEquals(
+            EventSchedule.Timed(
+                ZonedDateTime.parse("2026-11-09T11:00:00Z"),
+                ZonedDateTime.parse("2026-11-09T11:30:00Z"),
+            ),
+            decoded.single { it.recurrenceId != null }.schedule,
+        )
+        assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+    }
+
+    @Test
+    fun `editing the series rule prunes overrides the new rule no longer generates`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:series@example.test
+            DTSTART:20261102T090000Z
+            DTEND:20261102T093000Z
+            RRULE:FREQ=WEEKLY;COUNT=4
+            SUMMARY:Standup
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            BEGIN:VEVENT
+            UID:series@example.test
+            RECURRENCE-ID:20261109T090000Z
+            DTSTART:20261109T100000Z
+            DTEND:20261109T103000Z
+            SUMMARY:Moved standup
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val master = codec.decode(data, "calendar").single { it.recurrenceId == null }
+
+        val updatedData =
+            codec.updateResource(
+                data,
+                master.copy(recurrenceRule = "FREQ=DAILY;COUNT=1"),
+            )
+        val decoded = codec.decode(updatedData, "calendar")
+
+        assertEquals(1, decoded.size)
+        assertEquals("FREQ=DAILY;COUNT=1", decoded.single().recurrenceRule)
+        assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
+    }
+
     private fun sampleEvent(schedule: EventSchedule) =
         CalendarEvent(
             uid = "event-123@example.test",

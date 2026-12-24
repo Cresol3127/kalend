@@ -5,7 +5,11 @@ import de.cresol.calendula.core.caldav.CalDavClient
 import de.cresol.calendula.core.caldav.CalDavCredentials
 import de.cresol.calendula.core.caldav.CalDavWritePolicy
 import de.cresol.calendula.core.domain.CalendarEvent
+import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventEditSnapshot
+import de.cresol.calendula.core.domain.EventSchedule
+import de.cresol.calendula.core.domain.RecurrenceEditScope
+import de.cresol.calendula.core.domain.RecurrenceRuleEditing
 import de.cresol.calendula.core.ical.IcalendarCodec
 import de.cresol.calendula.core.storage.CalendarStore
 import de.cresol.calendula.core.storage.OutboxCommand
@@ -17,6 +21,7 @@ import de.cresol.calendula.core.sync.SyncReport
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.nio.file.Path
+import java.util.UUID
 
 internal data class CalendarSessionSnapshot(
     val calendars: List<CalDavCalendar>,
@@ -221,19 +226,327 @@ internal class DesktopCalendarSession(
         val update = updated.copy(etag = original.etag)
         if (store.revisePendingEvent(update)) return
 
-        val resource =
-            store
-                .resources(original.calendarId)
-                .firstOrNull { resource ->
-                    codec
-                        .decode(resource.calendarData, original.calendarId, resource.etag)
-                        .any { sameIdentity(it, original) }
-                } ?: throw IllegalStateException("The event's original CalDAV resource is no longer cached.")
+        val resource = requireResourceFor(original)
         require(resource.etag != null && resource.etag == original.etag) {
             "The event has no current ETag. Refresh it before saving changes."
         }
         store.enqueue(OutboxCommand.Update(update, resource))
     }
+
+    /**
+     * Applies an edit to one occurrence. When the occurrence is a generated
+     * instance of a recurring master, the change is stored as a
+     * RECURRENCE-ID override inside the same resource, preserving the master
+     * and all unmodelled data.
+     */
+    fun updateOccurrence(
+        original: CalendarEvent,
+        occurrence: EventDateTime,
+        updated: CalendarEvent,
+    ) {
+        requireWritableCalendar(original.calendarId)
+        val master =
+            if (original.recurrenceId != null) {
+                store
+                    .events(original.calendarId)
+                    .firstOrNull {
+                        it.uid == original.uid && it.recurrenceId == original.recurrenceId
+                    } ?: throw IllegalStateException("The event is no longer in the calendar cache.")
+            } else {
+                original
+            }
+        if (master.recurrenceRule == null) {
+            updateEvent(original, updated)
+            return
+        }
+        val current =
+            store
+                .events(original.calendarId)
+                .firstOrNull { sameIdentity(it, master) }
+                ?: throw IllegalStateException("The event is no longer in the calendar cache.")
+        check(EventEditSnapshot.from(master).matchesCurrent(current)) {
+            "The event changed while it was being edited. Refresh and review the latest version."
+        }
+        val overrideEvent =
+            updated.copy(
+                uid = master.uid,
+                calendarId = master.calendarId,
+                recurrenceId = original.recurrenceId ?: occurrence,
+                recurrenceRule = null,
+                exceptionDates = emptyList(),
+                sequence = master.sequence,
+                etag = master.etag,
+            )
+        val resource = requireResourceFor(master)
+        require(resource.etag != null && resource.etag == master.etag) {
+            "The event has no current ETag. Refresh it before saving changes."
+        }
+        store.enqueue(OutboxCommand.Update(overrideEvent, resource))
+    }
+
+    /**
+     * Applies an edit to the whole series, optionally started from a single
+     * occurrence. A schedule change is interpreted relative to that
+     * occurrence so the master's original dates and time zone remain intact.
+     */
+    fun updateSeries(
+        original: CalendarEvent,
+        occurrence: EventDateTime?,
+        updated: CalendarEvent,
+    ) {
+        requireWritableCalendar(original.calendarId)
+        val master =
+            if (original.recurrenceId != null) {
+                store
+                    .events(original.calendarId)
+                    .firstOrNull { it.uid == original.uid && it.recurrenceId == null }
+                    ?: throw IllegalStateException("The recurring series master is no longer cached.")
+            } else {
+                original
+            }
+        val recurring = master.recurrenceRule != null || master.exceptionDates.isNotEmpty()
+        if (!recurring) {
+            updateEvent(master, updated)
+            return
+        }
+        val baseOccurrenceSchedule =
+            if (original.recurrenceId != null) {
+                original.schedule
+            } else if (occurrence != null) {
+                scheduleAtOccurrence(master.schedule, occurrence)
+            } else {
+                original.schedule
+            }
+        val (days, seconds) = RecurrenceRuleEditing.scheduleShift(baseOccurrenceSchedule, updated.schedule)
+        val shiftedMasterSchedule = RecurrenceRuleEditing.shiftSchedule(master.schedule, days, seconds)
+        val rule = updated.recurrenceRule ?: master.recurrenceRule
+        val next =
+            seriesUpdate(
+                master,
+                updated.copy(schedule = shiftedMasterSchedule, calendarId = master.calendarId),
+                rule,
+            )
+        updateEvent(master, next)
+    }
+
+    /**
+     * Applies an edit to the selected occurrence and every later occurrence.
+     * At the first occurrence this is a whole-series edit; otherwise the
+     * original resource is truncated with UNTIL while a new series resource
+     * carries the edited tail and any later overrides/exclusions.
+     */
+    suspend fun updateFromOccurrence(
+        original: CalendarEvent,
+        occurrence: EventDateTime,
+        updated: CalendarEvent,
+    ) {
+        requireWritableCalendar(original.calendarId)
+        val master =
+            if (original.recurrenceId != null) {
+                store
+                    .events(original.calendarId)
+                    .firstOrNull {
+                        it.uid == original.uid && it.recurrenceId == null
+                    } ?: throw IllegalStateException("The recurring series master is no longer cached.")
+            } else {
+                original
+            }
+        val rule = updated.recurrenceRule?.takeIf(String::isNotBlank) ?: master.recurrenceRule
+        if (master.recurrenceRule == null) {
+            updateEvent(original, updated)
+            return
+        }
+        val cutoff = original.recurrenceId ?: occurrence
+        val first = RecurrenceRuleEditing.firstOccurrence(master)
+        if (RecurrenceRuleEditing.compareOccurrences(cutoff, first) <= 0) {
+            updateEvent(master, seriesUpdate(master, updated, rule))
+            return
+        }
+        val current =
+            store
+                .events(original.calendarId)
+                .firstOrNull { sameIdentity(it, master) }
+                ?: throw IllegalStateException("The event is no longer in the calendar cache.")
+        check(EventEditSnapshot.from(master).matchesCurrent(current)) {
+            "The event changed while it was being edited. Refresh and review the latest version."
+        }
+        val oldOccurrenceSchedule =
+            if (original.recurrenceId != null) {
+                original.schedule
+            } else {
+                scheduleAtOccurrence(master.schedule, cutoff)
+            }
+        val (days, seconds) = RecurrenceRuleEditing.scheduleShift(oldOccurrenceSchedule, updated.schedule)
+        val truncatedMaster =
+            master.copy(
+                recurrenceRule = RecurrenceRuleEditing.truncateBefore(master, cutoff),
+                exceptionDates =
+                    master.exceptionDates.filter {
+                        RecurrenceRuleEditing.compareOccurrences(it, cutoff) < 0
+                    },
+            )
+        val newUid = "${UUID.randomUUID()}@calendula.desktop"
+        val carriedExceptions =
+            master.exceptionDates
+                .filter {
+                    RecurrenceRuleEditing.compareOccurrences(it, cutoff) >= 0 &&
+                        RecurrenceRuleEditing.compareOccurrences(it, cutoff) != 0
+                }.map { RecurrenceRuleEditing.shiftOccurrence(it, days, seconds) }
+        val newMaster =
+            seriesUpdate(master, updated, rule).copy(
+                uid = newUid,
+                etag = null,
+                recurrenceId = null,
+                exceptionDates = carriedExceptions,
+                sequence = 0,
+            )
+        val laterOverrides =
+            store
+                .events(master.calendarId)
+                .filter { event ->
+                    val recurrenceId = event.recurrenceId
+                    event.uid == master.uid &&
+                        recurrenceId != null &&
+                        RecurrenceRuleEditing.compareOccurrences(recurrenceId, cutoff) > 0
+                }.map { override ->
+                    override.copy(
+                        uid = newUid,
+                        etag = null,
+                        recurrenceId = RecurrenceRuleEditing.shiftOccurrence(requireNotNull(override.recurrenceId), days, seconds),
+                        schedule = RecurrenceRuleEditing.shiftSchedule(override.schedule, days, seconds),
+                        sequence = 0,
+                    )
+                }
+        writeEventGroup(listOf(newMaster) + laterOverrides, baseCalendarData = null)
+        updateEvent(master, truncatedMaster)
+    }
+
+    /**
+     * Deletes according to the requested recurrence scope. Deleting a single
+     * occurrence adds an EXDATE to the master; deleting this and following
+     * truncates the rule; deleting the series removes the whole resource.
+     */
+    fun deleteEvent(
+        event: CalendarEvent,
+        occurrence: EventDateTime?,
+        scope: RecurrenceEditScope,
+    ) {
+        requireWritableCalendar(event.calendarId)
+        val master =
+            if (event.recurrenceId != null) {
+                store
+                    .events(event.calendarId)
+                    .firstOrNull { it.uid == event.uid && it.recurrenceId == null }
+                    ?: throw IllegalStateException("The recurring series master is no longer cached.")
+            } else {
+                event
+            }
+        val recurring = master.recurrenceRule != null || master.exceptionDates.isNotEmpty()
+        if (!recurring) {
+            deleteEvent(master)
+            return
+        }
+        val cutoff = event.recurrenceId ?: occurrence
+        when (scope) {
+            RecurrenceEditScope.THIS_OCCURRENCE -> {
+                if (cutoff == null) {
+                    deleteEvent(master)
+                } else {
+                    deleteOccurrence(event, cutoff)
+                }
+            }
+
+            RecurrenceEditScope.THIS_AND_FOLLOWING -> {
+                if (cutoff == null) {
+                    deleteEvent(master)
+                    return
+                }
+                val first = RecurrenceRuleEditing.firstOccurrence(master)
+                if (master.recurrenceRule == null ||
+                    RecurrenceRuleEditing.compareOccurrences(cutoff, first) <= 0
+                ) {
+                    deleteEvent(master)
+                } else {
+                    updateEvent(
+                        master,
+                        master.copy(
+                            recurrenceRule = RecurrenceRuleEditing.truncateBefore(master, cutoff),
+                            exceptionDates =
+                                master.exceptionDates.filter {
+                                    RecurrenceRuleEditing.compareOccurrences(it, cutoff) < 0
+                                },
+                        ),
+                    )
+                }
+            }
+
+            RecurrenceEditScope.ENTIRE_SERIES -> deleteEvent(master)
+        }
+    }
+
+    private fun seriesUpdate(
+        master: CalendarEvent,
+        updated: CalendarEvent,
+        rule: String?,
+    ): CalendarEvent =
+        updated.copy(
+            uid = master.uid,
+            calendarId = master.calendarId,
+            etag = master.etag,
+            sequence = if (updated.sequence == master.sequence) master.sequence + 1 else updated.sequence,
+            recurrenceRule = rule,
+            recurrenceId = null,
+            exceptionDates = master.exceptionDates,
+        )
+
+    private fun scheduleAtOccurrence(
+        template: EventSchedule,
+        occurrence: EventDateTime,
+    ): EventSchedule =
+        when (template) {
+            is EventSchedule.AllDay -> {
+                val start =
+                    when (occurrence) {
+                        is EventDateTime.Date -> occurrence.value
+                        is EventDateTime.Floating -> occurrence.value.toLocalDate()
+                        is EventDateTime.Zoned -> occurrence.value.toLocalDate()
+                    }
+                val span = template.numberOfDays
+                EventSchedule.AllDay(start, start.plusDays(span))
+            }
+
+            is EventSchedule.Floating -> {
+                val start =
+                    when (occurrence) {
+                        is EventDateTime.Floating -> occurrence.value
+                        is EventDateTime.Date -> occurrence.value.atStartOfDay()
+                        is EventDateTime.Zoned -> occurrence.value.toLocalDateTime()
+                    }
+                val duration = java.time.Duration.between(template.start, template.end)
+                EventSchedule.Floating(start, start.plus(duration))
+            }
+
+            is EventSchedule.Timed -> {
+                val zone = template.start.zone
+                val start =
+                    when (occurrence) {
+                        is EventDateTime.Zoned -> occurrence.value.withZoneSameInstant(zone)
+                        is EventDateTime.Date -> occurrence.value.atStartOfDay(zone)
+                        is EventDateTime.Floating -> occurrence.value.atZone(zone)
+                    }
+                val duration = java.time.Duration.between(template.start, template.end)
+                EventSchedule.Timed(start, start.plus(duration))
+            }
+        }
+
+    private fun requireResourceFor(event: CalendarEvent): de.cresol.calendula.core.caldav.CalDavObject =
+        store
+            .resources(event.calendarId)
+            .firstOrNull { resource ->
+                codec
+                    .decode(resource.calendarData, event.calendarId, resource.etag)
+                    .any { sameIdentity(it, event) || (event.recurrenceId != null && it.uid == event.uid && it.recurrenceId == null) }
+            } ?: throw IllegalStateException("The event's original CalDAV resource is no longer cached.")
 
     /**
      * Re-files a recurrence set into another calendar. The target resource is

@@ -7,6 +7,14 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Editing, deleting or dragging a recurring event now offers "Only this
+  event", "This and all following events" and "All events in the series".
+  Single-occurrence edits insert a `RECURRENCE-ID` override, following edits
+  split the series with `UNTIL`, whole-series shifts carry existing overrides
+  along, and all rewrites preserve master details and unmodelled iCalendar
+  properties.
+- Opening an expanded recurring occurrence for editing now starts from that
+  occurrence's date and time instead of the master's first occurrence.
 - CalDAV refresh now compares href/ETag listings and multigets only new or
   changed resources, removing cached resources the server no longer lists
   instead of re-downloading every event body on each refresh.
