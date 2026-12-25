@@ -176,7 +176,15 @@ class EventEditorDraftTest {
                     status = EventStatus.TENTATIVE,
                     visibility = EventVisibility.CONFIDENTIAL,
                     colorArgb = 0xFF19938C.toInt(),
-                    guests = listOf(EventGuest(email = " alice@example.test ", name = " Alice ")),
+                    guests =
+                        listOf(
+                            EventGuest(
+                                email = " alice@example.test ",
+                                name = " Alice ",
+                                status = "TENTATIVE",
+                                role = "OPT-PARTICIPANT",
+                            ),
+                        ),
                 )
 
         val edited = draft.toEvent(source, scheduleEditable = true, calendarEditable = false, recurrenceEditable = false)
@@ -186,7 +194,17 @@ class EventEditorDraftTest {
         assertEquals(EventStatus.TENTATIVE, edited.status)
         assertEquals(EventVisibility.CONFIDENTIAL, edited.visibility)
         assertEquals(0xFF19938C.toInt(), edited.colorArgb)
-        assertEquals(listOf(EventGuest(email = "alice@example.test", name = "Alice")), edited.guests)
+        assertEquals(
+            listOf(
+                EventGuest(
+                    email = "alice@example.test",
+                    name = "Alice",
+                    status = "TENTATIVE",
+                    role = "OPT-PARTICIPANT",
+                ),
+            ),
+            edited.guests,
+        )
         assertEquals(1, edited.sequence)
 
         val created = draft.toEvent(source.copy(etag = null), scheduleEditable = true, calendarEditable = true, recurrenceEditable = true)

@@ -44,6 +44,13 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Guest responses: event attendees now round-trip iCalendar `ROLE` and
+  `PARTSTAT` values while preserving unmodelled attendee parameters such as
+  `RSVP`, `CUTYPE` and `MEMBER`. The detail screen shows each guest's response
+  and required/optional role, the editor toggles required/optional, and when
+  your CalDAV username matches a guest you can accept, tentatively accept or
+  decline an invitation; recurring events prompt for occurrence or series
+  scope.
 - Contact special dates: mirror birthdays, anniversaries and other labelled
   dates from local vCard (`.vcf`) files into per-type local calendars. Dates
   are parsed read-only (folded lines, escaping, yearless and leap-day dates),

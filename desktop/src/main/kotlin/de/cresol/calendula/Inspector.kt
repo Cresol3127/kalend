@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
@@ -62,6 +63,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -75,6 +77,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +112,11 @@ import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
 import de.cresol.calendula.core.domain.EventVisibility
+import de.cresol.calendula.core.domain.GuestResponse
 import de.cresol.calendula.core.domain.RecurrenceEditScope
+import de.cresol.calendula.core.domain.applyGuestResponse
+import de.cresol.calendula.core.domain.guestStatusLabel
+import de.cresol.calendula.core.domain.response
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
@@ -164,6 +171,7 @@ internal fun Inspector(
     canDuplicate: Boolean = true,
     onShareIcs: ((CalendarEntry) -> Unit)? = null,
     onOpenCalendarsSettings: (() -> Unit)? = null,
+    selfEmail: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val preferences = LocalCalendulaPreferences.current
@@ -223,6 +231,15 @@ internal fun Inspector(
             var deleteScope by remember(event.id) { mutableStateOf(RecurrenceEditScope.THIS_OCCURRENCE) }
             var pendingRecurringEdit by remember(event.id) { mutableStateOf<CalendarEntry?>(null) }
             var eventActionsOpen by remember(event.id) { mutableStateOf(false) }
+            var pendingInvitationReply by remember(event.id) { mutableStateOf<GuestResponse?>(null) }
+            var invitationSaving by remember(event.id) { mutableStateOf(false) }
+            var invitationMessage by remember(event.id) { mutableStateOf<String?>(null) }
+            var invitationError by remember(event.id) { mutableStateOf<String?>(null) }
+            val normalizedSelfEmail = selfEmail?.trim()?.takeIf(String::isNotEmpty)
+            val selfGuest =
+                normalizedSelfEmail?.let { email ->
+                    event.domainEvent?.guests?.firstOrNull { it.email.equals(email, ignoreCase = true) }
+                }
             LaunchedEffect(event.id, editing, preferences.autofocusEventTitle) {
                 if (event.isUnsavedDraft && editing && preferences.autofocusEventTitle) {
                     titleFocusRequester.requestFocus()
@@ -338,6 +355,40 @@ internal fun Inspector(
                     return
                 }
                 launchSave(original, updated, RecurrenceEditScope.ENTIRE_SERIES)
+            }
+
+            fun applyInvitationReply(
+                response: GuestResponse,
+                chosenScope: RecurrenceEditScope,
+            ) {
+                if (invitationSaving) return
+                val domain = event.domainEvent ?: return
+                val email = normalizedSelfEmail ?: return
+                val updatedGuests = domain.guests.orEmpty().applyGuestResponse(email, response)
+                if (updatedGuests == domain.guests) return
+                val updatedEntry = event.copy(domainEvent = domain.copy(guests = updatedGuests))
+                scope.launch {
+                    invitationSaving = true
+                    invitationMessage = null
+                    invitationError = null
+                    try {
+                        onSave(event, updatedEntry, chosenScope)
+                        invitationMessage = "Response saved."
+                    } catch (failure: Exception) {
+                        invitationError = failure.message?.take(140)?.ifBlank { null } ?: "Could not save your response."
+                    } finally {
+                        invitationSaving = false
+                    }
+                }
+            }
+
+            fun requestInvitationReply(response: GuestResponse) {
+                if (invitationSaving) return
+                if (recurringEvent) {
+                    pendingInvitationReply = response
+                } else {
+                    applyInvitationReply(response, RecurrenceEditScope.ENTIRE_SERIES)
+                }
             }
 
             val handleCtrlEnterSave by rememberUpdatedState {
@@ -1138,25 +1189,55 @@ internal fun Inspector(
                                                     }
                                                 }
                                             }
+                                            if (selfGuest != null && !event.isUnsavedDraft) {
+                                                InvitationResponseCard(
+                                                    current = selfGuest.response(),
+                                                    saving = invitationSaving,
+                                                    enabled = canEdit && !saving,
+                                                    onReply = { response ->
+                                                        if (!invitationSaving &&
+                                                            (recurringEvent || selfGuest.response() != response)
+                                                        ) {
+                                                            requestInvitationReply(response)
+                                                        }
+                                                    },
+                                                )
+                                                invitationMessage?.let { message ->
+                                                    Text(
+                                                        message,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                    )
+                                                }
+                                                invitationError?.let { message ->
+                                                    Text(
+                                                        message,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                    )
+                                                }
+                                            }
                                             val guests = event.domainEvent?.guests.orEmpty()
                                             if (guests.isNotEmpty()) {
                                                 GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
                                                     guests.forEach { guest ->
+                                                        val roleLabel = guestRoleLabel(guest.role)
+                                                        val subtitle =
+                                                            listOfNotNull(
+                                                                guest.email.takeIf { guest.name != null },
+                                                                roleLabel,
+                                                            ).joinToString(" · ").takeIf { it.isNotBlank() }
                                                         DetailInfoRow(
                                                             icon = Icons.Default.Group,
                                                             title = guest.name ?: guest.email,
                                                             titleStyle = MaterialTheme.typography.bodyMedium,
-                                                            subtitle = guest.email.takeIf { guest.name != null },
+                                                            subtitle = subtitle,
                                                             trailing = {
-                                                                guest.status?.let {
-                                                                    Text(
-                                                                        it.lowercase().replaceFirstChar { c ->
-                                                                            c.uppercase()
-                                                                        },
-                                                                        style = MaterialTheme.typography.bodySmall,
-                                                                        color = MutedInk,
-                                                                    )
-                                                                }
+                                                                Text(
+                                                                    guestStatusLabel(guest.status) ?: "—",
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MutedInk,
+                                                                )
                                                             },
                                                         )
                                                     }
@@ -1362,6 +1443,19 @@ internal fun Inspector(
                         launchSave(editingBase ?: event, updated, chosen)
                     },
                     onDismiss = { if (!saving) pendingRecurringEdit = null },
+                )
+            }
+
+            pendingInvitationReply?.let { reply ->
+                RegisterOverlayDismiss(true) { if (!invitationSaving) pendingInvitationReply = null }
+                RecurringScopeDialog(
+                    title = "Apply your response to",
+                    allowFollowing = false,
+                    onSelect = { chosen ->
+                        pendingInvitationReply = null
+                        applyInvitationReply(reply, chosen)
+                    },
+                    onDismiss = { if (!invitationSaving) pendingInvitationReply = null },
                 )
             }
 
@@ -2272,6 +2366,67 @@ private fun EditorColorPickerPane(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InvitationResponseCard(
+    current: GuestResponse?,
+    saving: Boolean,
+    enabled: Boolean,
+    onReply: (GuestResponse) -> Unit,
+) {
+    GroupedCard(contentPadding = CalendulaTokens.GroupedInset) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Reply,
+                    contentDescription = null,
+                    tint = MutedInk,
+                    modifier = Modifier.size(24.dp),
+                )
+                Text("Your response", style = MaterialTheme.typography.titleMedium)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                GuestResponse.entries.forEachIndexed { index, response ->
+                    val label =
+                        when (response) {
+                            GuestResponse.ACCEPTED -> "Accept"
+                            GuestResponse.TENTATIVE -> "Maybe"
+                            GuestResponse.DECLINED -> "Decline"
+                        }
+                    ToggleButton(
+                        checked = current == response,
+                        onCheckedChange = { onReply(response) },
+                        enabled = enabled && !saving,
+                        shapes =
+                            when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                GuestResponse.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(label)
+                    }
+                }
+            }
+        }
+    }
+}
+
+internal fun guestRoleLabel(role: String?): String? =
+    when (role?.trim()?.uppercase()) {
+        "OPT-PARTICIPANT" -> "Optional"
+        "NON-PARTICIPANT" -> "Resource"
+        "CHAIR" -> "Organizer"
+        else -> null
+    }
+
 @Composable
 private fun EditorGuestsPane(
     guests: List<EventGuest>,
@@ -2312,8 +2467,14 @@ private fun EditorGuestsPane(
                                 val trimmedEmail = emailInput.trim()
                                 if (trimmedEmail.isNotEmpty()) {
                                     val updated =
-                                        (guests + EventGuest(email = trimmedEmail, name = nameInput.trim().ifBlank { null }))
-                                            .distinctBy { it.email.lowercase() }
+                                        (
+                                            guests +
+                                                EventGuest(
+                                                    email = trimmedEmail,
+                                                    name = nameInput.trim().ifBlank { null },
+                                                    role = "REQ-PARTICIPANT",
+                                                )
+                                        ).distinctBy { it.email.lowercase() }
                                     onChange(updated)
                                     emailInput = ""
                                     nameInput = ""
@@ -2344,6 +2505,32 @@ private fun EditorGuestsPane(
                                         if (!guest.name.isNullOrBlank()) {
                                             Text(guest.email, style = MaterialTheme.typography.bodySmall, color = MutedInk)
                                         }
+                                        val details =
+                                            listOfNotNull(
+                                                guestStatusLabel(guest.status),
+                                                guestRoleLabel(guest.role),
+                                            ).joinToString(" · ")
+                                        if (details.isNotBlank()) {
+                                            Text(details, style = MaterialTheme.typography.labelSmall, color = MutedInk)
+                                        }
+                                    }
+                                    val optional =
+                                        guest.role?.trim()?.equals("OPT-PARTICIPANT", ignoreCase = true) == true
+                                    TextButton(
+                                        onClick = {
+                                            val updatedRole = if (optional) "REQ-PARTICIPANT" else "OPT-PARTICIPANT"
+                                            onChange(
+                                                guests.map { item ->
+                                                    if (item.email.equals(guest.email, ignoreCase = true)) {
+                                                        item.copy(role = updatedRole)
+                                                    } else {
+                                                        item
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    ) {
+                                        Text(if (optional) "Optional" else "Required")
                                     }
                                     IconButton(onClick = { onChange(guests.filterNot { it.email == guest.email }) }) {
                                         Icon(Icons.Default.Close, contentDescription = "Remove guest", tint = MutedInk)

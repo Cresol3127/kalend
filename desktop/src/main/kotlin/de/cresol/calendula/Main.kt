@@ -2189,6 +2189,7 @@ internal fun CalendulaApp(
                                     settingsInitialSection = SettingsSection.CALENDARS
                                     showSettings = true
                                 },
+                                selfEmail = accountConfiguration.username.takeIf { it.contains('@') },
                             )
 
                         is ScreenDestination.Inspect ->
@@ -2211,6 +2212,7 @@ internal fun CalendulaApp(
                                     settingsInitialSection = SettingsSection.CALENDARS
                                     showSettings = true
                                 },
+                                selfEmail = accountConfiguration.username.takeIf { it.contains('@') },
                             )
 
                         ScreenDestination.Search ->

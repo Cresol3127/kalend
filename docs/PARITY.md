@@ -147,8 +147,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Recurrence picker (presets + custom) | `desktop/.../RecurrencePicker.kt`, `Inspector.kt` | same | Two-step picker: presets or Custom with interval, weekday toggles, monthly weekday position, and never/date/count end conditions. |
 | Recurrence end condition and monthly position | `core/.../SimpleRecurrence.kt`, `RecurrencePicker.kt` | same | Never/Until/Count, BYDAY weekday sets, and monthly ordinal weekday; new monthly positions realign the start date. |
 | Time zone picker search/recent | `Inspector.kt` | different | Basic picker only. |
-| Guest editor add/remove/required/optional | `Inspector.kt` | different | Guests editable; response status and roles partial. |
-| Invitation response (accept/maybe/decline + scope) | — | missing | Missing. |
+| Guest editor add/remove/required/optional | `Inspector.kt` | same | Guests editable with required/optional role toggle, per-guest response status/role labels, and role/status preserved through the codec. |
+| Invitation response (accept/maybe/decline + scope) | `Inspector.kt`, `Main.kt`, `core/.../IcalendarCodec.kt` | same | Matching attendee sees Accept/Maybe/Decline card; updates PARTSTAT without touching other attendees or unmodelled attendee parameters; recurring replies prompt occurrence/series scope. |
 | Template save/edit/delete/pin dialogs | — | missing | Missing. |
 | Quick add bar | — | missing | Missing. |
 | Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
@@ -229,7 +229,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Event colours / tone (Oklch) | `core/.../domain/color/Oklch.kt`, `EventTone.kt` | same | Ported and tested. |
 | Colour palette names/custom picker | `CalendulaColors.kt` | different | Names/custom color UI partial. |
 | Event details: availability/status/visibility/color | `Inspector.kt` | different | Fields editable; guards for unsupported calendars partial. |
-| Event guests | `Inspector.kt`, `IcalendarCodec.kt` | different | Guest list sync via ATTENDEE; no participation response or required/optional UI. |
+| Event guests | `Inspector.kt`, `IcalendarCodec.kt` | same | ATTENDEE round-trips CN/ROLE/PARTSTAT and preserves unmodelled parameters; detail and editor show response status/role; self-response card updates PARTSTAT. |
 | Reminders per event | `Inspector.kt`, `IcalendarCodec.kt` | different | VALARM editing/parsing; multiple alarms exist; custom/fixed-time UI partial. |
 | Recurring reminder expansion | `ReminderScheduler.kt` | different | Desktop scheduler for Linux notifications. |
 | Contact birthdays/anniversaries | `core/.../contacts/ContactSpecialDates.kt`, `SpecialDatesSyncEngine.kt` | different | Pure vCard parser and date/formatting model ported; deterministic managed UIDs, yearless/leap-day handling, per-occurrence age titles via `X-CALENDULA-AGE-TITLE`, idempotent local-calendar reconcile. Source is read-only local vCard files; optional CardDAV still pending. |
@@ -260,7 +260,7 @@ therefore **different** (same concept, different resource/wording) or
 | `event_detail_*`, `event_untitled`, `calendar_unnamed`, `link_open_failed` | 24 | different | Detail labels in Inspector; some missing. |
 | `event_edit_*` | 81 | different | Editor labels hardcoded; recurrence custom/conflict/gone/import reminder missing. |
 | `event_delete_*`, `event_move_*`, `event_resize_*`, `event_selection_*`, `event_draft_*`, `event_action_*`, `event_share_*` | 38 | different | Single confirm; scoped/move/resize strings missing. |
-| `event_attendee_*`, `event_status_*`, `event_availability_*`, `event_access_*`, `invitation_*` | 30 | different | Basic labels; responses/roles missing. |
+| `event_attendee_*`, `event_status_*`, `event_availability_*`, `event_access_*`, `invitation_*` | 30 | different | Response/role labels and invitation card present as hardcoded English strings. |
 | `recurrence_*`, `duration_*` | 26 | different | Preset labels only. |
 | `reminder_*`, `digest_*`, `settings_digest_*`, `settings_fixed_reminder*`, `settings_allday_*` | 80 | different | Desktop reminder labels; daily digest/fixed time missing. |
 | `onboarding_*` | 47 | missing | No onboarding. |

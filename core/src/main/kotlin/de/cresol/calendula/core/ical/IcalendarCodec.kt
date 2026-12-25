@@ -4,6 +4,7 @@ import biweekly.Biweekly
 import biweekly.ICalendar
 import biweekly.component.VAlarm
 import biweekly.component.VEvent
+import biweekly.parameter.ParticipationStatus
 import biweekly.parameter.Related
 import biweekly.property.Attendee
 import biweekly.property.Classification
@@ -474,16 +475,51 @@ class IcalendarCodec {
         }
         val targetGuests = event.guests
         if (targetGuests != null && (!preserveUnchanged || component.decodeGuests() != targetGuests)) {
+            val existingAttendees =
+                component.attendees
+                    .mapNotNull { attendee ->
+                        val email = attendee.attendeeEmail() ?: return@mapNotNull null
+                        email.lowercase() to attendee
+                    }.toMap()
             component.removeProperties(Attendee::class.java)
             targetGuests
                 .filter { it.email.isNotBlank() }
                 .distinctBy { it.email.trim().lowercase() }
                 .forEach { guest ->
-                    val attendee = component.addAttendee(guest.email.trim())
-                    guest.name
-                        ?.trim()
-                        ?.takeIf(String::isNotEmpty)
-                        ?.let { attendee.commonName = it }
+                    val email = guest.email.trim()
+                    val existing = existingAttendees[email.lowercase()]
+                    val attendee =
+                        if (existing != null) {
+                            Attendee(existing).also { component.addProperty(it) }
+                        } else {
+                            component.addAttendee(email)
+                        }
+                    attendee.commonName = guest.name?.trim()?.takeIf(String::isNotEmpty)
+                    attendee.participationStatus =
+                        when (
+                            guest.status
+                                ?.trim()
+                                ?.takeIf(String::isNotEmpty)
+                                ?.uppercase()
+                        ) {
+                            null -> null
+                            "ACCEPTED" -> ParticipationStatus.ACCEPTED
+                            "DECLINED" -> ParticipationStatus.DECLINED
+                            "TENTATIVE" -> ParticipationStatus.TENTATIVE
+                            "NEEDS-ACTION" -> ParticipationStatus.NEEDS_ACTION
+                            else -> {
+                                attendee.setParameter("PARTSTAT", guest.status.trim().uppercase())
+                                null
+                            }
+                        }
+                    attendee.role =
+                        guest.role
+                            ?.trim()
+                            ?.takeIf(String::isNotEmpty)
+                            ?.let { role -> biweekly.parameter.Role.get(role.uppercase()) }
+                    if (guest.role?.isNotBlank() == true) {
+                        attendee.participationLevel = null
+                    }
                 }
         }
     }
@@ -542,16 +578,17 @@ class IcalendarCodec {
             }.distinct()
             .sorted()
 
+    private fun Attendee.attendeeEmail(): String? =
+        email?.trim()?.takeIf(String::isNotEmpty)
+            ?: uri
+                ?.trim()
+                ?.removePrefix("mailto:")
+                ?.removePrefix("MAILTO:")
+                ?.takeIf(String::isNotEmpty)
+
     private fun VEvent.decodeGuests(): List<EventGuest> =
         attendees.mapNotNull { attendee ->
-            val rawEmail =
-                attendee.email?.trim()?.takeIf(String::isNotEmpty)
-                    ?: attendee.uri
-                        ?.trim()
-                        ?.removePrefix("mailto:")
-                        ?.removePrefix("MAILTO:")
-                        ?.takeIf(String::isNotEmpty)
-                    ?: return@mapNotNull null
+            val rawEmail = attendee.attendeeEmail() ?: return@mapNotNull null
             EventGuest(
                 email = rawEmail,
                 name = attendee.commonName?.trim()?.takeIf(String::isNotEmpty),
@@ -559,7 +596,18 @@ class IcalendarCodec {
                     attendee.participationStatus
                         ?.value
                         ?.trim()
-                        ?.takeIf(String::isNotEmpty),
+                        ?.takeIf(String::isNotEmpty)
+                        ?: attendee.getParameter("PARTSTAT")?.trim()?.takeIf(String::isNotEmpty),
+                role =
+                    attendee.participationLevel
+                        ?.toString()
+                        ?.trim()
+                        ?.takeIf(String::isNotEmpty)
+                        ?: attendee.role
+                            ?.value
+                            ?.trim()
+                            ?.takeIf(String::isNotEmpty)
+                        ?: attendee.getParameter("ROLE")?.trim()?.takeIf(String::isNotEmpty),
             )
         }
 

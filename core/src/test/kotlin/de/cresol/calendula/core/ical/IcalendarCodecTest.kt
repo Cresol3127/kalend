@@ -7,6 +7,8 @@ import de.cresol.calendula.core.domain.EventGuest
 import de.cresol.calendula.core.domain.EventSchedule
 import de.cresol.calendula.core.domain.EventStatus
 import de.cresol.calendula.core.domain.EventVisibility
+import de.cresol.calendula.core.domain.GuestResponse
+import de.cresol.calendula.core.domain.applyGuestResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -210,8 +212,17 @@ class IcalendarCodecTest {
                 colorArgb = 0xFF3C74C8.toInt(),
                 guests =
                     listOf(
-                        EventGuest(email = "alex@example.test", name = "Alex"),
-                        EventGuest(email = "sam@example.test"),
+                        EventGuest(
+                            email = "alex@example.test",
+                            name = "Alex",
+                            status = "ACCEPTED",
+                            role = "REQ-PARTICIPANT",
+                        ),
+                        EventGuest(
+                            email = "sam@example.test",
+                            status = "NEEDS-ACTION",
+                            role = "OPT-PARTICIPANT",
+                        ),
                     ),
             )
 
@@ -234,6 +245,100 @@ class IcalendarCodecTest {
         assertEquals("Updated title", reDecoded.title)
         assertEquals(decoded.reminderMinutes, reDecoded.reminderMinutes)
         assertEquals(decoded.guests, reDecoded.guests)
+    }
+
+    @Test
+    fun `guest response status and role round trip and update without touching other attendees`() {
+        val event =
+            sampleEvent(
+                schedule =
+                    EventSchedule.Timed(
+                        ZonedDateTime.of(2026, 11, 26, 16, 30, 0, 0, ZoneId.of("Europe/Berlin")),
+                        ZonedDateTime.of(2026, 11, 26, 17, 0, 0, 0, ZoneId.of("Europe/Berlin")),
+                    ),
+            ).copy(
+                guests =
+                    listOf(
+                        EventGuest("alex@example.test", "Alex", status = "NEEDS-ACTION", role = "REQ-PARTICIPANT"),
+                        EventGuest("sam@example.test", status = "ACCEPTED", role = "OPT-PARTICIPANT"),
+                    ),
+            )
+        val encoded = codec.encode(event)
+        val decoded = codec.decode(encoded, event.calendarId).single()
+        assertEquals(event.guests, decoded.guests)
+
+        val replied =
+            decoded.copy(
+                guests =
+                    decoded.guests.orEmpty().applyGuestResponse(
+                        "alex@example.test",
+                        GuestResponse.TENTATIVE,
+                    ),
+            )
+        val updated = codec.updateResource(encoded, replied)
+        val reDecoded = codec.decode(updated, event.calendarId).single()
+        assertEquals("TENTATIVE", reDecoded.guests?.first { it.email == "alex@example.test" }?.status)
+        assertEquals("REQ-PARTICIPANT", reDecoded.guests?.first { it.email == "alex@example.test" }?.role)
+        assertEquals("ACCEPTED", reDecoded.guests?.first { it.email == "sam@example.test" }?.status)
+        assertEquals("OPT-PARTICIPANT", reDecoded.guests?.first { it.email == "sam@example.test" }?.role)
+    }
+
+    @Test
+    fun `guest response update preserves unmodelled attendee parameters`() {
+        val resource =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Calendula//Test//EN
+            BEGIN:VEVENT
+            UID:invite-1@example.test
+            DTSTAMP:20260101T100000Z
+            DTSTART:20260102T100000Z
+            DTEND:20260102T110000Z
+            SUMMARY:Team sync
+            ATTENDEE;CN=Alex;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CUTYPE=INDIVIDUAL;MEMBER="mailto:team@example.test":mailto:alex@example.test
+            ATTENDEE;CN=Sam;ROLE=OPT-PARTICIPANT;PARTSTAT=ACCEPTED:mailto:sam@example.test
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val decoded = codec.decode(resource, "calendar").single()
+        assertEquals(
+            listOf(
+                EventGuest(
+                    email = "alex@example.test",
+                    name = "Alex",
+                    status = "NEEDS-ACTION",
+                    role = "REQ-PARTICIPANT",
+                ),
+                EventGuest(
+                    email = "sam@example.test",
+                    name = "Sam",
+                    status = "ACCEPTED",
+                    role = "OPT-PARTICIPANT",
+                ),
+            ),
+            decoded.guests,
+        )
+
+        val replied =
+            decoded.copy(
+                guests =
+                    decoded.guests.orEmpty().applyGuestResponse(
+                        "ALEX@example.test",
+                        GuestResponse.TENTATIVE,
+                    ),
+            )
+        val encoded = codec.updateResource(resource, replied)
+        val unfolded = encoded.replace("\r\n ", "").replace("\n ", "")
+        assertTrue(unfolded.contains("PARTSTAT=TENTATIVE"), unfolded)
+        assertTrue(unfolded.contains("RSVP=TRUE"), unfolded)
+        assertTrue(unfolded.contains("CUTYPE=INDIVIDUAL"), unfolded)
+        assertTrue(unfolded.contains("MEMBER=\"mailto:team@example.test\""), unfolded)
+        assertTrue(unfolded.contains("ROLE=REQ-PARTICIPANT"), unfolded)
+        val reDecoded = codec.decode(encoded, "calendar").single()
+        assertEquals("TENTATIVE", reDecoded.guests?.first { it.email == "alex@example.test" }?.status)
+        assertEquals("REQ-PARTICIPANT", reDecoded.guests?.first { it.email == "alex@example.test" }?.role)
+        assertEquals("ACCEPTED", reDecoded.guests?.first { it.email == "sam@example.test" }?.status)
     }
 
     @Test

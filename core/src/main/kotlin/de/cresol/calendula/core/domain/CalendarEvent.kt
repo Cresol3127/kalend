@@ -87,7 +87,40 @@ data class EventGuest(
     val email: String,
     val name: String? = null,
     val status: String? = null,
+    /** iCalendar ROLE, for example `REQ-PARTICIPANT` or `OPT-PARTICIPANT`. */
+    val role: String? = null,
 )
+
+/** A guest's participation response, mapped to the iCalendar PARTSTAT value. */
+enum class GuestResponse(
+    val icalStatus: String,
+    val label: String,
+) {
+    ACCEPTED("ACCEPTED", "Accepted"),
+    TENTATIVE("TENTATIVE", "Tentative"),
+    DECLINED("DECLINED", "Declined"),
+}
+
+fun guestStatusLabel(status: String?): String? =
+    when (status?.trim()?.uppercase()) {
+        "ACCEPTED" -> "Accepted"
+        "DECLINED" -> "Declined"
+        "TENTATIVE" -> "Tentative"
+        "NEEDS-ACTION" -> "No response"
+        else -> status?.trim()?.takeIf(String::isNotEmpty)
+    }
+
+fun EventGuest.response(): GuestResponse? = GuestResponse.entries.firstOrNull { it.icalStatus.equals(status?.trim(), ignoreCase = true) }
+
+fun EventGuest.withResponse(response: GuestResponse): EventGuest = copy(status = response.icalStatus)
+
+fun List<EventGuest>.applyGuestResponse(
+    email: String,
+    response: GuestResponse,
+): List<EventGuest> =
+    map { guest ->
+        if (guest.email.trim().equals(email.trim(), ignoreCase = true)) guest.withResponse(response) else guest
+    }
 
 data class CalendarEvent(
     val uid: String,
