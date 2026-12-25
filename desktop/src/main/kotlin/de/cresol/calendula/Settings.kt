@@ -1158,13 +1158,19 @@ private fun ViewsSection(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val hours = preferences.timelineHours
+            val use24Hour = LocalUse24HourFormat.current
+            val locale = LocalFormatLocale.current
+
+            fun hourLabel(hour: Int): String = if (hour >= 24 && use24Hour) "24:00" else formatClockHour(hour % 24, use24Hour, locale)
+            val rowCount = if (hours.enabled) 6 else 4
             SectionLabel("Week & day")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     title = "Multi-day view",
                     subtitle = "How many days the multi-day view shows side by side. Today opens in the first column.",
                     selectedLabel = "${preferences.multiDayViewDays} days",
-                    shape = groupedRowShape(0, 3),
+                    shape = groupedRowShape(0, rowCount),
                 ) { dismiss ->
                     (2..7).forEach { count ->
                         SettingsDropdownItem(
@@ -1179,13 +1185,23 @@ private fun ViewsSection(
                 }
                 SettingsDropdownRow(
                     title = "Hour height",
-                    subtitle = "How much vertical space one hour takes in week and day view. Both views share this setting.",
+                    subtitle =
+                        if (hours.enabled) {
+                            "Set by Visible hours"
+                        } else {
+                            "How much vertical space one hour takes in week and day view. Both views share this setting."
+                        },
                     selectedLabel = preferences.timelineScale.label,
-                    shape = groupedRowShape(1, 3),
+                    shape = groupedRowShape(1, rowCount),
+                    enabled = !hours.enabled,
                 ) { dismiss ->
-                    TimelineScale.entries.forEach { scale ->
+                    val options =
+                        TimelineScale.presets +
+                            listOfNotNull(preferences.timelineScale as? TimelineScale.Custom)
+                    options.forEach { scale ->
                         SettingsDropdownItem(
                             label = scale.label,
+                            summary = scale.summary,
                             selected = scale == preferences.timelineScale,
                             onClick = {
                                 dismiss()
@@ -1195,10 +1211,91 @@ private fun ViewsSection(
                     }
                 }
                 SettingsSwitchRow(
+                    title = "Visible hours",
+                    subtitle =
+                        if (hours.enabled) {
+                            "${hourLabel(hours.startHour)} – ${hourLabel(hours.endHour)} fills the screen when a view opens"
+                        } else {
+                            "Fit a range of hours to the screen when week, multi-day or day view opens"
+                        },
+                    checked = hours.enabled,
+                    shape = groupedRowShape(2, rowCount),
+                    onCheckedChange = { enabled ->
+                        onPreferencesChange(
+                            preferences.copy(
+                                timelineHours =
+                                    TimelineHours.of(
+                                        enabled = enabled,
+                                        startHour = hours.startHour,
+                                        endHour = hours.endHour,
+                                    ),
+                            ),
+                        )
+                    },
+                )
+                if (hours.enabled) {
+                    SettingsDropdownRow(
+                        title = "From",
+                        subtitle =
+                            "The hour at the top of the screen when week, multi-day or day view opens. " +
+                                "Earlier hours are still a scroll away.",
+                        selectedLabel = hourLabel(hours.startHour),
+                        shape = groupedRowShape(3, rowCount),
+                    ) { dismiss ->
+                        TimelineHours.startOptions(hours.endHour).forEach { start ->
+                            SettingsDropdownItem(
+                                label = hourLabel(start),
+                                selected = start == hours.startHour,
+                                onClick = {
+                                    dismiss()
+                                    onPreferencesChange(
+                                        preferences.copy(
+                                            timelineHours =
+                                                TimelineHours.of(
+                                                    enabled = hours.enabled,
+                                                    startHour = start,
+                                                    endHour = hours.endHour,
+                                                ),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    SettingsDropdownRow(
+                        title = "Until",
+                        subtitle =
+                            "The hour at the bottom of the screen when a view opens. " +
+                                "Later hours are still a scroll away, and pinching zooms until the view is opened again.",
+                        selectedLabel = hourLabel(hours.endHour),
+                        shape = groupedRowShape(4, rowCount),
+                    ) { dismiss ->
+                        TimelineHours.endOptions(hours.startHour).forEach { end ->
+                            SettingsDropdownItem(
+                                label = hourLabel(end),
+                                selected = end == hours.endHour,
+                                onClick = {
+                                    dismiss()
+                                    onPreferencesChange(
+                                        preferences.copy(
+                                            timelineHours =
+                                                TimelineHours.of(
+                                                    enabled = hours.enabled,
+                                                    startHour = hours.startHour,
+                                                    endHour = end,
+                                                ),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                SettingsSwitchRow(
                     title = "Hour grid",
                     subtitle = "Seat each hour in its own cell in week and day view",
                     checked = preferences.showHourGrid,
-                    shape = groupedRowShape(2, 3),
+                    shape = groupedRowShape(if (hours.enabled) 5 else 3, rowCount),
                     onCheckedChange = { enabled ->
                         onPreferencesChange(preferences.copy(showHourGrid = enabled))
                     },
@@ -1813,13 +1910,15 @@ private fun SettingsDropdownRow(
     subtitle: String? = null,
     selectedLabel: String,
     shape: Shape,
+    enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     menuContent: @Composable (dismiss: () -> Unit) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     MorphPressSurface(
-        onClick = { expanded = true },
+        onClick = { if (enabled) expanded = true },
+        enabled = enabled,
         shape = shape,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1831,7 +1930,8 @@ private fun SettingsDropdownRow(
                     .fillMaxWidth()
                     .heightIn(
                         min = CalendulaTokens.ListRowMinHeight,
-                    ).padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp),
+                    ).padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp)
+                    .alpha(if (enabled) 1f else 0.5f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -1849,36 +1949,38 @@ private fun SettingsDropdownRow(
                         subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MutedInk,
-                        maxLines = 1,
+                        maxLines = if (enabled) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Box {
-                FilledTonalButton(
-                    onClick = { expanded = true },
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    modifier = Modifier.widthIn(max = 154.dp).height(40.dp),
-                ) {
-                    Text(
-                        selectedLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                CalendulaDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    menuContent { expanded = false }
+            if (enabled) {
+                Box {
+                    FilledTonalButton(
+                        onClick = { expanded = true },
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.widthIn(max = 154.dp).height(40.dp),
+                    ) {
+                        Text(
+                            selectedLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    CalendulaDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                    ) {
+                        menuContent { expanded = false }
+                    }
                 }
             }
         }
@@ -1889,10 +1991,22 @@ private fun SettingsDropdownRow(
 private fun SettingsDropdownItem(
     label: String,
     selected: Boolean,
+    summary: String? = null,
     onClick: () -> Unit,
 ) {
     DropdownMenuItem(
-        text = { Text(label, style = MaterialTheme.typography.pickerOption) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = MaterialTheme.typography.pickerOption)
+                if (!summary.isNullOrBlank()) {
+                    Text(
+                        summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedInk,
+                    )
+                }
+            }
+        },
         trailingIcon =
             if (selected) {
                 {

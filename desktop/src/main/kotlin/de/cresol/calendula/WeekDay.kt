@@ -41,9 +41,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,7 +61,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -67,9 +75,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private const val TIMELINE_START_HOUR = 0
 private const val TIMELINE_END_HOUR = 24
@@ -81,6 +94,65 @@ private const val TIMELINE_MINUTE_SPAN = TIMELINE_END_MINUTE - TIMELINE_START_MI
 private val TimelineGutterWidth = 48.dp
 private val TimelineGutterInset = 8.dp
 private val TimelineColumnGap = 2.dp
+
+internal fun Modifier.timelinePaging(onPageBy: (Int) -> Unit): Modifier =
+    pointerInput(onPageBy) {
+        val trackpadThreshold = TRACKPAD_PAGE_THRESHOLD_PX * density
+        val swipeThreshold = PAGE_SWIPE_THRESHOLD_PX * density
+        coroutineScope {
+            launch {
+                awaitPointerEventScope {
+                    var accumulated = 0f
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.type != PointerEventType.Scroll) continue
+                        val horizontal =
+                            event.changes.sumOf { change -> change.scrollDelta.x.toDouble() }.toFloat()
+                        if (horizontal == 0f) continue
+                        val (remaining, direction) =
+                            accumulatePageSwipe(
+                                accumulatedPx = accumulated,
+                                deltaPx = horizontal,
+                                thresholdPx = trackpadThreshold,
+                            )
+                        accumulated = remaining
+                        if (direction != 0) {
+                            event.changes.forEach { it.consume() }
+                            onPageBy(direction)
+                        }
+                    }
+                }
+            }
+            launch {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val buttons = currentEvent.buttons
+                    if (buttons.isSecondaryPressed || buttons.isTertiaryPressed) {
+                        return@awaitEachGesture
+                    }
+                    var totalX = 0f
+                    var totalY = 0f
+                    var handled = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        totalX += change.position.x - change.previousPosition.x
+                        totalY += change.position.y - change.previousPosition.y
+                        if (!handled &&
+                            abs(totalX) > swipeThreshold &&
+                            abs(totalX) > abs(totalY) * 2f
+                        ) {
+                            val direction = if (totalX < 0f) 1 else -1
+                            event.changes.forEach { it.consume() }
+                            onPageBy(direction)
+                            handled = true
+                        }
+                    }
+                }
+            }
+        }
+    }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -107,6 +179,8 @@ internal fun CalendarCanvas(
     onOpenAgendaRangePicker: () -> Unit = {},
     monthDayPanelWidthDp: Float = 320f,
     hiddenMonthCalendarIds: Set<String> = emptySet(),
+    onPageBy: (Int) -> Unit = {},
+    onTimelineScaleChange: (TimelineScale) -> Unit = {},
 ) {
     val visibleEvents = events.filter { event -> calendars.firstOrNull { it.id == event.calendarId }?.visible == true }
     val fadeSpec = rememberCalendarFadeSpec()
@@ -158,6 +232,8 @@ internal fun CalendarCanvas(
                                 dragToReschedule = dragToReschedule,
                                 onRescheduleEvent = onRescheduleEvent,
                                 onBlockedReschedule = onBlockedReschedule,
+                                onPageBy = onPageBy,
+                                onTimelineScaleChange = onTimelineScaleChange,
                             )
                         }
 
@@ -178,6 +254,8 @@ internal fun CalendarCanvas(
                                 onRescheduleEvent = onRescheduleEvent,
                                 onBlockedReschedule = onBlockedReschedule,
                                 displayedDayCount = LocalCalendulaPreferences.current.multiDayViewDays,
+                                onPageBy = onPageBy,
+                                onTimelineScaleChange = onTimelineScaleChange,
                             )
 
                         CalendarView.DAY ->
@@ -196,6 +274,8 @@ internal fun CalendarCanvas(
                                 dragToReschedule = dragToReschedule,
                                 onRescheduleEvent = onRescheduleEvent,
                                 onBlockedReschedule = onBlockedReschedule,
+                                onPageBy = onPageBy,
+                                onTimelineScaleChange = onTimelineScaleChange,
                             )
 
                         CalendarView.MONTH ->
@@ -256,6 +336,8 @@ internal fun WeekSchedule(
     onRescheduleEvent: (CalendarEntry, LocalDate, LocalTime) -> Unit = { _, _, _ -> },
     onBlockedReschedule: (CalendarEntry, String) -> Unit = { _, _ -> },
     displayedDayCount: Int = 7,
+    onPageBy: (Int) -> Unit = {},
+    onTimelineScaleChange: (TimelineScale) -> Unit = {},
 ) {
     val weekStartMode = LocalWeekStart.current
     val locale = LocalFormatLocale.current
@@ -297,7 +379,12 @@ internal fun WeekSchedule(
                     outerMorph?.gated { pageTransition.targetState == EnterExitState.Visible }
                 }
             WithViewMorph(pageMorph) {
-                Column(Modifier.fillMaxSize().padding(end = 8.dp)) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(end = 8.dp)
+                        .timelinePaging(onPageBy = onPageBy),
+                ) {
                     WeekHeader(days = days, today = today, showWeekNumber = displayedDayCount == 7)
                     AllDayStrip(
                         days = days,
@@ -326,6 +413,7 @@ internal fun WeekSchedule(
                         dragToReschedule = dragToReschedule,
                         onRescheduleEvent = onRescheduleEvent,
                         onBlockedReschedule = onBlockedReschedule,
+                        onTimelineScaleChange = onTimelineScaleChange,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 }
@@ -663,16 +751,46 @@ private fun TimelineGrid(
     dragToReschedule: Boolean = true,
     onRescheduleEvent: (CalendarEntry, LocalDate, LocalTime) -> Unit = { _, _, _ -> },
     onBlockedReschedule: (CalendarEntry, String) -> Unit = { _, _ -> },
+    onTimelineScaleChange: (TimelineScale) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val preferences = LocalCalendulaPreferences.current
     val hourGridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+    val latestOnScaleChange by rememberUpdatedState(onTimelineScaleChange)
+    val zoomState = remember { TimelineZoomState(preferences.timelineScale, preferences.timelineHours) }
+    LaunchedEffect(preferences.timelineScale) {
+        zoomState.adoptStored(preferences.timelineScale)
+    }
+    LaunchedEffect(preferences.timelineHours) {
+        zoomState.adoptHours(preferences.timelineHours)
+    }
+    var zoomGeneration by remember { mutableIntStateOf(0) }
+    var zoomTargetScroll by remember { mutableStateOf<Int?>(null) }
+    var ctrlZooming by remember { mutableStateOf(false) }
+    LaunchedEffect(zoomGeneration) {
+        if (zoomGeneration == 0) return@LaunchedEffect
+        val target = zoomTargetScroll
+        withFrameNanos { }
+        withFrameNanos { }
+        if (target != null) {
+            scrollState.scrollTo(target.coerceIn(0, scrollState.maxValue))
+        }
+        delay(250)
+        ctrlZooming = false
+    }
     BoxWithConstraints(modifier.padding(top = 8.dp)) {
-        val hourHeight = preferences.timelineScale.hourHeight.dp
+        val viewportHeight = maxHeight
+        val scale = zoomState.scale
+        val hours = zoomState.hours
+        val hourHeight = scale.hourHeight(viewportHeight)
         val totalHeight = hourHeight * TIMELINE_HOUR_COUNT
         val minuteHeightPx = with(density) { (hourHeight / 60f).toPx() }
+        val hourHeightPx = with(density) { hourHeight.toPx() }
+        val viewportHeightPx = with(density) { viewportHeight.toPx() }
+        val fillHourPx = with(density) { fillHourHeight(viewportHeight).toPx() }
+        val maxHourPx = with(density) { MAX_TIMELINE_HOUR_HEIGHT_DP.dp.toPx() }
         val columnGapPx = with(density) { TimelineColumnGap.toPx() }
         val dragController =
             rememberTimelineDragController(
@@ -691,8 +809,32 @@ private fun TimelineGrid(
             dragController.cancel()
         }
         TimelineAutoScrollEffect(dragController = dragController)
-        LaunchedEffect(hourHeight) {
-            scrollState.scrollTo(scrollState.maxValue / 2)
+        LaunchedEffect(days, scale, hours.enabled, hours.startHour, hours.endHour) {
+            if (ctrlZooming) return@LaunchedEffect
+            withFrameNanos { }
+            val fitHours = scale as? TimelineScale.FitHours
+            when {
+                fitHours != null -> {
+                    var target: Int? = null
+                    var attempts = 0
+                    while (target == null && attempts < 8) {
+                        target =
+                            startHourScroll(
+                                maxValue = scrollState.maxValue,
+                                viewportPx = viewportHeightPx,
+                                startHour = fitHours.startHour,
+                                hourPx = hourHeightPx,
+                            )
+                        if (target == null) {
+                            withFrameNanos { }
+                            attempts++
+                        }
+                    }
+                    if (target != null) scrollState.scrollTo(target)
+                }
+                scale is TimelineScale.FitDay -> scrollState.scrollTo(0)
+                else -> scrollState.scrollTo(scrollState.maxValue / 2)
+            }
         }
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -710,7 +852,40 @@ private fun TimelineGrid(
                         .clip(RoundedCornerShape(CalendulaTokens.TimelineCorner))
                         .background(MaterialTheme.colorScheme.background)
                         .onGloballyPositioned { dragController.viewportCoordinates = it }
-                        .verticalScroll(scrollState),
+                        .pointerInput(viewportHeight, fillHourPx, maxHourPx) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (event.type != PointerEventType.Scroll) continue
+                                    if (!event.keyboardModifiers.isCtrlPressed) continue
+                                    val change = event.changes.firstOrNull() ?: continue
+                                    val deltaY = change.scrollDelta.y
+                                    if (deltaY == 0f) continue
+                                    event.changes.forEach { it.consume() }
+                                    val oldHourPx =
+                                        with(density) { zoomState.scale.hourHeight(viewportHeight).toPx() }
+                                    val newPx =
+                                        zoomedHourHeightPx(
+                                            currentHourPx = oldHourPx,
+                                            scrollDeltaY = deltaY,
+                                            fillPx = fillHourPx,
+                                            maxPx = maxHourPx,
+                                        )
+                                    val target =
+                                        anchoredScroll(
+                                            scroll = scrollState.value.toFloat(),
+                                            centroidY = change.position.y,
+                                            oldHourPx = oldHourPx,
+                                            newHourPx = newPx,
+                                        )
+                                    ctrlZooming = true
+                                    zoomTargetScroll = target.roundToInt().coerceAtLeast(0)
+                                    val newScale = zoomState.setCustom(with(density) { newPx.toDp() })
+                                    if (!zoomState.hours.enabled) latestOnScaleChange(newScale)
+                                    zoomGeneration++
+                                }
+                            }
+                        }.verticalScroll(scrollState),
             ) {
                 BoxWithConstraints(
                     modifier =
@@ -1147,6 +1322,8 @@ private fun DaySchedule(
     dragToReschedule: Boolean = true,
     onRescheduleEvent: (CalendarEntry, LocalDate, LocalTime) -> Unit = { _, _, _ -> },
     onBlockedReschedule: (CalendarEntry, String) -> Unit = { _, _ -> },
+    onPageBy: (Int) -> Unit = {},
+    onTimelineScaleChange: (TimelineScale) -> Unit = {},
 ) {
     val today = LocalDate.now()
     val slideSpec = rememberCalendarSlideSpec()
@@ -1172,7 +1349,12 @@ private fun DaySchedule(
                     outerMorph?.gated { dayTransition.targetState == EnterExitState.Visible }
                 }
             WithViewMorph(pageMorph) {
-                Column(Modifier.fillMaxSize().padding(end = 8.dp)) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(end = 8.dp)
+                        .timelinePaging(onPageBy = onPageBy),
+                ) {
                     DayHeader(day = shownDate, today = today)
                     AllDayStrip(
                         days = listOf(shownDate),
@@ -1202,6 +1384,7 @@ private fun DaySchedule(
                         dragToReschedule = dragToReschedule,
                         onRescheduleEvent = onRescheduleEvent,
                         onBlockedReschedule = onBlockedReschedule,
+                        onTimelineScaleChange = onTimelineScaleChange,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                 }
@@ -1373,14 +1556,9 @@ private fun EventCard(
             enabled = dragEnabled && dragController != null,
             key = Triple(event.id, event.date, event.start),
             onPickUp = { pointerInRoot ->
-                if (isRecurringOccurrence(event)) {
-                    onBlockedReschedule(event, BLOCKED_RECURRING_RESCHEDULE_REASON)
-                    TimelinePickUpResult.BlockedHold
-                } else {
-                    val session = dragController?.begin(event, pointerInRoot)
-                    heldSession[0] = session
-                    if (session != null) TimelinePickUpResult.Drag else TimelinePickUpResult.None
-                }
+                val session = dragController?.begin(event, pointerInRoot)
+                heldSession[0] = session
+                if (session != null) TimelinePickUpResult.Drag else TimelinePickUpResult.None
             },
             onMove = { pointerInRoot ->
                 val session = heldSession[0] ?: return@timelineDragSource

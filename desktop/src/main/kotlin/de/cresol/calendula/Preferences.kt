@@ -83,15 +83,6 @@ internal enum class PastEventDisplay(
     HIDE("Hide"),
 }
 
-internal enum class TimelineScale(
-    val label: String,
-    val hourHeight: Int,
-) {
-    COMPACT("Compact", 40),
-    REGULAR("Regular", 56),
-    COMFORTABLE("Comfortable", 80),
-}
-
 internal enum class AppFont(
     val label: String,
 ) {
@@ -355,7 +346,8 @@ internal data class CalendulaPreferences(
     val dimCompletedEvents: Boolean = false,
     val tapOpensEditor: Boolean = false,
     val pastEventDisplay: PastEventDisplay = PastEventDisplay.SHOW,
-    val timelineScale: TimelineScale = TimelineScale.REGULAR,
+    val timelineScale: TimelineScale = TimelineScale.Regular,
+    val timelineHours: TimelineHours = TimelineHours(),
     val showHourGrid: Boolean = false,
     val multiDayViewDays: Int = 3,
     val harmoniseCalendarColors: Boolean = false,
@@ -497,9 +489,25 @@ internal class DesktopPreferencesStore(
                     defaults.pastEventDisplay,
                 ),
             timelineScale =
-                enumValue(
-                    preferences.get(KEY_TIMELINE_SCALE, null),
-                    defaults.timelineScale,
+                parseTimelineScale(preferences.get(KEY_TIMELINE_SCALE, null))
+                    ?: defaults.timelineScale,
+            timelineHours =
+                TimelineHours.of(
+                    enabled =
+                        preferences.getBoolean(
+                            KEY_TIMELINE_HOURS_ENABLED,
+                            defaults.timelineHours.enabled,
+                        ),
+                    startHour =
+                        preferences.getInt(
+                            KEY_TIMELINE_HOURS_START,
+                            defaults.timelineHours.startHour,
+                        ),
+                    endHour =
+                        preferences.getInt(
+                            KEY_TIMELINE_HOURS_END,
+                            defaults.timelineHours.endHour,
+                        ),
                 ),
             showHourGrid =
                 preferences.getBoolean(
@@ -654,7 +662,10 @@ internal class DesktopPreferencesStore(
             preferences.putBoolean(KEY_DIM_COMPLETED_EVENTS, value.dimCompletedEvents)
             preferences.putBoolean(KEY_TAP_OPENS_EDITOR, value.tapOpensEditor)
             preferences.put(KEY_PAST_EVENT_DISPLAY, value.pastEventDisplay.name)
-            preferences.put(KEY_TIMELINE_SCALE, value.timelineScale.name)
+            preferences.put(KEY_TIMELINE_SCALE, value.timelineScale.storageValue())
+            preferences.putBoolean(KEY_TIMELINE_HOURS_ENABLED, value.timelineHours.enabled)
+            preferences.putInt(KEY_TIMELINE_HOURS_START, value.timelineHours.startHour)
+            preferences.putInt(KEY_TIMELINE_HOURS_END, value.timelineHours.endHour)
             preferences.putBoolean(KEY_SHOW_HOUR_GRID, value.showHourGrid)
             preferences.putInt(
                 KEY_MULTI_DAY_VIEW_DAYS,
@@ -756,6 +767,9 @@ internal class DesktopPreferencesStore(
         const val KEY_TAP_OPENS_EDITOR = "tap-opens-editor"
         const val KEY_PAST_EVENT_DISPLAY = "past-event-display"
         const val KEY_TIMELINE_SCALE = "timeline-scale"
+        const val KEY_TIMELINE_HOURS_ENABLED = "timeline-hours-enabled"
+        const val KEY_TIMELINE_HOURS_START = "timeline-hours-start"
+        const val KEY_TIMELINE_HOURS_END = "timeline-hours-end"
         const val KEY_SHOW_HOUR_GRID = "show-hour-grid"
         const val KEY_MULTI_DAY_VIEW_DAYS = "multi-day-view-days"
         const val KEY_HARMONISE_CALENDAR_COLORS = "harmonise-calendar-colors"

@@ -44,6 +44,12 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Timeline views now support trackpad horizontal scrolling and horizontal drag
+  paging across weeks, multi-day pages and days.
+- Week and day timelines now offer "Fit whole day", visible-hours ("Fit a range
+  of hours to the screen when week, multi-day or day view opens") with From and
+  Until hour pickers, and Ctrl+scroll zoom anchored at the pointer. Pinched
+  custom heights are stored as a custom scale unless visible hours are enabled.
 - Month view now offers all five Android styles: Pages, Scrolling months
   (sticky month headings with gaps), Seamless weeks (unbroken week stream),
   Split and Pop-up (tap a day for an events card over the grid).

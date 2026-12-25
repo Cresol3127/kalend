@@ -30,10 +30,10 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/month/MonthChipTime.kt` | `desktop/.../Month.kt` | different | Start-time labels exist, setting wiring partial. |
 | `ui/month/MonthStylePreview.kt` | `desktop/.../MonthStylePreview.kt` | different | Lightweight live previews for all five styles with sample events. |
 | `ui/month/MonthMorph.kt` | `desktop/.../Motion.kt` | different | Motion approximated. |
-| `ui/week/WeekScreen.kt` | `desktop/.../WeekDay.kt` | different | Day/Week/Multi-day timeline; paging, visible hours, fit-day and zoom missing. |
+| `ui/week/WeekScreen.kt` | `desktop/.../WeekDay.kt` | different | Day/Week/Multi-day timeline; trackpad/swipe paging, Fit whole day, visible hours and Ctrl+scroll zoom implemented. |
 | `ui/week/ColumnGeometry.kt` | `desktop/.../TimedEventPlacement.kt` | different | Column overlap geometry implemented separately. |
 | `ui/week/DayCountPinch.kt` | — | missing | Multi-day pinch count; desktop has setting only. |
-| `ui/week/WeekPaging.kt` | `desktop/.../WeekDay.kt` | missing | Swipe/trackpad paging missing. |
+| `ui/week/WeekPaging.kt` | `desktop/.../WeekDay.kt` | different | Trackpad horizontal scroll and horizontal drag page week/day/multi-day timelines; no Compose pager. |
 | `ui/week/TimelineActions.kt` | `desktop/.../TimelineDrag.kt` | different | Drag-to-move/resize exists, including scoped recurring reschedules via a scope prompt. |
 | `ui/week/WeekViewPreview.kt` | — | missing | Preview not ported. |
 | `ui/agenda/AgendaScreen.kt` | `desktop/.../Agenda.kt` | different | Forward multi-day agenda implemented. |
@@ -55,7 +55,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/imports/ImportScreen.kt` | `desktop/.../BackupScreen.kt` | different | Import/restore exists; dedup summary and warnings partial. |
 | `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
 | `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, fonts present; soften colors, app name/icon, dynamic color Android-only. |
-| `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale present; hidden/order/past events partial. |
+| `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale, visible hours (From/Until), hour grid, month style present; hidden/order/past events partial. |
 | `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
 | `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
@@ -86,16 +86,16 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/common/CalendarView.kt` | `desktop/.../Main.kt` | different | View enum includes Multi-day on desktop. |
 | `ui/common/ViewSwitcherPill.kt` | `desktop/.../AppBar.kt` | different | Approximated. |
 | `ui/common/CalendarTitle.kt` | `desktop/.../AppBar.kt` | different | Month/title formatting present. |
-| `ui/common/CalendarPager.kt` | `desktop/.../Main.kt` | different | Paging via buttons/keyboard; no swipe on timeline. |
+| `ui/common/CalendarPager.kt` | `desktop/.../Main.kt` | different | Paging via buttons/keyboard plus swipe/trackpad on timelines; month still has no swipe pager. |
 | `ui/common/CalendarDatePickerDialog.kt` | `desktop/.../Inspector.kt` | different | Desktop date pickers used. |
 | `ui/common/TimePickerAlert.kt` | `desktop/.../Inspector.kt` | different | Time picker implementation differs. |
 | `ui/common/TimeZonePicker.kt` | `desktop/.../Inspector.kt` | different | Time zone field exists; search/catalog parity partial. |
 | `ui/common/RecurringScopeDialog.kt` | `desktop/.../Inspector.kt` | different | Scope dialog used for edit, move and delete; wording/option cards approximated. |
 | `ui/common/EventMoveHost.kt` | `desktop/.../TimelineDrag.kt`, `Main.kt` | different | Cross-calendar move on save; timeline drag supports this/following/series scope prompts. Month drag still missing. |
 | `ui/common/EventDrag.kt` | `desktop/.../TimelineDrag.kt`, `Month.kt` | different | Timeline drag exists; Month drag missing. |
-| `ui/common/TimelineZoom.kt` | — | missing | Pinch/Ctrl+scroll zoom missing. |
-| `ui/common/TimelineHours.kt` | — | missing | Visible-hours range setting missing. |
-| `ui/common/TimelineScale.kt` | `desktop/.../Preferences.kt` | different | Hour height presets exist. |
+| `ui/common/TimelineZoom.kt` | `desktop/.../TimelineScale.kt`, `WeekDay.kt` | different | Ctrl+scroll zoom anchored at the pointer with the same fill/max clamp as upstream pinch. |
+| `ui/common/TimelineHours.kt` | `desktop/.../TimelineScale.kt`, `Settings.kt` | different | Range clamp, start-hour scroll, settings wording and options match; visual unverified. |
+| `ui/common/TimelineScale.kt` | `desktop/.../TimelineScale.kt`, `Preferences.kt` | different | Fit whole day, Compact/Regular/Comfortable, Custom and FitHours scales with upstream hour heights. |
 | `ui/common/EventSelectionHost.kt` | `desktop/.../SearchScreen.kt` | different | Search selection exists; timeline selection missing. |
 | `ui/common/EventTemplateUi.kt` | — | missing | Event templates missing. |
 | `ui/common/RecurrenceText.kt` | `desktop/.../RecurrenceText.kt` | same | Localized rule descriptions (interval, weekdays, monthly position, UNTIL/COUNT) and next-occurrence previews; custom rules outside the simple shape are described generically. |
@@ -178,8 +178,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Time format (auto/12/24) | `Preferences.kt` | same | Explicit format locale passed. |
 | Hour grid | `Preferences.kt` | different | Preference exists; grid rendering approximate. |
 | Multi-day view count | `Preferences.kt` | different | Fixed preference; no pinch. |
-| Timeline hour height | `Preferences.kt` | different | Presets exist; no fit-day or zoom. |
-| Visible hours | — | missing | Missing. |
+| Timeline hour height | `Preferences.kt`, `TimelineScale.kt` | different | Fit whole day, Compact/Regular/Comfortable and Ctrl+scroll Custom; pinch replaced by Ctrl+scroll. |
+| Visible hours | `Preferences.kt`, `TimelineScale.kt`, `Settings.kt` | different | Enable switch, From/Until hour pickers, open scroll and fit-to-screen; visual unverified. |
 | Month view style | `Preferences.kt`, `MonthStylePreview.kt` | same | All five styles, persisted; picker shows a live preview and description. |
 | Drawer view order | — | missing | Order fixed. |
 | Past events in Agenda | `Preferences.kt` | different | Setting exists; behavior partial. |

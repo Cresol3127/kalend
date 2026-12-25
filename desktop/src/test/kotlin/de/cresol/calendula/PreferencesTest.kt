@@ -1,5 +1,6 @@
 package de.cresol.calendula
 
+import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -38,7 +39,8 @@ class PreferencesTest {
                     dimCompletedEvents = true,
                     tapOpensEditor = true,
                     pastEventDisplay = PastEventDisplay.DIM,
-                    timelineScale = TimelineScale.COMFORTABLE,
+                    timelineScale = TimelineScale.Comfortable,
+                    timelineHours = TimelineHours(enabled = true, startHour = 8, endHour = 20),
                     showHourGrid = true,
                     multiDayViewDays = 5,
                     harmoniseCalendarColors = true,
@@ -114,6 +116,47 @@ class PreferencesTest {
                 setOf(MoreFieldKind.TIME_ZONE, MoreFieldKind.RECURRENCE),
                 loaded.defaultFormFields,
             )
+        } finally {
+            node.removeNode()
+            node.flush()
+        }
+    }
+
+    @Test
+    fun `timeline scale and visible hours round trip`() {
+        val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
+        try {
+            val store = DesktopPreferencesStore(node)
+            val scales =
+                listOf(
+                    TimelineScale.FitDay,
+                    TimelineScale.Compact,
+                    TimelineScale.Regular,
+                    TimelineScale.Comfortable,
+                    TimelineScale.Custom(73.5f.dp),
+                    TimelineScale.FitHours(8, 19),
+                )
+            scales.forEach { scale ->
+                store.save(CalendulaPreferences(timelineScale = scale))
+                assertEquals(scale, store.load().timelineScale)
+            }
+            val hours = TimelineHours(enabled = true, startHour = 6, endHour = 21)
+            store.save(CalendulaPreferences(timelineHours = hours))
+            assertEquals(hours, store.load().timelineHours)
+        } finally {
+            node.removeNode()
+            node.flush()
+        }
+    }
+
+    @Test
+    fun `legacy uppercase timeline scale names still load`() {
+        val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
+        try {
+            node.put("timeline-scale", "COMFORTABLE")
+            assertEquals(TimelineScale.Comfortable, DesktopPreferencesStore(node).load().timelineScale)
+            node.put("timeline-scale", "UNKNOWN")
+            assertEquals(TimelineScale.Regular, DesktopPreferencesStore(node).load().timelineScale)
         } finally {
             node.removeNode()
             node.flush()

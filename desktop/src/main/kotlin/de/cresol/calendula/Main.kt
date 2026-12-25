@@ -2249,6 +2249,10 @@ internal fun CalendulaApp(
                                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                                             monthDayPanelWidthDp = preferences.monthDayPanelWidthDp,
                                             hiddenMonthCalendarIds = preferences.hiddenMonthCalendarIds,
+                                            onPageBy = { direction -> step(direction.toLong()) },
+                                            onTimelineScaleChange = { scale ->
+                                                onPreferencesChange(preferences.copy(timelineScale = scale))
+                                            },
                                             modifier = Modifier.fillMaxSize(),
                                         )
                                     }
