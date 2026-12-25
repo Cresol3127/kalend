@@ -29,6 +29,7 @@ data class CalDavCalendar(
     val description: String?,
     val colorHex: String? = null,
     val writable: Boolean = true,
+    val isLocal: Boolean = false,
 ) {
     val id: String
         get() = href.toString()

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
+import java.sql.DriverManager
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -453,6 +454,274 @@ class SqliteCalendarStoreTest {
                 store.resources(calendar.id).map { it.href.toString() }.toSet(),
             )
             assertEquals(corruptResource, store.resources(calendar.id).first { it.href == corruptResource.href })
+        }
+    }
+
+    @Test
+    fun `version 2 databases migrate to local calendars without losing remote data`() {
+        val database = temporaryDirectory.resolve("migrate-v2.sqlite")
+        createVersionedDatabase(database, version = 2)
+        val remote =
+            CalDavCalendar(
+                href = "http://127.0.0.1:5232/collection-root/cresol/old/".toHttpUrl(),
+                displayName = "Old remote",
+                description = "Kept",
+                colorHex = null,
+                writable = true,
+            )
+        val local =
+            CalDavCalendar(
+                href = "https://calendula.local/local-calendars/local-1/".toHttpUrl(),
+                displayName = "Local",
+                description = null,
+                colorHex = "#35A06A",
+                writable = true,
+                isLocal = true,
+            )
+
+        SqliteCalendarStore(database).use { store ->
+            assertEquals(listOf(remote), store.calendars())
+            store.saveCalendar(local)
+            assertEquals(setOf(remote, local), store.calendars().toSet())
+            store.removeUnusedCalendars(setOf(remote.id))
+            assertEquals(setOf(remote, local), store.calendars().toSet())
+        }
+
+        SqliteCalendarStore(database).use { reopened ->
+            assertEquals(setOf(remote, local), reopened.calendars().toSet())
+        }
+    }
+
+    @Test
+    fun `version 1 databases add writable color and local columns`() {
+        val database = temporaryDirectory.resolve("migrate-v1.sqlite")
+        createVersionedDatabase(database, version = 1)
+        SqliteCalendarStore(database).use { store ->
+            val remote = store.calendars().single()
+            assertEquals("Old remote", remote.displayName)
+            assertEquals(null, remote.colorHex)
+            assertTrue(remote.writable)
+            assertFalse(remote.isLocal)
+            store.saveCalendar(
+                CalDavCalendar(
+                    href = "https://calendula.local/local-calendars/local-1/".toHttpUrl(),
+                    displayName = "Local",
+                    description = null,
+                    isLocal = true,
+                ),
+            )
+            assertEquals(2, store.calendars().size)
+        }
+    }
+
+    @Test
+    fun `local calendars store events directly and cascade on delete`() {
+        val database = temporaryDirectory.resolve("local.sqlite")
+        val local =
+            CalDavCalendar(
+                href = "https://calendula.local/local-calendars/local-1/".toHttpUrl(),
+                displayName = "Personal",
+                description = "Only here",
+                colorHex = "#35A06A",
+                writable = true,
+                isLocal = true,
+            )
+        val event = sampleEvent(local.id).copy(etag = "\"local-1\"")
+        val resource =
+            CalDavObject(
+                href =
+                    local.href
+                        .newBuilder()
+                        .addPathSegment("event.ics")
+                        .build(),
+                etag = "\"local-1\"",
+                calendarData = codec.encode(event),
+            )
+
+        SqliteCalendarStore(database).use { store ->
+            store.saveCalendar(local)
+            store.saveLocalResource(local.id, resource)
+            assertEquals(listOf(event), store.events(local.id))
+            assertEquals(listOf(resource), store.resources(local.id))
+            assertTrue(store.allOutbox().isEmpty())
+            store.removeLocalResource(local.id, resource.href.toString())
+            assertTrue(store.events(local.id).isEmpty())
+
+            store.saveLocalResource(local.id, resource)
+            store.deleteLocalCalendar(local.id)
+            assertTrue(store.calendars().isEmpty())
+            assertThrows(IllegalStateException::class.java) { store.resources(local.id) }
+            assertThrows(IllegalStateException::class.java) { store.events(local.id) }
+        }
+    }
+
+    @Test
+    fun `local and remote write APIs reject each other`() {
+        val database = temporaryDirectory.resolve("local-scope.sqlite")
+        val remote = sampleCalendar()
+        val local =
+            CalDavCalendar(
+                href = "https://calendula.local/local-calendars/local-1/".toHttpUrl(),
+                displayName = "Personal",
+                description = null,
+                isLocal = true,
+            )
+        val localResource =
+            CalDavObject(
+                href =
+                    local.href
+                        .newBuilder()
+                        .addPathSegment("event.ics")
+                        .build(),
+                etag = "\"local-1\"",
+                calendarData = codec.encode(sampleEvent(local.id)),
+            )
+        val remoteResource =
+            CalDavObject(
+                href =
+                    remote.href
+                        .newBuilder()
+                        .addPathSegment("event.ics")
+                        .build(),
+                etag = "\"remote-1\"",
+                calendarData = codec.encode(sampleEvent(remote.id)),
+            )
+
+        SqliteCalendarStore(database).use { store ->
+            store.saveCalendar(remote)
+            store.saveCalendar(local)
+            assertThrows(IllegalArgumentException::class.java) {
+                store.saveRemoteResource(local.id, localResource)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.enqueue(OutboxCommand.Create(sampleEvent(local.id)))
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.saveLocalResource(remote.id, remoteResource)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.deleteLocalCalendar(remote.id)
+            }
+        }
+    }
+
+    @Test
+    fun `local calendar rejects duplicate event identities across resources`() {
+        val database = temporaryDirectory.resolve("local-duplicate.sqlite")
+        val local =
+            CalDavCalendar(
+                href = "https://calendula.local/local-calendars/local-1/".toHttpUrl(),
+                displayName = "Personal",
+                description = null,
+                isLocal = true,
+            )
+        val event = sampleEvent(local.id)
+
+        fun resource(name: String) =
+            CalDavObject(
+                href =
+                    local.href
+                        .newBuilder()
+                        .addPathSegment("$name.ics")
+                        .build(),
+                etag = "\"$name\"",
+                calendarData = codec.encode(event.copy(etag = "\"$name\"")),
+            )
+
+        SqliteCalendarStore(database).use { store ->
+            store.saveCalendar(local)
+            store.saveLocalResource(local.id, resource("one"))
+            assertThrows(IllegalArgumentException::class.java) {
+                store.saveLocalResource(local.id, resource("two"))
+            }
+        }
+    }
+
+    private fun createVersionedDatabase(
+        database: Path,
+        version: Int,
+    ) {
+        DriverManager.getConnection("jdbc:sqlite:${database.toAbsolutePath()}").use { connection ->
+            connection.createStatement().use { statement ->
+                val colorAndWritable =
+                    if (version >= 2) {
+                        """
+                        ,
+                        color_hex TEXT,
+                        writable INTEGER NOT NULL DEFAULT 1
+                        """.trimIndent()
+                    } else {
+                        ""
+                    }
+                statement.execute(
+                    """
+                    CREATE TABLE calendars(
+                        id TEXT PRIMARY KEY NOT NULL,
+                        href TEXT NOT NULL UNIQUE,
+                        display_name TEXT,
+                        description TEXT$colorAndWritable
+                    )
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    CREATE TABLE resources(
+                        href TEXT PRIMARY KEY NOT NULL,
+                        calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+                        etag TEXT,
+                        calendar_data TEXT NOT NULL,
+                        updated_at INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    CREATE TABLE events(
+                        calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+                        uid TEXT NOT NULL,
+                        recurrence_id TEXT NOT NULL,
+                        resource_href TEXT NOT NULL REFERENCES resources(href) ON DELETE CASCADE,
+                        etag TEXT,
+                        event_data TEXT NOT NULL,
+                        PRIMARY KEY(calendar_id, uid, recurrence_id)
+                    )
+                    """.trimIndent(),
+                )
+                statement.execute(
+                    """
+                    CREATE TABLE outbox(
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        operation TEXT NOT NULL CHECK(operation IN ('CREATE', 'UPDATE', 'DELETE')),
+                        calendar_id TEXT NOT NULL REFERENCES calendars(id) ON DELETE CASCADE,
+                        uid TEXT NOT NULL,
+                        recurrence_id TEXT NOT NULL,
+                        event_data TEXT NOT NULL,
+                        event_etag TEXT,
+                        base_resource_href TEXT,
+                        base_etag TEXT,
+                        base_resource_data TEXT,
+                        status TEXT NOT NULL CHECK(status IN ('PENDING', 'CONFLICT')),
+                        retry_count INTEGER NOT NULL DEFAULT 0 CHECK(retry_count >= 0),
+                        last_error TEXT,
+                        created_at INTEGER NOT NULL,
+                        CHECK(
+                            (operation = 'CREATE' AND base_resource_href IS NULL AND base_etag IS NULL AND base_resource_data IS NULL)
+                            OR
+                            (operation IN ('UPDATE', 'DELETE') AND base_resource_href IS NOT NULL AND base_etag IS NOT NULL AND base_resource_data IS NOT NULL)
+                        )
+                    )
+                    """.trimIndent(),
+                )
+                statement.execute("CREATE INDEX events_by_resource ON events(resource_href)")
+                statement.execute("CREATE INDEX outbox_by_status_created ON outbox(status, created_at, id)")
+                statement.execute(
+                    """
+                    INSERT INTO calendars(id, href, display_name, description)
+                    VALUES('http://127.0.0.1:5232/collection-root/cresol/old/', 'http://127.0.0.1:5232/collection-root/cresol/old/', 'Old remote', 'Kept')
+                    """.trimIndent(),
+                )
+                statement.execute("PRAGMA user_version = $version")
+            }
         }
     }
 

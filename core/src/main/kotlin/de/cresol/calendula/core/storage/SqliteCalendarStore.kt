@@ -51,14 +51,15 @@ class SqliteCalendarStore(
         connection
             .prepareStatement(
                 """
-                INSERT INTO calendars(id, href, display_name, description, color_hex, writable)
-                VALUES(?, ?, ?, ?, ?, ?)
+                INSERT INTO calendars(id, href, display_name, description, color_hex, writable, is_local)
+                VALUES(?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET
                     href = excluded.href,
                     display_name = excluded.display_name,
                     description = excluded.description,
                     color_hex = excluded.color_hex,
-                    writable = excluded.writable
+                    writable = excluded.writable,
+                    is_local = excluded.is_local
                 """.trimIndent(),
             ).use { statement ->
                 statement.setString(1, calendar.id)
@@ -67,6 +68,7 @@ class SqliteCalendarStore(
                 statement.setString(4, calendar.description)
                 statement.setString(5, calendar.colorHex)
                 statement.setInt(6, if (calendar.writable) 1 else 0)
+                statement.setInt(7, if (calendar.isLocal) 1 else 0)
                 statement.executeUpdate()
             }
     }
@@ -75,7 +77,11 @@ class SqliteCalendarStore(
     override fun calendars(): List<CalDavCalendar> =
         connection
             .prepareStatement(
-                "SELECT id, href, display_name, description, color_hex, writable FROM calendars ORDER BY display_name, href",
+                """
+                SELECT id, href, display_name, description, color_hex, writable, is_local
+                FROM calendars
+                ORDER BY display_name, href
+                """.trimIndent(),
             ).use { statement ->
                 statement.executeQuery().use { result ->
                     buildList {
@@ -87,6 +93,7 @@ class SqliteCalendarStore(
                                     description = result.getString("description"),
                                     colorHex = result.getString("color_hex"),
                                     writable = result.getInt("writable") != 0,
+                                    isLocal = result.getInt("is_local") != 0,
                                 ),
                             )
                         }
@@ -96,8 +103,11 @@ class SqliteCalendarStore(
 
     @Synchronized
     override fun removeUnusedCalendars(activeCalendarIds: Set<String>) {
-        val currentIds = calendars().map { it.id }
-        val staleIds = currentIds.filterNot { it in activeCalendarIds }
+        val currentCalendars = calendars()
+        val staleIds =
+            currentCalendars
+                .filterNot { calendar -> calendar.isLocal || calendar.id in activeCalendarIds }
+                .map { it.id }
         if (staleIds.isEmpty()) return
         val busyIds = allOutbox().mapTo(hashSetOf()) { it.command.event.calendarId }
         transaction {
@@ -115,11 +125,61 @@ class SqliteCalendarStore(
     }
 
     @Synchronized
-    override fun saveRemoteResource(
+    override fun deleteLocalCalendar(calendarId: String) {
+        val calendar = requireCalendar(calendarId)
+        require(calendar.isLocal) { "Only local calendars can be deleted directly." }
+        transaction {
+            connection
+                .prepareStatement("DELETE FROM calendars WHERE id = ? AND is_local = 1")
+                .use { statement ->
+                    statement.setString(1, calendarId)
+                    statement.executeUpdate()
+                }
+        }
+    }
+
+    @Synchronized
+    override fun saveLocalResource(
         calendarId: String,
         resource: CalDavObject,
     ) {
         val calendar = requireCalendar(calendarId)
+        require(calendar.isLocal) { "Local resources can only be saved to a local calendar." }
+        assertResourceInCalendar(calendar.href, resource.href)
+        val decodedEvents = codec.decode(resource.calendarData, calendarId, resource.etag)
+        requireUniqueEventIds(decodedEvents)
+        requireNoEventIdentityCollision(calendarId, resource.href.toString(), decodedEvents)
+        transaction {
+            saveResourceAndEvents(calendarId, resource, decodedEvents)
+        }
+    }
+
+    @Synchronized
+    override fun removeLocalResource(
+        calendarId: String,
+        href: String,
+    ) {
+        val calendar = requireCalendar(calendarId)
+        require(calendar.isLocal) { "Local resources can only be removed from a local calendar." }
+        val resourceUrl = href.toHttpUrl()
+        assertResourceInCalendar(calendar.href, resourceUrl)
+        transaction {
+            connection
+                .prepareStatement("DELETE FROM resources WHERE calendar_id = ? AND href = ?")
+                .use { statement ->
+                    statement.setString(1, calendarId)
+                    statement.setString(2, resourceUrl.toString())
+                    statement.executeUpdate()
+                }
+        }
+    }
+
+    @Synchronized
+    override fun saveRemoteResource(
+        calendarId: String,
+        resource: CalDavObject,
+    ) {
+        val calendar = requireRemoteCalendar(calendarId)
         assertResourceInCalendar(calendar.href, resource.href)
         val decodedEvents = codec.decode(resource.calendarData, calendarId, resource.etag)
         requireUniqueEventIds(decodedEvents)
@@ -133,7 +193,7 @@ class SqliteCalendarStore(
         calendarId: String,
         resources: List<CalDavObject>,
     ) {
-        val calendar = requireCalendar(calendarId)
+        val calendar = requireRemoteCalendar(calendarId)
         val hrefs = resources.map { it.href.toString() }
         require(hrefs.distinct().size == hrefs.size) {
             "A remote snapshot contains duplicate resource URLs."
@@ -180,7 +240,7 @@ class SqliteCalendarStore(
         upsertedResources: List<CalDavObject>,
         removedHrefs: Set<String>,
     ) {
-        val calendar = requireCalendar(calendarId)
+        val calendar = requireRemoteCalendar(calendarId)
         val hrefs = upsertedResources.map { it.href.toString() }
         require(hrefs.distinct().size == hrefs.size) {
             "An incremental refresh contains duplicate resource URLs."
@@ -323,7 +383,7 @@ class SqliteCalendarStore(
         calendarId: String,
         href: String,
     ) {
-        val calendar = requireCalendar(calendarId)
+        val calendar = requireRemoteCalendar(calendarId)
         val resourceUrl = href.toHttpUrl()
         assertResourceInCalendar(calendar.href, resourceUrl)
         transaction {
@@ -340,7 +400,7 @@ class SqliteCalendarStore(
     @Synchronized
     override fun enqueue(command: OutboxCommand): Long {
         val event = command.event
-        requireCalendar(event.calendarId)
+        requireRemoteCalendar(event.calendarId)
         validateCommand(command)
 
         val operation: String
@@ -399,7 +459,7 @@ class SqliteCalendarStore(
 
     @Synchronized
     override fun revisePendingEvent(event: CalendarEvent): Boolean {
-        requireCalendar(event.calendarId)
+        requireRemoteCalendar(event.calendarId)
         val pending = findLatestPendingMutation(event) ?: return false
         when (pending.operation) {
             OPERATION_CREATE -> Unit
@@ -429,7 +489,7 @@ class SqliteCalendarStore(
 
     @Synchronized
     override fun deletePendingChange(event: CalendarEvent): Boolean {
-        requireCalendar(event.calendarId)
+        requireRemoteCalendar(event.calendarId)
         val pending = findLatestPendingMutation(event) ?: return false
         return when (pending.operation) {
             OPERATION_CREATE -> {
@@ -635,7 +695,7 @@ class SqliteCalendarStore(
                     requireNotNull(resultingResource) {
                         "A successful create or update must include its resulting server resource."
                     }
-                    val calendar = requireCalendar(command.event.calendarId)
+                    val calendar = requireRemoteCalendar(command.event.calendarId)
                     assertResourceInCalendar(calendar.href, resultingResource.href)
                     if (command is OutboxCommand.Update) {
                         require(resultingResource.href == command.baseResource.href) {
@@ -702,7 +762,7 @@ class SqliteCalendarStore(
         require(event.etag == resource.etag) {
             "Event snapshot ETag must match the base resource ETag."
         }
-        val calendar = requireCalendar(event.calendarId)
+        val calendar = requireRemoteCalendar(event.calendarId)
         assertResourceInCalendar(calendar.href, resource.href)
     }
 
@@ -867,7 +927,7 @@ class SqliteCalendarStore(
     private fun requireCalendar(calendarId: String): StoredCalendar {
         connection
             .prepareStatement(
-                "SELECT href, display_name, description FROM calendars WHERE id = ?",
+                "SELECT href, display_name, description, is_local FROM calendars WHERE id = ?",
             ).use { statement ->
                 statement.setString(1, calendarId)
                 statement.executeQuery().use { result ->
@@ -876,9 +936,41 @@ class SqliteCalendarStore(
                         href = result.getString("href").toHttpUrl(),
                         displayName = result.getString("display_name"),
                         description = result.getString("description"),
+                        isLocal = result.getInt("is_local") != 0,
                     )
                 }
             }
+    }
+
+    private fun requireRemoteCalendar(calendarId: String): StoredCalendar {
+        val calendar = requireCalendar(calendarId)
+        require(!calendar.isLocal) { "Local calendars do not use CalDAV sync." }
+        return calendar
+    }
+
+    private fun requireNoEventIdentityCollision(
+        calendarId: String,
+        resourceHref: String,
+        events: List<CalendarEvent>,
+    ) {
+        events.forEach { event ->
+            val collision =
+                connection
+                    .prepareStatement(
+                        """
+                        SELECT 1 FROM events
+                        WHERE calendar_id = ? AND uid = ? AND recurrence_id = ? AND resource_href <> ?
+                        LIMIT 1
+                        """.trimIndent(),
+                    ).use { statement ->
+                        statement.setString(1, calendarId)
+                        statement.setString(2, event.uid)
+                        statement.setString(3, recurrenceKey(event.recurrenceId))
+                        statement.setString(4, resourceHref)
+                        statement.executeQuery().use(ResultSet::next)
+                    }
+            require(!collision) { "A local calendar already contains this UID and recurrence ID." }
+        }
     }
 
     private fun hasEvent(
@@ -1034,11 +1126,16 @@ class SqliteCalendarStore(
             "Database schema version $currentVersion is newer than this application supports."
         }
         if (currentVersion == DATABASE_VERSION) return
-        if (currentVersion == 1) {
+        if (currentVersion > 0) {
             transaction {
                 connection.createStatement().use { statement ->
-                    statement.execute("ALTER TABLE calendars ADD COLUMN color_hex TEXT")
-                    statement.execute("ALTER TABLE calendars ADD COLUMN writable INTEGER NOT NULL DEFAULT 1")
+                    if (currentVersion < 2) {
+                        statement.execute("ALTER TABLE calendars ADD COLUMN color_hex TEXT")
+                        statement.execute("ALTER TABLE calendars ADD COLUMN writable INTEGER NOT NULL DEFAULT 1")
+                    }
+                    if (currentVersion < 3) {
+                        statement.execute("ALTER TABLE calendars ADD COLUMN is_local INTEGER NOT NULL DEFAULT 0")
+                    }
                     statement.execute("PRAGMA user_version = $DATABASE_VERSION")
                 }
             }
@@ -1055,7 +1152,8 @@ class SqliteCalendarStore(
                         display_name TEXT,
                         description TEXT,
                         color_hex TEXT,
-                        writable INTEGER NOT NULL DEFAULT 1
+                        writable INTEGER NOT NULL DEFAULT 1,
+                        is_local INTEGER NOT NULL DEFAULT 0
                     )
                     """.trimIndent(),
                 )
@@ -1119,6 +1217,7 @@ class SqliteCalendarStore(
         val href: HttpUrl,
         val displayName: String?,
         val description: String?,
+        val isLocal: Boolean,
     )
 
     private data class PendingMutation(
@@ -1129,7 +1228,7 @@ class SqliteCalendarStore(
     )
 
     companion object {
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
         private const val OPERATION_CREATE = "CREATE"
         private const val OPERATION_UPDATE = "UPDATE"
         private const val OPERATION_DELETE = "DELETE"

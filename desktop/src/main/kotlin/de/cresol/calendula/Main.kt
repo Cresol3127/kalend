@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -118,6 +119,8 @@ internal data class CalendarItem(
     val owner: String,
     val mutable: Boolean = true,
     var visible: Boolean = true,
+    val description: String = "",
+    val isLocal: Boolean = false,
 )
 
 internal data class CalendarEntry(
@@ -502,6 +505,8 @@ private fun sampleEvents(
     return events
 }
 
+private fun Color.toCalendarHex(): String = "#%06X".format(toArgb() and 0xFFFFFF)
+
 private fun parseRadicaleColor(colorHex: String?): Color? {
     val cleaned = colorHex?.trim()?.removePrefix("#") ?: return null
     if (cleaned.length != 6 && cleaned.length != 8) return null
@@ -689,9 +694,11 @@ private fun CalendarSessionSnapshot.toCalendarItems(previous: List<CalendarItem>
                     ?: calendar.href.encodedPathSegments.lastOrNull(String::isNotBlank)
                     ?: "Calendar ${index + 1}",
             color = serverColor ?: old?.color ?: CalendulaCalendarPalette.all[index % CalendulaCalendarPalette.all.size],
-            owner = "Radicale",
+            owner = if (calendar.isLocal) "Local" else "Radicale",
             mutable = calendar.id in writableCalendarIds,
             visible = old?.visible ?: true,
+            description = calendar.description.orEmpty(),
+            isLocal = calendar.isLocal,
         )
     }
 
@@ -1158,7 +1165,8 @@ internal fun CalendulaApp(
     var connectionStatus by remember {
         mutableStateOf(
             when {
-                hasCachedCalendars -> "Offline cache · sync ready"
+                hasCachedCalendars && initialCalendars.any { !it.isLocal } -> "Offline cache · sync ready"
+                hasCachedCalendars -> "Local calendars"
                 accountConfiguration.hasSavedPassword -> "Connecting to Radicale…"
                 else -> "Demo events · configure CalDAV"
             },
@@ -1337,6 +1345,60 @@ internal fun CalendulaApp(
         }
     }
 
+    fun createLocalCalendar(
+        name: String,
+        color: Color,
+        description: String,
+    ) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    session.createLocalCalendar(name, color.toCalendarHex(), description)
+                    session.cachedSnapshot()
+                }
+            }.onSuccess { snapshot ->
+                applySnapshot(snapshot)
+            }.onFailure { failure ->
+                connectionStatus = failure.message ?: "Could not create the local calendar"
+            }
+        }
+    }
+
+    fun updateLocalCalendar(
+        calendarId: String,
+        name: String,
+        color: Color,
+        description: String,
+    ) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    session.updateLocalCalendar(calendarId, name, color.toCalendarHex(), description)
+                    session.cachedSnapshot()
+                }
+            }.onSuccess { snapshot ->
+                applySnapshot(snapshot)
+            }.onFailure { failure ->
+                connectionStatus = failure.message ?: "Could not update the local calendar"
+            }
+        }
+    }
+
+    fun deleteLocalCalendar(calendarId: String) {
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    session.deleteLocalCalendar(calendarId)
+                    session.cachedSnapshot()
+                }
+            }.onSuccess { snapshot ->
+                applySnapshot(snapshot)
+            }.onFailure { failure ->
+                connectionStatus = failure.message ?: "Could not delete the local calendar"
+            }
+        }
+    }
+
     fun syncNow() {
         if (syncing) return
         scope.launch {
@@ -1365,6 +1427,8 @@ internal fun CalendulaApp(
     }
 
     fun syncAfterMutation() {
+        val hasSyncedCalendars = latestSnapshot?.calendars?.any { !it.isLocal } == true
+        if (!hasSyncedCalendars && !accountConfiguration.hasSavedPassword) return
         scope.launch {
             runCatching {
                 val pushed = withContext(Dispatchers.IO) { session.pushPending() }
@@ -1733,13 +1797,21 @@ internal fun CalendulaApp(
     }
 
     LaunchedEffect(session, accountSyncNonce, preferences.autoSyncInterval) {
-        if (accountSyncNonce > 0 || hasRemoteCalendars || accountConfiguration.hasSavedPassword) {
+        if (accountSyncNonce > 0 ||
+            latestSnapshot?.calendars?.any { !it.isLocal } == true ||
+            accountConfiguration.hasSavedPassword
+        ) {
             syncNow()
         }
         val intervalSeconds = preferences.autoSyncInterval.seconds ?: return@LaunchedEffect
         while (true) {
             delay(intervalSeconds * 1_000L)
-            if (!syncing && (hasRemoteCalendars || accountConfiguration.hasSavedPassword)) {
+            if (!syncing &&
+                (
+                    latestSnapshot?.calendars?.any { !it.isLocal } == true ||
+                        accountConfiguration.hasSavedPassword
+                )
+            ) {
                 syncNow()
             }
         }
@@ -2152,6 +2224,9 @@ internal fun CalendulaApp(
                                         }
                                     }
                                 },
+                                onCalendarCreate = ::createLocalCalendar,
+                                onCalendarUpdate = ::updateLocalCalendar,
+                                onCalendarDelete = ::deleteLocalCalendar,
                                 writableCalendarId = writableCalendarId,
                                 onExportBackup = { exportCalendarsBackup() },
                                 onImportBackup = { events, targetCalendarId ->

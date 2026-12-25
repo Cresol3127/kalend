@@ -9,6 +9,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -57,6 +59,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -64,9 +67,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -159,6 +165,9 @@ internal fun SettingsScreen(
     onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
     writableCalendarId: String?,
     onExportBackup: suspend () -> String?,
     onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
@@ -275,6 +284,9 @@ internal fun SettingsScreen(
                             calendars = calendars,
                             onToggleCalendar = onToggleCalendar,
                             onSetCalendarsVisible = onSetCalendarsVisible,
+                            onCalendarCreate = onCalendarCreate,
+                            onCalendarUpdate = onCalendarUpdate,
+                            onCalendarDelete = onCalendarDelete,
                             onOpenBackup = { showBackup = true },
                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                             onOpenMonthStylePicker = { showMonthStylePicker = true },
@@ -300,6 +312,9 @@ internal fun SettingsScreen(
                                     calendars = calendars,
                                     onToggleCalendar = onToggleCalendar,
                                     onSetCalendarsVisible = onSetCalendarsVisible,
+                                    onCalendarCreate = onCalendarCreate,
+                                    onCalendarUpdate = onCalendarUpdate,
+                                    onCalendarDelete = onCalendarDelete,
                                     onOpenBackup = { showBackup = true },
                                     onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                                     onOpenMonthStylePicker = { showMonthStylePicker = true },
@@ -326,6 +341,9 @@ private fun WideSettingsLayout(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -412,6 +430,9 @@ private fun WideSettingsLayout(
                                 calendars = calendars,
                                 onToggleCalendar = onToggleCalendar,
                                 onSetCalendarsVisible = onSetCalendarsVisible,
+                                onCalendarCreate = onCalendarCreate,
+                                onCalendarUpdate = onCalendarUpdate,
+                                onCalendarDelete = onCalendarDelete,
                                 onOpenBackup = onOpenBackup,
                                 onOpenAgendaRangePicker = onOpenAgendaRangePicker,
                                 onOpenMonthStylePicker = onOpenMonthStylePicker,
@@ -446,6 +467,9 @@ private fun NarrowSettingsLayout(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -491,6 +515,9 @@ private fun NarrowSettingsLayout(
                     calendars = calendars,
                     onToggleCalendar = onToggleCalendar,
                     onSetCalendarsVisible = onSetCalendarsVisible,
+                    onCalendarCreate = onCalendarCreate,
+                    onCalendarUpdate = onCalendarUpdate,
+                    onCalendarDelete = onCalendarDelete,
                     onOpenBackup = onOpenBackup,
                     onOpenAgendaRangePicker = onOpenAgendaRangePicker,
                     onOpenMonthStylePicker = onOpenMonthStylePicker,
@@ -878,6 +905,9 @@ private fun SettingsSectionContent(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -919,6 +949,9 @@ private fun SettingsSectionContent(
                 calendars = calendars,
                 onToggleCalendar = onToggleCalendar,
                 onSetCalendarsVisible = onSetCalendarsVisible,
+                onCalendarCreate = onCalendarCreate,
+                onCalendarUpdate = onCalendarUpdate,
+                onCalendarDelete = onCalendarDelete,
                 onOpenBackup = onOpenBackup,
                 onOpenCalDavSettings = onOpenCalDavSettings,
             )
@@ -1666,9 +1699,14 @@ private fun CalendarsSection(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
 ) {
+    val localCalendars = calendars.filter { it.isLocal }
+    val syncedCalendars = calendars.filterNot { it.isLocal }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             "Turn a calendar off to hide it on this device. Nothing is deleted, no other device is affected, " +
@@ -1676,14 +1714,22 @@ private fun CalendarsSection(
             style = MaterialTheme.typography.bodySmall,
             color = MutedInk,
         )
-        if (calendars.isEmpty()) {
-            GroupedCard {
-                Text(
-                    "No calendars loaded yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedInk,
-                )
-            }
+        LocalCalendarsSection(
+            calendars = localCalendars,
+            onToggleCalendar = onToggleCalendar,
+            onCalendarCreate = onCalendarCreate,
+            onCalendarUpdate = onCalendarUpdate,
+            onCalendarDelete = onCalendarDelete,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionLabel("Synced calendars")
+            Text(
+                "These come from accounts on your device. Turning one off only hides it in Calendula Desktop.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MutedInk,
+            )
+        }
+        if (syncedCalendars.isEmpty()) {
             SettingsActionRow(
                 title = "CalDAV account settings",
                 subtitle = "Sync status, account credentials, and server checks",
@@ -1693,7 +1739,7 @@ private fun CalendarsSection(
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
+                syncedCalendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                     key(owner) {
                         CalendarAccountGroup(
                             owner = owner,
@@ -1704,7 +1750,7 @@ private fun CalendarsSection(
                         )
                     }
                 }
-                if (calendars.any { !it.mutable }) {
+                if (syncedCalendars.any { !it.mutable }) {
                     Text(
                         "Calendars with a lock icon are read-only.",
                         style = MaterialTheme.typography.bodySmall,
@@ -1721,15 +1767,199 @@ private fun CalendarsSection(
             leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
             onClick = onOpenBackup,
         )
+    }
+}
+
+@Composable
+private fun LocalCalendarsSection(
+    calendars: List<CalendarItem>,
+    onToggleCalendar: (String) -> Unit,
+    onCalendarCreate: (String, Color, String) -> Unit,
+    onCalendarUpdate: (String, String, Color, String) -> Unit,
+    onCalendarDelete: (String) -> Unit,
+) {
+    var creating by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<CalendarItem?>(null) }
+    var deleting by remember { mutableStateOf<CalendarItem?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("Synced calendars")
+            SectionLabel("Your calendars")
             Text(
-                "These come from accounts on your device. Turning one off only hides it in Calendula Desktop.",
+                "Local calendars stay on this device. They are not synced with a CalDAV account.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedInk,
             )
         }
+        if (calendars.isEmpty()) {
+            GroupedCard {
+                Text(
+                    "No local calendars yet. Create one to keep events on this device only.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedInk,
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                calendars.forEachIndexed { index, calendar ->
+                    SettingsCalendarSwitchRow(
+                        calendar = calendar,
+                        shape = groupedRowShape(index, calendars.size),
+                        onToggle = { onToggleCalendar(calendar.id) },
+                        onEdit = { editing = calendar },
+                    )
+                }
+            }
+        }
+        SettingsActionRow(
+            title = "New calendar",
+            subtitle = "Keep events on this device only",
+            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+            leading = { CategoryIcon(Icons.Default.Add, ChipAccent.Tertiary) },
+            onClick = { creating = true },
+        )
     }
+
+    val activeEditor = editing
+    if (creating || activeEditor != null) {
+        LocalCalendarEditorDialog(
+            calendar = activeEditor,
+            onDismiss = {
+                creating = false
+                editing = null
+            },
+            onSave = { name, color, description ->
+                if (activeEditor == null) {
+                    onCalendarCreate(name, color, description)
+                } else {
+                    onCalendarUpdate(activeEditor.id, name, color, description)
+                }
+                creating = false
+                editing = null
+            },
+            onDelete =
+                activeEditor?.let { calendar ->
+                    {
+                        editing = null
+                        deleting = calendar
+                    }
+                },
+        )
+    }
+
+    deleting?.let { calendar ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete calendar?") },
+            text = {
+                Text("\"${calendar.name}\" and all of its events will be permanently removed from this device.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCalendarDelete(calendar.id)
+                        deleting = null
+                    },
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleting = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LocalCalendarEditorDialog(
+    calendar: CalendarItem?,
+    onDismiss: () -> Unit,
+    onSave: (String, Color, String) -> Unit,
+    onDelete: (() -> Unit)?,
+) {
+    var name by remember(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
+    var description by remember(calendar?.id) { mutableStateOf(calendar?.description.orEmpty()) }
+    var color by remember(calendar?.id) {
+        mutableStateOf(calendar?.color ?: CalendulaCalendarPalette.all.first())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (calendar == null) "New calendar" else "Edit calendar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Color",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Ink,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CalendulaCalendarPalette.all.chunked(6).forEach { rowColors ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowColors.forEach { swatch ->
+                                val selected =
+                                    (swatch.toArgb() and 0xFFFFFF) == (color.toArgb() and 0xFFFFFF)
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .clickable { color = swatch },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (selected) {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = "Selected",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description") },
+                    placeholder = { Text("Add a description") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = { onSave(name.trim(), color, description.trim()) },
+            ) {
+                Text(if (calendar == null) "Create" else "Save")
+            }
+        },
+        dismissButton = {
+            Row {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) {
+                        Text("Delete")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -1848,6 +2078,7 @@ private fun SettingsCalendarSwitchRow(
     calendar: CalendarItem,
     shape: Shape,
     onToggle: () -> Unit,
+    onEdit: (() -> Unit)? = null,
 ) {
     MorphPressSurface(
         onClick = onToggle,
@@ -1885,6 +2116,14 @@ private fun SettingsCalendarSwitchRow(
                     tint = MutedInk,
                     modifier = Modifier.size(16.dp),
                 )
+            }
+            if (onEdit != null) {
+                IconButton(onClick = onEdit) {
+                    Icon(
+                        Icons.Default.EditCalendar,
+                        contentDescription = "Edit ${calendar.name}",
+                    )
+                }
             }
             Switch(
                 checked = calendar.visible,

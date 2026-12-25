@@ -47,7 +47,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/edit/EventEditScreen.kt` | `desktop/.../Inspector.kt` | different | Editor is full-screen; scoped recurring save and conflict dialogs present; dedicated deleted-gone dialog missing. |
 | `ui/edit/WhenCard.kt` | `desktop/.../Inspector.kt` | different | Schedule card approximated. |
 | `ui/search/SearchScreen.kt` | `desktop/.../SearchScreen.kt` | different | Search with selection; no batch delete with partial results UI. |
-| `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | CalDAV calendars listed; local calendars missing. |
+| `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | Local calendars listed under "Your calendars" with create/edit/delete dialog (name, palette colour, description, delete confirmation); synced CalDAV calendars grouped separately. Custom hex colour picker, hidden views and calendar groups/copy events still missing. |
 | `ui/calendars/CalendarGroupsUi.kt` | — | missing | Calendar groups not implemented. |
 | `ui/calendars/BackupScreen.kt` | `desktop/.../BackupScreen.kt` | different | ICS export/restore/auto backup exist; settings export/import missing. |
 | `ui/calendars/CopyEventsScreen.kt` | — | missing | Copy events between calendars missing. |
@@ -151,9 +151,9 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Invitation response (accept/maybe/decline + scope) | — | missing | Missing. |
 | Template save/edit/delete/pin dialogs | — | missing | Missing. |
 | Quick add bar | — | missing | Missing. |
-| Calendar create/edit/delete (local) | — | missing | Calendars can only be synced CalDAV collections. |
+| Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
 | Calendar groups create/edit/delete | — | missing | Missing. |
-| Calendar colour custom picker | `Inspector.kt` | different | Event color only; calendar colors from server. |
+| Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
 | Copy events flow | — | missing | Missing. |
 | Settings export/import dialogs | — | missing | Missing. |
 | Onboarding steps | — | missing | Missing. |
@@ -202,7 +202,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Help translate | — | missing | Link absent. |
 | Backup & restore (export/import ICS, auto backup) | `BackupScreen.kt`, `CalendarBackup.kt` | different | ICS export/import/auto backup present; settings JSON export/import missing. |
 | Settings export/import JSON | — | missing | Missing. |
-| Calendars manage / local calendars | `Settings.kt` | different | Synced calendars listed; local calendars missing. |
+| Calendars manage / local calendars | `Settings.kt` | different | Local calendars can be created/edited/deleted and toggled; synced calendars grouped by account with visibility and CalDAV settings. |
 | Calendar visibility / hide in views | `Settings.kt`, `Drawer.kt` | different | Visibility present; per-view hiding partial. |
 | About license / source / privacy / support / report problem | `Settings.kt` | different | Version, licenses and links present; "Report a problem" says repository is not public and "Support development" disabled (needs links). |
 | Open source licenses | `OpenSourceLicenses.kt` | same | Ported list. |
@@ -224,7 +224,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Corrupt event isolation | `SqliteCalendarStore.kt` | different | Undecodable resources are skipped during a snapshot refresh, retaining any cached copy, while valid resources still apply. |
 | Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt`, `DesktopCalendarSession.kt`, `Main.kt` | different | Conflicted entries stay out of the server cache and have keep-mine/discard-mine resolution; no re-queue action from the UI beyond saving. |
 | Sync retry scheduling | `DesktopCalendarSession.kt` | different | Explicit/periodic refresh; no automatic retry backoff for failed outbox beyond next sync. |
-| Local calendars | — | missing | No local calendars without CalDAV account. |
+| Local calendars | `SqliteCalendarStore.kt`, `DesktopCalendarSession.kt`, `Settings.kt` | different | Stored in the same SQLite cache (schema v3 with `is_local`, v1/v2 migrations tested); offline event create/edit/delete, recurring edits, moves and backup/restore work without a CalDAV account or outbox. No system calendar provider. |
 | Calendar groups | — | missing | Missing. |
 | Event colours / tone (Oklch) | `core/.../domain/color/Oklch.kt`, `EventTone.kt` | same | Ported and tested. |
 | Colour palette names/custom picker | `CalendulaColors.kt` | different | Names/custom color UI partial. |
@@ -270,7 +270,7 @@ therefore **different** (same concept, different resource/wording) or
 | `agenda_*` | 16 | different | Agenda labels implemented. |
 | `search_*` | 17 | different | Search screen labels; batch delete partial. |
 | `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
-| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors present; local calendars/groups/copy events missing. |
+| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors and local calendar editor strings present; calendar groups/copy events still missing. |
 | `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different/missing | ICS import/export strings; special dates missing. |
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | missing | Tasks/templates/quick-add missing (task provider Android-only, UI missing). |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
@@ -291,10 +291,13 @@ translations, plurals, RTL and a language setting in Phase 3.
 - **Contact special dates source**: CardDAV (reusing CalDAV account
   credentials) versus read-only vCard files. Proposal: vCard files first
   (no new account UI), then optional CardDAV.
-- **Local calendar storage**: kept in the same SQLite cache as CalDAV-backed
-  calendars with a migration; no new external format.
-- **Stored-format changes**: Phase 1 fixes avoid schema changes. If sync-token
-  persistence needs a new column, it will be added with a migration and test.
+- **Local calendar storage (implemented)**: kept in the same SQLite cache as
+  CalDAV-backed calendars via schema version 3 (`calendars.is_local`, with
+  tested v1→v3 and v2→v3 migrations); local calendars use synthetic
+  `https://calendula.local/...` collection URLs and never enter the outbox.
+- **Stored-format changes**: schema v3 adds `is_local` for local calendars
+  with migration tests. Any future sync-token persistence will likewise need
+  a migration and test.
 
 ## Unverified items
 

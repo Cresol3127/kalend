@@ -3,6 +3,7 @@ package de.cresol.calendula
 import de.cresol.calendula.core.caldav.CalDavCalendar
 import de.cresol.calendula.core.caldav.CalDavClient
 import de.cresol.calendula.core.caldav.CalDavCredentials
+import de.cresol.calendula.core.caldav.CalDavObject
 import de.cresol.calendula.core.caldav.CalDavWritePolicy
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
@@ -116,7 +117,7 @@ internal class DesktopCalendarSession(
         var retryableFailures = 0
         var ranAny = false
         for (calendar in calendars) {
-            if (!isWritableCalendar(calendar)) continue
+            if (calendar.isLocal || !isWritableCalendar(calendar)) continue
             if (store.pendingOutbox(calendarId = calendar.id).isEmpty()) continue
             val writer =
                 CalDavClient(
@@ -150,6 +151,11 @@ internal class DesktopCalendarSession(
 
     fun createEvent(event: CalendarEvent) {
         requireWritableCalendar(event.calendarId)
+        val calendar = requireCalendar(event.calendarId)
+        if (calendar.isLocal) {
+            storeLocalEventGroup(calendar, listOf(event), baseCalendarData = null)
+            return
+        }
         store.enqueue(OutboxCommand.Create(event))
     }
 
@@ -178,9 +184,11 @@ internal class DesktopCalendarSession(
         require(events.map { it.uid to it.recurrenceId }.distinct().size == events.size) {
             "An event group cannot contain duplicate identities."
         }
-        val calendar =
-            store.calendars().firstOrNull { it.id == calendarId }
-                ?: throw IllegalStateException("The target calendar is no longer available.")
+        val calendar = requireCalendar(calendarId)
+        if (calendar.isLocal) {
+            storeLocalEventGroup(calendar, events, baseCalendarData)
+            return
+        }
         val outboxId = store.enqueue(OutboxCommand.Create(events.first()))
         try {
             val writer =
@@ -224,6 +232,14 @@ internal class DesktopCalendarSession(
             "The event changed while it was being edited. Refresh and review the latest version."
         }
         val update = updated.copy(etag = original.etag)
+        if (requireCalendar(original.calendarId).isLocal) {
+            val resource = requireResourceFor(original)
+            require(resource.etag != null && resource.etag == original.etag) {
+                "The event has no current ETag. Refresh it before saving changes."
+            }
+            saveLocalUpdatedResource(original.calendarId, resource, update)
+            return
+        }
         if (store.revisePendingEvent(update)) return
 
         val resource = requireResourceFor(original)
@@ -280,6 +296,10 @@ internal class DesktopCalendarSession(
         val resource = requireResourceFor(master)
         require(resource.etag != null && resource.etag == master.etag) {
             "The event has no current ETag. Refresh it before saving changes."
+        }
+        if (requireCalendar(master.calendarId).isLocal) {
+            saveLocalUpdatedResource(master.calendarId, resource, overrideEvent)
+            return
         }
         store.enqueue(OutboxCommand.Update(overrideEvent, resource))
     }
@@ -602,6 +622,18 @@ internal class DesktopCalendarSession(
             deleteOccurrence(event, recurrenceId)
             return
         }
+        if (requireCalendar(event.calendarId).isLocal) {
+            val resource =
+                store
+                    .resources(event.calendarId)
+                    .firstOrNull { resource ->
+                        codec
+                            .decode(resource.calendarData, event.calendarId, resource.etag)
+                            .any { sameIdentity(it, event) }
+                    } ?: throw IllegalStateException("The event's original resource is no longer cached.")
+            store.removeLocalResource(event.calendarId, resource.href.toString())
+            return
+        }
         if (store.deletePendingChange(event)) return
         val resource =
             store
@@ -795,10 +827,122 @@ internal class DesktopCalendarSession(
     }
 
     private fun isWritableCalendar(calendar: CalDavCalendar): Boolean =
-        calendar.writable &&
-            calendar.href.scheme == serviceUrl.scheme &&
-            calendar.href.host == serviceUrl.host &&
-            calendar.href.port == serviceUrl.port
+        calendar.isLocal ||
+            (
+                calendar.writable &&
+                    calendar.href.scheme == serviceUrl.scheme &&
+                    calendar.href.host == serviceUrl.host &&
+                    calendar.href.port == serviceUrl.port
+            )
+
+    fun createLocalCalendar(
+        displayName: String,
+        colorHex: String? = null,
+        description: String? = null,
+    ): CalDavCalendar {
+        val name = displayName.trim()
+        require(name.isNotEmpty()) { "Calendar name must not be blank." }
+        val calendar =
+            CalDavCalendar(
+                href = "https://calendula.local/local-calendars/${UUID.randomUUID()}/".toHttpUrl(),
+                displayName = name,
+                description = description?.trim()?.takeIf(String::isNotEmpty),
+                colorHex = normalizeCalendarColor(colorHex),
+                writable = true,
+                isLocal = true,
+            )
+        store.saveCalendar(calendar)
+        return calendar
+    }
+
+    fun updateLocalCalendar(
+        calendarId: String,
+        displayName: String,
+        colorHex: String?,
+        description: String?,
+    ): CalDavCalendar {
+        val existing = requireCalendar(calendarId)
+        require(existing.isLocal) { "Only local calendars can be edited." }
+        val name = displayName.trim()
+        require(name.isNotEmpty()) { "Calendar name must not be blank." }
+        val updated =
+            existing.copy(
+                displayName = name,
+                description = description?.trim()?.takeIf(String::isNotEmpty),
+                colorHex = normalizeCalendarColor(colorHex),
+            )
+        store.saveCalendar(updated)
+        return updated
+    }
+
+    fun deleteLocalCalendar(calendarId: String) {
+        val existing = requireCalendar(calendarId)
+        require(existing.isLocal) { "Only local calendars can be deleted." }
+        store.deleteLocalCalendar(calendarId)
+    }
+
+    private fun requireCalendar(calendarId: String): CalDavCalendar =
+        store.calendars().firstOrNull { it.id == calendarId }
+            ?: throw IllegalStateException("The target calendar is no longer available.")
+
+    private fun storeLocalEventGroup(
+        calendar: CalDavCalendar,
+        events: List<CalendarEvent>,
+        baseCalendarData: String?,
+    ) {
+        val existing = store.events(calendar.id)
+        events.forEach { candidate ->
+            require(existing.none { sameIdentity(it, candidate) }) {
+                "This local calendar already contains that event."
+            }
+        }
+        val calendarData =
+            baseCalendarData?.let { codec.updateResourceGroup(it, events) }
+                ?: codec.encodeCalendar(events)
+        val etag = nextLocalEtag()
+        val decoded = codec.decode(calendarData, calendar.id, etag)
+        events.forEach { candidate ->
+            require(decoded.any { sameIdentity(it, candidate) }) {
+                "The encoded local resource did not contain the event."
+            }
+        }
+        val resource =
+            CalDavObject(
+                href =
+                    calendar.href
+                        .newBuilder()
+                        .addPathSegment("${UUID.randomUUID()}.ics")
+                        .build(),
+                etag = etag,
+                calendarData = calendarData,
+            )
+        store.saveLocalResource(calendar.id, resource)
+    }
+
+    private fun saveLocalUpdatedResource(
+        calendarId: String,
+        baseResource: CalDavObject,
+        event: CalendarEvent,
+    ) {
+        val updatedData = codec.updateResource(baseResource.calendarData, event)
+        val resource =
+            CalDavObject(
+                href = baseResource.href,
+                etag = nextLocalEtag(),
+                calendarData = updatedData,
+            )
+        store.saveLocalResource(calendarId, resource)
+    }
+
+    private fun nextLocalEtag(): String = "\"local-${UUID.randomUUID()}\""
+
+    private fun normalizeCalendarColor(colorHex: String?): String? {
+        val raw = colorHex?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val hex = raw.removePrefix("#").uppercase()
+        require(hex.length == 6 || hex.length == 8) { "Calendar colour must be a 6- or 8-digit hex value." }
+        require(hex.all { it in '0'..'9' || it in 'A'..'F' }) { "Calendar colour must be a hex value." }
+        return "#$hex"
+    }
 
     private fun sameIdentity(
         left: CalendarEvent,

@@ -13,6 +13,7 @@ import de.cresol.calendula.core.storage.SqliteCalendarStore
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -1038,6 +1039,299 @@ class DesktopCalendarSessionTest {
             assertTrue(multiget.body.contains("/new.ics"))
         }
     }
+
+    @Test
+    fun `local calendars can be created edited and deleted without an account`() {
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("local-calendars.sqlite"))
+        val session = testSession(store)
+        try {
+            val created =
+                session.createLocalCalendar(
+                    displayName = "  Personal  ",
+                    colorHex = "#35a06a",
+                    description = "  Private notes  ",
+                )
+            assertTrue(created.isLocal)
+            assertTrue(created.writable)
+            assertEquals("Personal", created.displayName)
+            assertEquals("#35A06A", created.colorHex)
+            assertEquals("Private notes", created.description)
+            assertTrue(session.cachedSnapshot().calendars.contains(created))
+            assertEquals(created.id, session.cachedSnapshot().writableCalendarId)
+            assertEquals(setOf(created.id), session.cachedSnapshot().writableCalendarIds)
+
+            val updated =
+                session.updateLocalCalendar(
+                    calendarId = created.id,
+                    displayName = "Home",
+                    colorHex = "#E8743B",
+                    description = "",
+                )
+            assertEquals("Home", updated.displayName)
+            assertEquals("#E8743B", updated.colorHex)
+            assertEquals(null, updated.description)
+            assertEquals(updated, session.cachedSnapshot().calendars.single())
+
+            assertThrows(IllegalArgumentException::class.java) {
+                session.updateLocalCalendar(created.id, "   ", "#E8743B", null)
+            }
+            session.deleteLocalCalendar(created.id)
+            assertTrue(session.cachedSnapshot().calendars.isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `local calendar events update and delete without touching the outbox`() {
+        val database = temporaryDirectory.resolve("local-events.sqlite")
+        val store = SqliteCalendarStore(database)
+        val session = testSession(store)
+        lateinit var calendarId: String
+        lateinit var createdUid: String
+        try {
+            val calendar = session.createLocalCalendar("Personal", "#35A06A", null)
+            calendarId = calendar.id
+            val draft = originalEvent(calendarId).copy(uid = "local-meeting@example.test")
+            session.createEvent(draft)
+            val created = session.cachedSnapshot().events.single()
+            createdUid = created.uid
+            assertTrue(store.allOutbox().isEmpty())
+            assertTrue(created.etag != null)
+
+            session.updateEvent(created, created.copy(title = "Changed locally"))
+            val updated = session.cachedSnapshot().events.single()
+            assertEquals("Changed locally", updated.title)
+            assertTrue(updated.etag != created.etag)
+            assertTrue(store.allOutbox().isEmpty())
+
+            session.deleteEvent(updated)
+            assertTrue(session.cachedSnapshot().events.isEmpty())
+            assertTrue(store.resources(calendarId).isEmpty())
+            assertTrue(store.allOutbox().isEmpty())
+        } finally {
+            session.close()
+        }
+        SqliteCalendarStore(database).use { reopened ->
+            assertEquals(calendarId, reopened.calendars().single().id)
+            assertTrue(reopened.events(calendarId).isEmpty())
+        }
+    }
+
+    @Test
+    fun `local recurring edits preserve unmodelled properties and unknown calendar data`() {
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("local-recurring.sqlite"))
+        val session = testSession(store)
+        try {
+            val calendar = session.createLocalCalendar("Personal", "#35A06A", null)
+            val resourceData =
+                """
+                BEGIN:VCALENDAR
+                VERSION:2.0
+                PRODID:-//Example//Test//EN
+                X-WR-CALNAME:Personal
+                BEGIN:VEVENT
+                UID:series@example.test
+                DTSTART:20261102T090000Z
+                DTEND:20261102T093000Z
+                RRULE:FREQ=WEEKLY;COUNT=4
+                SUMMARY:Standup
+                X-KEEP-ME:vendor-value
+                END:VEVENT
+                END:VCALENDAR
+                """.trimIndent()
+            val resource =
+                CalDavObject(
+                    href =
+                        calendar.href
+                            .newBuilder()
+                            .addPathSegment("series.ics")
+                            .build(),
+                    etag = "\"local-seed\"",
+                    calendarData = resourceData,
+                )
+            store.saveLocalResource(calendar.id, resource)
+            val master = session.cachedSnapshot().events.single()
+            val occurrence =
+                EventDateTime.Zoned(ZonedDateTime.parse("2026-11-09T09:00:00Z"))
+
+            session.updateOccurrence(
+                master,
+                occurrence,
+                master.copy(title = "Moved standup"),
+            )
+            val withOverride = session.cachedSnapshot().events
+            assertEquals(2, withOverride.size)
+            val dataAfterOverride = store.resources(calendar.id).single().calendarData
+            assertTrue(dataAfterOverride.contains("X-KEEP-ME:vendor-value"))
+            assertTrue(dataAfterOverride.contains("X-WR-CALNAME:Personal"))
+            assertTrue(dataAfterOverride.contains("Moved standup"))
+            assertTrue(store.allOutbox().isEmpty())
+
+            val refreshedMaster =
+                session
+                    .cachedSnapshot()
+                    .events
+                    .single { it.recurrenceId == null }
+            session.deleteOccurrence(refreshedMaster, occurrence)
+            val afterDelete = store.resources(calendar.id).single().calendarData
+            assertTrue(afterDelete.contains("X-KEEP-ME:vendor-value"))
+            assertTrue(afterDelete.contains("EXDATE"))
+            assertTrue(session.cachedSnapshot().events.none { it.title == "Moved standup" })
+            assertTrue(store.allOutbox().isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `moving a local event between local calendars writes target then removes source`() {
+        val store = SqliteCalendarStore(temporaryDirectory.resolve("local-move.sqlite"))
+        val session = testSession(store)
+        try {
+            val source = session.createLocalCalendar("Source", "#35A06A", null)
+            val target = session.createLocalCalendar("Target", "#3C74C8", null)
+            val draft = originalEvent(source.id).copy(uid = "move-me@example.test")
+            session.createEvent(draft)
+            val original = session.cachedSnapshot().events.single()
+            runBlocking {
+                session.moveEvent(
+                    original,
+                    original.copy(calendarId = target.id, title = "Moved event"),
+                )
+            }
+            val events = session.cachedSnapshot().events
+            assertEquals(listOf("Moved event"), events.map { it.title })
+            assertEquals(target.id, events.single().calendarId)
+            assertTrue(store.events(source.id).isEmpty())
+            assertTrue(store.resources(source.id).isEmpty())
+            assertTrue(store.allOutbox().isEmpty())
+        } finally {
+            session.close()
+        }
+    }
+
+    @Test
+    fun `refresh keeps local calendars while replacing discovered remote calendars`() {
+        withServer { baseUrl, _, respond ->
+            val remoteHref = "/collection-root/cresol/remote/"
+            respond { request ->
+                when {
+                    request.path == "/.well-known/caldav" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:">
+                              <d:response><d:propstat><d:prop>
+                                <d:current-user-principal><d:href>/principals/test/</d:href></d:current-user-principal>
+                              </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.path == "/principals/test/" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                              <d:response><d:propstat><d:prop>
+                                <c:calendar-home-set><d:href>/collection-root/cresol/</d:href></c:calendar-home-set>
+                              </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.path == "/collection-root/cresol/" ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+                              <d:response>
+                                <d:href>$remoteHref</d:href>
+                                <d:propstat><d:prop>
+                                  <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
+                                  <d:displayname>Remote</d:displayname>
+                                </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>
+                              </d:response>
+                            </d:multistatus>
+                            """.trimIndent(),
+                        )
+
+                    request.method == "REPORT" && request.path == remoteHref ->
+                        TestResponse(
+                            207,
+                            """
+                            <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"/>
+                            """.trimIndent(),
+                        )
+
+                    else -> TestResponse(404)
+                }
+            }
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("local-refresh.sqlite"))
+            val session =
+                DesktopCalendarSession(
+                    account = CalDavAccountConfiguration(baseUrl.toString(), "", false),
+                    credentialProvider = { null },
+                    store = store,
+                    codec = codec,
+                )
+            try {
+                val local = session.createLocalCalendar("Local", "#35A06A", null)
+                val result = runBlocking { session.refreshAndSync() }
+                assertEquals(
+                    setOf(local.id, baseUrl.toString().trimEnd('/') + remoteHref),
+                    result.snapshot.calendars
+                        .map { it.id }
+                        .toSet(),
+                )
+                assertTrue(result.snapshot.calendars.any { it.isLocal && it.id == local.id })
+                assertFalse(
+                    result.snapshot.calendars
+                        .single { !it.isLocal }
+                        .isLocal,
+                )
+            } finally {
+                session.close()
+            }
+        }
+    }
+
+    @Test
+    fun `backup restore writes and exports events in a local calendar`() =
+        runBlocking {
+            val store = SqliteCalendarStore(temporaryDirectory.resolve("local-backup.sqlite"))
+            val session = testSession(store)
+            try {
+                val local = session.createLocalCalendar("Personal", "#35A06A", "Local notes")
+                val incoming =
+                    originalEvent(local.id).copy(
+                        uid = "restored@example.test",
+                        title = "Restored locally",
+                        etag = null,
+                    )
+                val result =
+                    CalendarBackup.restoreEvents(
+                        incoming = listOf(incoming),
+                        existing = emptyList(),
+                        targetCalendarId = local.id,
+                    ) { events ->
+                        session.createEventGroup(events)
+                    }
+                assertEquals(BackupRestoreResult(imported = 1, skipped = 0, failed = 0), result)
+                val events = session.cachedSnapshot().events
+                assertEquals(listOf("Restored locally"), events.map { it.title })
+                assertEquals(local.id, events.single().calendarId)
+                assertTrue(store.allOutbox().isEmpty())
+
+                val backupFile = temporaryDirectory.resolve("local-backup.ics")
+                assertEquals(1, CalendarBackup.writeBackup(backupFile, events))
+                val parsed = CalendarBackup.parseBackupFile(backupFile)
+                assertEquals(listOf("Restored locally"), parsed.map { it.title })
+            } finally {
+                session.close()
+            }
+        }
 
     private fun testSession(store: SqliteCalendarStore) =
         DesktopCalendarSession(

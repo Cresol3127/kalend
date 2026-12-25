@@ -44,6 +44,12 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Local calendars: create, rename, recolour and delete device-only calendars
+  from Calendars settings with a description and delete confirmation. Local
+  events work without a CalDAV account or sync outbox, support recurring
+  overrides/splits and moves between calendars, survive restarts, and are
+  included in ICS backup/restore. The SQLite cache migrates to schema v3
+  (`is_local`) with v1/v2 migration tests.
 - Timeline views now support trackpad horizontal scrolling and horizontal drag
   paging across weeks, multi-day pages and days.
 - Week and day timelines now offer "Fit whole day", visible-hours ("Fit a range
