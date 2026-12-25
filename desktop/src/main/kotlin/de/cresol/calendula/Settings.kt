@@ -168,6 +168,7 @@ internal fun SettingsScreen(
 ) {
     var selectedSection by remember(initialSection) { mutableStateOf<SettingsSection?>(initialSection) }
     var showAgendaRangePicker by remember { mutableStateOf(false) }
+    var showMonthStylePicker by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     var showCalDavSettings by remember { mutableStateOf(false) }
     var notificationPicker by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
@@ -181,6 +182,18 @@ internal fun SettingsScreen(
     val activePicker = notificationPicker
     if (activePicker != null) {
         activePicker()
+        return
+    }
+
+    if (showMonthStylePicker) {
+        MonthStylePickerScreen(
+            selected = preferences.monthViewStyle,
+            weekStart = preferences.weekStartDay(formatLocale),
+            showStartTimes = preferences.showMonthStartTimes,
+            onSelect = { style -> onPreferencesChange(preferences.copy(monthViewStyle = style)) },
+            onDismiss = { showMonthStylePicker = false },
+            modifier = modifier,
+        )
         return
     }
 
@@ -264,6 +277,7 @@ internal fun SettingsScreen(
                             onSetCalendarsVisible = onSetCalendarsVisible,
                             onOpenBackup = { showBackup = true },
                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
+                            onOpenMonthStylePicker = { showMonthStylePicker = true },
                             onOpenCalDavSettings = { showCalDavSettings = true },
                             onShowPicker = showNotificationPicker,
                         )
@@ -288,6 +302,7 @@ internal fun SettingsScreen(
                                     onSetCalendarsVisible = onSetCalendarsVisible,
                                     onOpenBackup = { showBackup = true },
                                     onOpenAgendaRangePicker = { showAgendaRangePicker = true },
+                                    onOpenMonthStylePicker = { showMonthStylePicker = true },
                                     onOpenCalDavSettings = { showCalDavSettings = true },
                                     onShowPicker = showNotificationPicker,
                                 )
@@ -313,6 +328,7 @@ private fun WideSettingsLayout(
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
@@ -398,6 +414,7 @@ private fun WideSettingsLayout(
                                 onSetCalendarsVisible = onSetCalendarsVisible,
                                 onOpenBackup = onOpenBackup,
                                 onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                                onOpenMonthStylePicker = onOpenMonthStylePicker,
                                 onOpenCalDavSettings = onOpenCalDavSettings,
                                 onShowPicker = onShowPicker,
                             )
@@ -431,6 +448,7 @@ private fun NarrowSettingsLayout(
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
@@ -475,6 +493,7 @@ private fun NarrowSettingsLayout(
                     onSetCalendarsVisible = onSetCalendarsVisible,
                     onOpenBackup = onOpenBackup,
                     onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                    onOpenMonthStylePicker = onOpenMonthStylePicker,
                     onOpenCalDavSettings = onOpenCalDavSettings,
                     onShowPicker = onShowPicker,
                 )
@@ -861,6 +880,7 @@ private fun SettingsSectionContent(
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
 ) {
@@ -876,6 +896,7 @@ private fun SettingsSectionContent(
                 preferences = preferences,
                 onPreferencesChange = onPreferencesChange,
                 onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                onOpenMonthStylePicker = onOpenMonthStylePicker,
             )
 
         SettingsSection.EVENT_FORM ->
@@ -1005,6 +1026,7 @@ private fun ViewsSection(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
+    onOpenMonthStylePicker: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1108,23 +1130,12 @@ private fun ViewsSection(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Month view")
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsDropdownRow(
+                SettingsActionRow(
                     title = "Month view style",
-                    subtitle = "Full-page grid or grid with a day panel",
-                    selectedLabel = preferences.monthViewStyle.label,
+                    subtitle = "${preferences.monthViewStyle.label} — ${preferences.monthViewStyle.summary}",
                     shape = groupedRowShape(0, 3),
-                ) { dismiss ->
-                    MonthViewStyle.entries.forEach { style ->
-                        SettingsDropdownItem(
-                            label = style.label,
-                            selected = style == preferences.monthViewStyle,
-                            onClick = {
-                                dismiss()
-                                onPreferencesChange(preferences.copy(monthViewStyle = style))
-                            },
-                        )
-                    }
-                }
+                    onClick = onOpenMonthStylePicker,
+                )
                 SettingsSwitchRow(
                     title = "Week numbers",
                     subtitle = "Show calendar-week numbers in month view",

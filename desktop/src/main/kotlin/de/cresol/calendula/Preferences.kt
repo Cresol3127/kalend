@@ -51,9 +51,28 @@ internal enum class AutoSyncInterval(
 
 internal enum class MonthViewStyle(
     val label: String,
+    val summary: String,
 ) {
-    PAGES("Pages"),
-    SPLIT("Split"),
+    PAGES(
+        "Pages",
+        "One month fills the screen. Swipe left or right to change month, or swipe up to show the month agenda.",
+    ),
+    CONTINUOUS(
+        "Scrolling months",
+        "Each month sits under its own heading, with a little space setting it apart from the next.",
+    ),
+    DENSE(
+        "Seamless weeks",
+        "The weeks run on without a break, each month flowing straight into the next with no gap between them.",
+    ),
+    SPLIT(
+        "Split",
+        "A compact grid marks the days that have events, and the day you tap is listed underneath.",
+    ),
+    POPUP(
+        "Pop-up",
+        "One month fills the screen. Tap a day to see all of its events in a small window over the month.",
+    ),
 }
 
 internal enum class PastEventDisplay(

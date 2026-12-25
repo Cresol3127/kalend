@@ -84,6 +84,21 @@ class PreferencesTest {
     }
 
     @Test
+    fun `every month view style round trips through preferences`() {
+        val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
+        try {
+            val store = DesktopPreferencesStore(node)
+            MonthViewStyle.entries.forEach { style ->
+                store.save(CalendulaPreferences(monthViewStyle = style))
+                assertEquals(style, store.load().monthViewStyle)
+            }
+        } finally {
+            node.removeNode()
+            node.flush()
+        }
+    }
+
+    @Test
     fun `invalid view preferences are safely normalized`() {
         val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
         try {

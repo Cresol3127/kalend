@@ -22,13 +22,13 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/RootScreen.kt` | `desktop/.../Main.kt` | different | Root navigation exists; no Android permission flow. |
 | `ui/CalendarHost.kt` | `desktop/.../Main.kt` | different | Compose host with drawer, top bar and views; shares single-window state. |
 | `ui/CalendarHostViewModel.kt` | `desktop/.../DesktopCalendarSession.kt` | different | CalDAV + SQLite session instead of Android provider repository. |
-| `ui/month/MonthScreen.kt` | `desktop/.../Month.kt` | different | Pages and Split implemented; Continuous and Dense missing; no drag or popup style. |
-| `ui/month/MonthViewStyle.kt` | `desktop/.../Settings.kt`, `Month.kt` | different | Only Pages/Split in prefs; upstream exposes Paged, Continuous, Dense, Popup. |
-| `ui/month/MonthDayPopup.kt` | `desktop/.../Month.kt` | missing | Month popup style not implemented. |
+| `ui/month/MonthScreen.kt` | `desktop/.../Month.kt` | different | Pages, Continuous, Dense, Split and Pop-up implemented; month drag still missing. |
+| `ui/month/MonthViewStyle.kt` | `desktop/.../Preferences.kt`, `Settings.kt`, `Month.kt` | same | All five styles (Pages, Scrolling months, Seamless weeks, Split, Pop-up) with upstream labels and summaries. |
+| `ui/month/MonthDayPopup.kt` | `desktop/.../Month.kt` | different | Pop-up card over the month grid lists a day's events with edit/create actions. |
 | `ui/month/MonthDrag.kt` | `desktop/.../Month.kt` | missing | Dragging events in Month missing. |
 | `ui/month/MonthChipGeometry.kt` | `desktop/.../Month.kt` | different | Approximated chip layout. |
 | `ui/month/MonthChipTime.kt` | `desktop/.../Month.kt` | different | Start-time labels exist, setting wiring partial. |
-| `ui/month/MonthStylePreview.kt` | — | missing | Month style preview cards not ported. |
+| `ui/month/MonthStylePreview.kt` | `desktop/.../MonthStylePreview.kt` | different | Lightweight live previews for all five styles with sample events. |
 | `ui/month/MonthMorph.kt` | `desktop/.../Motion.kt` | different | Motion approximated. |
 | `ui/week/WeekScreen.kt` | `desktop/.../WeekDay.kt` | different | Day/Week/Multi-day timeline; paging, visible hours, fit-day and zoom missing. |
 | `ui/week/ColumnGeometry.kt` | `desktop/.../TimedEventPlacement.kt` | different | Column overlap geometry implemented separately. |
@@ -56,7 +56,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
 | `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, fonts present; soften colors, app name/icon, dynamic color Android-only. |
 | `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale present; hidden/order/past events partial. |
-| `ui/settings/MonthViewStylePicker.kt` | `desktop/.../Settings.kt` | different | Pages/Split only, no preview. |
+| `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
 | `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
 | `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
@@ -180,7 +180,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Multi-day view count | `Preferences.kt` | different | Fixed preference; no pinch. |
 | Timeline hour height | `Preferences.kt` | different | Presets exist; no fit-day or zoom. |
 | Visible hours | — | missing | Missing. |
-| Month view style | `Preferences.kt` | different | Pages/Split only; Continuous/Dense/Popup missing. |
+| Month view style | `Preferences.kt`, `MonthStylePreview.kt` | same | All five styles, persisted; picker shows a live preview and description. |
 | Drawer view order | — | missing | Order fixed. |
 | Past events in Agenda | `Preferences.kt` | different | Setting exists; behavior partial. |
 | Event form default fields | `Preferences.kt` | different | Present; templates/autofocus/quick-add partial. |

@@ -44,6 +44,11 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Month view now offers all five Android styles: Pages, Scrolling months
+  (sticky month headings with gaps), Seamless weeks (unbroken week stream),
+  Split and Pop-up (tap a day for an events card over the grid).
+- The Month view style setting shows a live scaled preview of the chosen
+  style and its description, applying each selection immediately.
 - Custom repeat rules in the event editor: choose a preset or build a custom
   daily/weekly/monthly/yearly rule with interval, weekday picks, monthly
   weekday position and never/date/count end conditions, with localized

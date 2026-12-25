@@ -42,7 +42,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
@@ -51,7 +53,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -91,6 +95,7 @@ import java.awt.Cursor
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.TextStyle
 import java.util.Locale
 
 internal const val MONTH_MIN_PILL_TEXT_FIT_RATIO = 0.35f
@@ -109,6 +114,45 @@ private val monthOrder =
 private val MonthDayPanelMinHeight = 240.dp
 private val MonthDayPanelMinWidth = 320.dp
 private const val PORTRAIT_DAY_PANEL_HEIGHT_FRACTION = 0.45f
+
+internal fun continuousMonthRange(
+    date: LocalDate,
+    radius: Int,
+): List<YearMonth> {
+    val center = YearMonth.from(date)
+    return (-radius..radius).map { center.plusMonths(it.toLong()) }
+}
+
+internal fun monthBlockDates(
+    month: YearMonth,
+    weekStart: DayOfWeek?,
+    locale: Locale,
+): List<List<LocalDate>> {
+    val first = month.atDay(1)
+    val firstWeek = weekDates(first, weekStart, locale)
+    val leading = firstWeek.indexOf(first)
+    val weekCount = (leading + month.lengthOfMonth() + 6) / 7
+    val start = firstWeek.first()
+    return List(weekCount) { week -> List(7) { col -> start.plusDays((week * 7 + col).toLong()) } }
+}
+
+internal fun denseWeekStarts(
+    date: LocalDate,
+    weekStart: DayOfWeek?,
+    locale: Locale,
+    radiusMonths: Int,
+): List<LocalDate> {
+    val center = YearMonth.from(date)
+    val first = center.minusMonths(radiusMonths.toLong()).atDay(1)
+    val last = center.plusMonths(radiusMonths.toLong()).atEndOfMonth()
+    val firstWeek = weekDates(first, weekStart, locale).first()
+    val lastWeek = weekDates(last, weekStart, locale).first()
+    return generateSequence(firstWeek) { it.plusDays(7) }.takeWhile { !it.isAfter(lastWeek) }.toList()
+}
+
+private const val CONTINUOUS_RADIUS_MONTHS = 12
+private val MonthBlockRowHeight = 112.dp
+private val MonthBlockGap = 20.dp
 
 internal fun portraitMonthDayPanelHeight(
     availableHeight: Dp,
@@ -171,6 +215,7 @@ internal fun MonthSchedule(
     val gridEnd = start.plusDays((weekCount * 7 - 1).toLong())
 
     var gridShowsDotsOnly by remember { mutableStateOf(false) }
+    var popupDay by remember { mutableStateOf<LocalDate?>(null) }
     val today = LocalDate.now()
     // Clicking a date filters the panel down to that day; the chip clears it.
     // The month opens with today already picked so the tile is outlined and the
@@ -183,6 +228,7 @@ internal fun MonthSchedule(
         if (filtered != null && YearMonth.from(filtered) != month) {
             dayFilter = null
         }
+        popupDay = null
     }
 
     val monthAgendaDays =
@@ -265,6 +311,124 @@ internal fun MonthSchedule(
                     showStartTimes = preferences.showMonthStartTimes,
                     modifier = Modifier.fillMaxSize(),
                 )
+            } else if (preferences.monthViewStyle == MonthViewStyle.CONTINUOUS) {
+                ContinuousMonthPane(
+                    date = date,
+                    today = today,
+                    weekStart = LocalWeekStart.current,
+                    events = events,
+                    calendars = calendars,
+                    selectedEventId = selectedEventId,
+                    onSelectEvent = onSelectEvent,
+                    onSelectDate = onSelectDate,
+                    onEditEvent = onEditEvent,
+                    onDuplicateEvent = onDuplicateEvent,
+                    onDeleteEvent = onDeleteEvent,
+                    onCreateEventOn = onCreateEventOn,
+                    canMutateCalendar = canMutateCalendar,
+                    canDuplicate = canDuplicate,
+                    showWeekNumbers = preferences.showWeekNumbers,
+                    showStartTimes = preferences.showMonthStartTimes,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (preferences.monthViewStyle == MonthViewStyle.DENSE) {
+                DenseMonthPane(
+                    date = date,
+                    today = today,
+                    weekStart = LocalWeekStart.current,
+                    events = events,
+                    calendars = calendars,
+                    selectedEventId = selectedEventId,
+                    onSelectEvent = onSelectEvent,
+                    onSelectDate = onSelectDate,
+                    onEditEvent = onEditEvent,
+                    onDuplicateEvent = onDuplicateEvent,
+                    onDeleteEvent = onDeleteEvent,
+                    onCreateEventOn = onCreateEventOn,
+                    canMutateCalendar = canMutateCalendar,
+                    canDuplicate = canDuplicate,
+                    showWeekNumbers = preferences.showWeekNumbers,
+                    showStartTimes = preferences.showMonthStartTimes,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (preferences.monthViewStyle == MonthViewStyle.POPUP) {
+                Box(Modifier.fillMaxSize()) {
+                    MonthGridPane(
+                        month = month,
+                        start = start,
+                        weekDays = weekDays,
+                        weekCount = weekCount,
+                        selectedDay = popupDay ?: date,
+                        events = events,
+                        sampleTitles = monthSampleTitles,
+                        calendars = calendars,
+                        selectedEventId = selectedEventId,
+                        onSelectEvent = onSelectEvent,
+                        onSelectDate = { day ->
+                            popupDay = day
+                            onSelectDate(day)
+                        },
+                        onEditEvent = onEditEvent,
+                        onDuplicateEvent = onDuplicateEvent,
+                        onDeleteEvent = onDeleteEvent,
+                        onCreateEventOn = onCreateEventOn,
+                        canMutateCalendar = canMutateCalendar,
+                        canDuplicate = canDuplicate,
+                        onDotsOnlyChange = { gridShowsDotsOnly = it },
+                        showWeekNumbers = preferences.showWeekNumbers,
+                        showStartTimes = preferences.showMonthStartTimes,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    val shownDay = popupDay
+                    if (shownDay != null) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) { popupDay = null },
+                        )
+                        MonthDayPopup(
+                            day = shownDay,
+                            today = today,
+                            events = events.filter { it.covers(shownDay) }.sortedWith(monthOrder),
+                            calendars = calendars,
+                            selectedEventId = selectedEventId,
+                            canMutateCalendar = canMutateCalendar,
+                            canDuplicate = canDuplicate,
+                            onSelectEvent = {
+                                popupDay = null
+                                onSelectEvent(it)
+                            },
+                            onEditEvent = {
+                                popupDay = null
+                                onEditEvent(it)
+                            },
+                            onDuplicateEvent = {
+                                popupDay = null
+                                onDuplicateEvent(it)
+                            },
+                            onDeleteEvent = {
+                                popupDay = null
+                                onDeleteEvent(it)
+                            },
+                            onCreateEvent = {
+                                popupDay = null
+                                onCreateEventOn(shownDay)
+                            },
+                            onDismiss = { popupDay = null },
+                            modifier =
+                                Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp)
+                                    .widthIn(max = 420.dp),
+                        )
+                    }
+                }
             } else if (besideGrid) {
                 Row(Modifier.fillMaxSize()) {
                     MonthGridPane(
@@ -412,6 +576,365 @@ internal fun MonthSchedule(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthWeekdayHeader(
+    weekDays: List<DayOfWeek>,
+    showWeekNumbers: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalFormatLocale.current
+    val gap = MonthCellGap
+    val weekdayFontSize = MaterialTheme.typography.labelMedium.fontSize
+    Row(
+        modifier = modifier.fillMaxWidth().height(MonthHeaderHeight).padding(horizontal = gap / 2),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+    ) {
+        if (showWeekNumbers) {
+            Text(
+                "Wk",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = weekdayFontSize,
+                color = MutedInk,
+                textAlign = TextAlign.Center,
+            )
+        }
+        weekDays.forEach { day ->
+            val isWeekend = day == DayOfWeek.SATURDAY || day == DayOfWeek.SUNDAY
+            Text(
+                formatWeekdayShort(day, locale),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                fontSize = weekdayFontSize,
+                color =
+                    if (isWeekend) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContinuousMonthPane(
+    date: LocalDate,
+    today: LocalDate,
+    weekStart: DayOfWeek?,
+    events: List<CalendarEntry>,
+    calendars: List<CalendarItem>,
+    selectedEventId: String?,
+    onSelectEvent: (String) -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
+    onEditEvent: (String) -> Unit,
+    onDuplicateEvent: (String) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onCreateEventOn: (LocalDate) -> Unit,
+    canMutateCalendar: (String) -> Boolean,
+    canDuplicate: Boolean,
+    showWeekNumbers: Boolean,
+    showStartTimes: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalFormatLocale.current
+    val weekDays = weekDates(date, weekStart, locale).map(LocalDate::getDayOfWeek)
+    val months = remember(date) { continuousMonthRange(date, CONTINUOUS_RADIUS_MONTHS) }
+    val selectedMonth = YearMonth.from(date)
+    val selectedIndex = months.indexOf(selectedMonth).coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val nowMonth = remember { YearMonth.now() }
+    LaunchedEffect(selectedMonth) {
+        listState.scrollToItem(selectedIndex)
+    }
+    val dayNumberFontSize = MaterialTheme.typography.labelMedium.fontSize
+    Column(modifier) {
+        MonthWeekdayHeader(weekDays = weekDays, showWeekNumbers = showWeekNumbers)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                items(months, key = { it.toString() }) { shownMonth ->
+                    val weeks =
+                        remember(shownMonth, weekStart, locale) {
+                            monthBlockDates(shownMonth, weekStart, locale)
+                        }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = MonthCellGap / 2),
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 18.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                formatMonthYear(shownMonth, locale),
+                                style = MaterialTheme.typography.titleMedium,
+                                color =
+                                    if (shownMonth == nowMonth) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        Ink
+                                    },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(MonthCellGap)) {
+                            weeks.forEach { week ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().height(MonthBlockRowHeight),
+                                    horizontalArrangement = Arrangement.spacedBy(MonthCellGap),
+                                ) {
+                                    if (showWeekNumbers) {
+                                        Box(
+                                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            contentAlignment = Alignment.TopCenter,
+                                        ) {
+                                            Text(
+                                                week.first().weekBadgeNumber().toString(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MutedInk,
+                                                modifier = Modifier.padding(top = 8.dp),
+                                            )
+                                        }
+                                    }
+                                    week.forEach { day ->
+                                        if (YearMonth.from(day) == shownMonth) {
+                                            MonthCell(
+                                                day = day,
+                                                month = shownMonth,
+                                                selected = day == date,
+                                                dotsOnly = false,
+                                                events = events.filter { it.covers(day) },
+                                                calendars = calendars,
+                                                selectedEventId = selectedEventId,
+                                                onSelectEvent = onSelectEvent,
+                                                onSelectDate = onSelectDate,
+                                                onEditEvent = onEditEvent,
+                                                onDuplicateEvent = onDuplicateEvent,
+                                                onDeleteEvent = onDeleteEvent,
+                                                onCreateEventOn = onCreateEventOn,
+                                                canMutateCalendar = canMutateCalendar,
+                                                canDuplicate = canDuplicate,
+                                                showStartTimes = showStartTimes,
+                                                dayNumberFontSize = dayNumberFontSize,
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            )
+                                        } else {
+                                            Spacer(Modifier.weight(1f).fillMaxHeight())
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(MonthBlockGap))
+                    }
+                }
+            }
+            CalendulaVerticalScrollbar(
+                adapter = rememberScrollbarAdapter(listState),
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DenseMonthPane(
+    date: LocalDate,
+    today: LocalDate,
+    weekStart: DayOfWeek?,
+    events: List<CalendarEntry>,
+    calendars: List<CalendarItem>,
+    selectedEventId: String?,
+    onSelectEvent: (String) -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
+    onEditEvent: (String) -> Unit,
+    onDuplicateEvent: (String) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onCreateEventOn: (LocalDate) -> Unit,
+    canMutateCalendar: (String) -> Boolean,
+    canDuplicate: Boolean,
+    showWeekNumbers: Boolean,
+    showStartTimes: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalFormatLocale.current
+    val weekDays = weekDates(date, weekStart, locale).map(LocalDate::getDayOfWeek)
+    val weeks = remember(date, weekStart, locale) { denseWeekStarts(date, weekStart, locale, CONTINUOUS_RADIUS_MONTHS) }
+    val selectedWeek = weekDates(date, weekStart, locale).first()
+    val selectedIndex = weeks.indexOf(selectedWeek).coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    LaunchedEffect(selectedWeek) {
+        listState.scrollToItem(selectedIndex)
+    }
+    val dayNumberFontSize = MaterialTheme.typography.labelMedium.fontSize
+    Column(modifier) {
+        MonthWeekdayHeader(weekDays = weekDays, showWeekNumbers = showWeekNumbers)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(MonthCellGap),
+            ) {
+                itemsIndexed(weeks, key = { _, week -> week.toString() }) { _, weekStartDate ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = MonthCellGap / 2).height(MonthBlockRowHeight),
+                        horizontalArrangement = Arrangement.spacedBy(MonthCellGap),
+                    ) {
+                        if (showWeekNumbers) {
+                            Box(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                contentAlignment = Alignment.TopCenter,
+                            ) {
+                                Text(
+                                    weekStartDate.weekBadgeNumber().toString(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedInk,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        }
+                        repeat(7) { col ->
+                            val day = weekStartDate.plusDays(col.toLong())
+                            MonthCell(
+                                day = day,
+                                month = YearMonth.from(day),
+                                selected = day == date,
+                                dotsOnly = false,
+                                events = events.filter { it.covers(day) },
+                                calendars = calendars,
+                                selectedEventId = selectedEventId,
+                                onSelectEvent = onSelectEvent,
+                                onSelectDate = onSelectDate,
+                                onEditEvent = onEditEvent,
+                                onDuplicateEvent = onDuplicateEvent,
+                                onDeleteEvent = onDeleteEvent,
+                                onCreateEventOn = onCreateEventOn,
+                                canMutateCalendar = canMutateCalendar,
+                                canDuplicate = canDuplicate,
+                                showStartTimes = showStartTimes,
+                                dayNumberFontSize = dayNumberFontSize,
+                                monthLabel =
+                                    if (day.dayOfMonth == 1) {
+                                        day.month.getDisplayName(TextStyle.SHORT, locale)
+                                    } else {
+                                        null
+                                    },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
+                    }
+                }
+            }
+            CalendulaVerticalScrollbar(
+                adapter = rememberScrollbarAdapter(listState),
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthDayPopup(
+    day: LocalDate,
+    today: LocalDate,
+    events: List<CalendarEntry>,
+    calendars: List<CalendarItem>,
+    selectedEventId: String?,
+    canMutateCalendar: (String) -> Boolean,
+    canDuplicate: Boolean,
+    onSelectEvent: (String) -> Unit,
+    onEditEvent: (String) -> Unit,
+    onDuplicateEvent: (String) -> Unit,
+    onDeleteEvent: (String) -> Unit,
+    onCreateEvent: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val locale = LocalFormatLocale.current
+    val use24Hour = LocalUse24HourFormat.current
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+        modifier =
+            modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {},
+            ),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    formatWeekdayMonthDayYear(day, locale),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (day == today) MaterialTheme.colorScheme.primary else Ink,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close day events")
+                }
+            }
+            if (events.isEmpty()) {
+                EmptyScheduleCard(
+                    text = "Nothing scheduled",
+                    onClick = onCreateEvent,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    itemsIndexed(events, key = { _, event -> event.id }) { index, event ->
+                        MonthPanelEventCard(
+                            day = day,
+                            event = event,
+                            index = index,
+                            totalCount = events.size,
+                            calendars = calendars,
+                            selected = event.id == selectedEventId,
+                            use24Hour = use24Hour,
+                            canMutateCalendar = canMutateCalendar,
+                            canDuplicate = canDuplicate,
+                            onSelectEvent = onSelectEvent,
+                            onEditEvent = onEditEvent,
+                            onDuplicateEvent = onDuplicateEvent,
+                            onDeleteEvent = onDeleteEvent,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+            FilledTonalButton(
+                onClick = onCreateEvent,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("New event")
             }
         }
     }
@@ -1105,6 +1628,7 @@ private fun MonthCell(
     dayNumberFontSize: TextUnit = 12.sp,
     dayBadgeSize: Dp = CalendulaTokens.MonthDayNumberHeight,
     compactCell: Boolean = false,
+    monthLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val today = day == LocalDate.now()
@@ -1246,6 +1770,7 @@ private fun MonthCell(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             DayNumberBadge(
                                 day = day,
@@ -1254,6 +1779,15 @@ private fun MonthCell(
                                 fontSize = dayNumberFontSize,
                                 badgeSize = dayBadgeSize,
                             )
+                            if (monthLabel != null) {
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    monthLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MutedInk,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
