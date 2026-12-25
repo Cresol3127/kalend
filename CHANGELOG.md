@@ -44,6 +44,14 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Contact special dates: mirror birthdays, anniversaries and other labelled
+  dates from local vCard (`.vcf`) files into per-type local calendars. Dates
+  are parsed read-only (folded lines, escaping, yearless and leap-day dates),
+  managed yearly events are reconciled by deterministic UID while preserving
+  user edits to location, notes, reminders and unmodelled iCalendar
+  properties, `{name}`/`{label}`/`{year}`/`{age}` title formats and per-type
+  all-day reminders are configurable, and disabling a type or the whole
+  feature deletes only its managed calendars after confirmation.
 - Local calendars: create, rename, recolour and delete device-only calendars
   from Calendars settings with a description and delete confirmation. Local
   events work without a CalDAV account or sync outbox, support recurring

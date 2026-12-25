@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import de.cresol.calendula.core.contacts.SpecialDateType
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventDateTime
 import de.cresol.calendula.core.domain.EventSchedule
@@ -572,7 +573,7 @@ internal fun CalendarEvent.toCalendarEntry(
         }
     return CalendarEntry(
         id = entryId,
-        title = title,
+        title = displayTitleForOccurrence(date),
         date = date,
         start = start,
         end = end,
@@ -1399,6 +1400,30 @@ internal fun CalendulaApp(
         }
     }
 
+    val specialDatesEngine = remember(session) { SpecialDatesSyncEngine(session) }
+
+    fun syncSpecialDates(updated: CalendulaPreferences) {
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) { specialDatesEngine.sync(updated) }
+            applySnapshot(outcome.snapshot)
+            onPreferencesChange(outcome.preferences)
+        }
+    }
+
+    fun applySpecialDateReminders(
+        type: SpecialDateType,
+        minutes: List<Int>,
+    ) {
+        scope.launch {
+            val outcome =
+                withContext(Dispatchers.IO) {
+                    specialDatesEngine.applyReminders(type, minutes, preferences)
+                }
+            applySnapshot(outcome.snapshot)
+            onPreferencesChange(outcome.preferences)
+        }
+    }
+
     fun syncNow() {
         if (syncing) return
         scope.launch {
@@ -1785,6 +1810,20 @@ internal fun CalendulaApp(
         } else {
             commitReschedule(pending, RecurrenceEditScope.ENTIRE_SERIES)
         }
+    }
+
+    LaunchedEffect(
+        session,
+        preferences.specialDatesEnabled,
+        preferences.specialDatesTypes,
+        preferences.specialDatesTitleTemplates,
+        preferences.specialDatesShowYear,
+        preferences.specialDatesVcardPaths,
+    ) {
+        if (!preferences.specialDatesEnabled) return@LaunchedEffect
+        val outcome = withContext(Dispatchers.IO) { specialDatesEngine.sync(preferences) }
+        applySnapshot(outcome.snapshot)
+        if (outcome.preferences != preferences) onPreferencesChange(outcome.preferences)
     }
 
     LaunchedEffect(latestSnapshot, hasRemoteCalendars, selectedDate.year, selectedDate.monthValue, today) {
@@ -2237,6 +2276,8 @@ internal fun CalendulaApp(
                                     settingsInitialSection = null
                                 },
                                 initialSection = settingsInitialSection,
+                                onSyncSpecialDates = ::syncSpecialDates,
+                                onSpecialDateRemindersChange = ::applySpecialDateReminders,
                             )
 
                         ScreenDestination.AgendaRangePicker ->

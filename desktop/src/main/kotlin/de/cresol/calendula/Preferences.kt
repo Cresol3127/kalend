@@ -2,6 +2,7 @@ package de.cresol.calendula
 
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
+import de.cresol.calendula.core.contacts.SpecialDateType
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -185,6 +186,64 @@ private fun decodeReminderOverrides(raw: String?): Map<String, List<Int>> =
             id to minutes
         }.toMap()
 
+private fun encodeSpecialDateMap(values: Map<SpecialDateType, String>): String =
+    values.entries
+        .filter { (_, value) -> value.isNotBlank() }
+        .sortedBy { it.key.name }
+        .joinToString("\n") { (type, value) ->
+            "${type.name}=${URLEncoder.encode(value, StandardCharsets.UTF_8)}"
+        }
+
+private fun decodeSpecialDateMap(raw: String?): Map<SpecialDateType, String> =
+    raw
+        .orEmpty()
+        .lineSequence()
+        .mapNotNull { line ->
+            val separator = line.indexOf('=')
+            if (separator <= 0) return@mapNotNull null
+            val type =
+                SpecialDateType.entries.firstOrNull {
+                    it.name.equals(line.substring(0, separator).trim(), ignoreCase = true)
+                } ?: return@mapNotNull null
+            val value =
+                runCatching {
+                    URLDecoder.decode(line.substring(separator + 1), StandardCharsets.UTF_8)
+                }.getOrNull()?.takeIf(String::isNotBlank) ?: return@mapNotNull null
+            type to value
+        }.toMap()
+
+private fun encodeSpecialDatePaths(paths: List<String>): String =
+    paths
+        .map(String::trim)
+        .filter(String::isNotEmpty)
+        .distinct()
+        .joinToString("\n") { URLEncoder.encode(it, StandardCharsets.UTF_8) }
+
+private fun decodeSpecialDatePaths(raw: String?): List<String> =
+    raw
+        .orEmpty()
+        .lineSequence()
+        .mapNotNull { line ->
+            val encoded = line.trim().takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            runCatching {
+                URLDecoder.decode(encoded, StandardCharsets.UTF_8)
+            }.getOrNull()?.takeIf(String::isNotBlank)
+        }.distinct()
+        .toList()
+
+private fun encodeSpecialDateTypes(types: Set<SpecialDateType>): String = types.map(SpecialDateType::name).sorted().joinToString(",")
+
+private fun decodeSpecialDateTypes(raw: String?): Set<SpecialDateType> =
+    if (raw == null) {
+        SpecialDateType.entries.toSet()
+    } else {
+        raw
+            .split(',')
+            .mapNotNull { name ->
+                SpecialDateType.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+            }.toSet()
+    }
+
 /**
  * Locale used for date/time formatting, week starts, and automatic hour-cycle
  * detection. Read once at the app boundary; an OS locale change takes effect
@@ -362,6 +421,14 @@ internal data class CalendulaPreferences(
     val autoBackupLastRunMillis: Long = 0L,
     val autoBackupLastSuccess: Boolean = false,
     val autoBackupConsecutiveFailures: Int = 0,
+    val specialDatesEnabled: Boolean = false,
+    val specialDatesTypes: Set<SpecialDateType> = SpecialDateType.entries.toSet(),
+    val specialDatesCalendarIds: Map<SpecialDateType, String> = emptyMap(),
+    val specialDatesTitleTemplates: Map<SpecialDateType, String> = emptyMap(),
+    val specialDatesShowYear: Boolean = true,
+    val specialDatesVcardPaths: List<String> = emptyList(),
+    val specialDatesLastRunMillis: Long = 0L,
+    val specialDatesLastStatus: String? = null,
 )
 
 internal class DesktopPreferencesStore(
@@ -590,6 +657,35 @@ internal class DesktopPreferencesStore(
                         KEY_AUTO_BACKUP_CONSECUTIVE_FAILURES,
                         defaults.autoBackupConsecutiveFailures,
                     ).coerceAtLeast(0),
+            specialDatesEnabled =
+                preferences.getBoolean(
+                    KEY_SPECIAL_DATES_ENABLED,
+                    defaults.specialDatesEnabled,
+                ),
+            specialDatesTypes =
+                decodeSpecialDateTypes(preferences.get(KEY_SPECIAL_DATES_TYPES, null)),
+            specialDatesCalendarIds =
+                decodeSpecialDateMap(preferences.get(KEY_SPECIAL_DATES_CALENDAR_IDS, null)),
+            specialDatesTitleTemplates =
+                decodeSpecialDateMap(preferences.get(KEY_SPECIAL_DATES_TITLE_TEMPLATES, null)),
+            specialDatesShowYear =
+                preferences.getBoolean(
+                    KEY_SPECIAL_DATES_SHOW_YEAR,
+                    defaults.specialDatesShowYear,
+                ),
+            specialDatesVcardPaths =
+                decodeSpecialDatePaths(preferences.get(KEY_SPECIAL_DATES_VCARD_PATHS, null)),
+            specialDatesLastRunMillis =
+                preferences
+                    .getLong(
+                        KEY_SPECIAL_DATES_LAST_RUN_MILLIS,
+                        defaults.specialDatesLastRunMillis,
+                    ).coerceAtLeast(0L),
+            specialDatesLastStatus =
+                preferences
+                    .get(KEY_SPECIAL_DATES_LAST_STATUS, null)
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty),
         )
     }
 
@@ -708,6 +804,36 @@ internal class DesktopPreferencesStore(
                 KEY_AUTO_BACKUP_CONSECUTIVE_FAILURES,
                 value.autoBackupConsecutiveFailures.coerceAtLeast(0),
             )
+            preferences.putBoolean(KEY_SPECIAL_DATES_ENABLED, value.specialDatesEnabled)
+            preferences.put(KEY_SPECIAL_DATES_TYPES, encodeSpecialDateTypes(value.specialDatesTypes))
+            val encodedSpecialDateIds = encodeSpecialDateMap(value.specialDatesCalendarIds)
+            if (encodedSpecialDateIds.isEmpty()) {
+                preferences.remove(KEY_SPECIAL_DATES_CALENDAR_IDS)
+            } else {
+                preferences.put(KEY_SPECIAL_DATES_CALENDAR_IDS, encodedSpecialDateIds)
+            }
+            val encodedSpecialDateTemplates = encodeSpecialDateMap(value.specialDatesTitleTemplates)
+            if (encodedSpecialDateTemplates.isEmpty()) {
+                preferences.remove(KEY_SPECIAL_DATES_TITLE_TEMPLATES)
+            } else {
+                preferences.put(KEY_SPECIAL_DATES_TITLE_TEMPLATES, encodedSpecialDateTemplates)
+            }
+            preferences.putBoolean(KEY_SPECIAL_DATES_SHOW_YEAR, value.specialDatesShowYear)
+            val encodedSpecialDatePaths = encodeSpecialDatePaths(value.specialDatesVcardPaths)
+            if (encodedSpecialDatePaths.isEmpty()) {
+                preferences.remove(KEY_SPECIAL_DATES_VCARD_PATHS)
+            } else {
+                preferences.put(KEY_SPECIAL_DATES_VCARD_PATHS, encodedSpecialDatePaths)
+            }
+            preferences.putLong(
+                KEY_SPECIAL_DATES_LAST_RUN_MILLIS,
+                value.specialDatesLastRunMillis.coerceAtLeast(0L),
+            )
+            if (value.specialDatesLastStatus == null) {
+                preferences.remove(KEY_SPECIAL_DATES_LAST_STATUS)
+            } else {
+                preferences.put(KEY_SPECIAL_DATES_LAST_STATUS, value.specialDatesLastStatus)
+            }
             preferences.flush()
         }
     }
@@ -785,5 +911,13 @@ internal class DesktopPreferencesStore(
         const val KEY_AUTO_BACKUP_LAST_RUN_MILLIS = "auto-backup-last-run-millis"
         const val KEY_AUTO_BACKUP_LAST_SUCCESS = "auto-backup-last-success"
         const val KEY_AUTO_BACKUP_CONSECUTIVE_FAILURES = "auto-backup-consecutive-failures"
+        const val KEY_SPECIAL_DATES_ENABLED = "special-dates-enabled"
+        const val KEY_SPECIAL_DATES_TYPES = "special-dates-types"
+        const val KEY_SPECIAL_DATES_CALENDAR_IDS = "special-dates-calendar-ids"
+        const val KEY_SPECIAL_DATES_TITLE_TEMPLATES = "special-dates-title-templates"
+        const val KEY_SPECIAL_DATES_SHOW_YEAR = "special-dates-show-year"
+        const val KEY_SPECIAL_DATES_VCARD_PATHS = "special-dates-vcard-paths"
+        const val KEY_SPECIAL_DATES_LAST_RUN_MILLIS = "special-dates-last-run-millis"
+        const val KEY_SPECIAL_DATES_LAST_STATUS = "special-dates-last-status"
     }
 }

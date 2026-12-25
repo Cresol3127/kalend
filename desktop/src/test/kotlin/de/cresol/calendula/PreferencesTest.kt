@@ -1,6 +1,7 @@
 package de.cresol.calendula
 
 import androidx.compose.ui.unit.dp
+import de.cresol.calendula.core.contacts.SpecialDateType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -74,6 +75,20 @@ class PreferencesTest {
                     autoBackupLastRunMillis = 1_700_000_000_000L,
                     autoBackupLastSuccess = true,
                     autoBackupConsecutiveFailures = 2,
+                    specialDatesEnabled = true,
+                    specialDatesTypes = setOf(SpecialDateType.Birthday, SpecialDateType.Custom),
+                    specialDatesCalendarIds =
+                        mapOf(
+                            SpecialDateType.Birthday to "https://calendula.local/local-calendars/b/",
+                            SpecialDateType.Custom to "id with = and ö",
+                        ),
+                    specialDatesTitleTemplates =
+                        mapOf(SpecialDateType.Birthday to "{name} ({year}) – {age}"),
+                    specialDatesShowYear = false,
+                    specialDatesVcardPaths =
+                        listOf("/home/cresol/Contacts/friends.vcf", "/tmp/work contacts.vcf"),
+                    specialDatesLastRunMillis = 1_700_000_100_000L,
+                    specialDatesLastStatus = "ok",
                 )
 
             store.save(expected)

@@ -60,7 +60,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
 | `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
-| `ui/settings/SpecialDatesSettings.kt` | — | missing | Contact birthdays/anniversaries not implemented. |
+| `ui/settings/SpecialDatesSettings.kt` | `SpecialDatesSettings.kt` | different | Contact special-dates settings with enable/type switches, title-format dialogs, all-day reminder picker, show-year toggle, sync-now, vCard file picker and disable confirmations; reads local vCard files instead of Android contacts permission. |
 | `ui/settings/TaskSettings.kt` | — | missing | Tasks integration missing (Android task provider is platform-specific). |
 | `ui/settings/WidgetSettings.kt` | — | Android-only | Home-screen widgets. |
 | `ui/settings/WeekStartPicker.kt` | `desktop/.../Settings.kt` | same | Automatic + seven weekdays. |
@@ -194,7 +194,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Daily summary | — | missing | Not implemented. |
 | Reliable delivery | `ReminderAutostart.kt` | different | XDG autostart instead of battery exemption. |
 | Notifications per calendar | `NotificationSettings.kt` | different | Mute/override map exists. |
-| Contact special dates | — | missing | Missing. |
+| Contact special dates | `SpecialDatesSettings.kt`, `SpecialDatesSyncEngine.kt` | different | Mirrors birthdays/anniversaries/other dates from local vCard files into per-type local calendars with managed yearly events, user-field preservation, age titles and reminders; no CardDAV/Android contact provider yet. |
 | Tasks | — | missing | Android task provider integration. |
 | Quick-add bar | — | missing | Missing. |
 | Templates | — | missing | Missing. |
@@ -232,7 +232,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Event guests | `Inspector.kt`, `IcalendarCodec.kt` | different | Guest list sync via ATTENDEE; no participation response or required/optional UI. |
 | Reminders per event | `Inspector.kt`, `IcalendarCodec.kt` | different | VALARM editing/parsing; multiple alarms exist; custom/fixed-time UI partial. |
 | Recurring reminder expansion | `ReminderScheduler.kt` | different | Desktop scheduler for Linux notifications. |
-| Contact birthdays/anniversaries | — | missing | Proposed CardDAV or vCard source, not implemented. |
+| Contact birthdays/anniversaries | `core/.../contacts/ContactSpecialDates.kt`, `SpecialDatesSyncEngine.kt` | different | Pure vCard parser and date/formatting model ported; deterministic managed UIDs, yearless/leap-day handling, per-occurrence age titles via `X-CALENDULA-AGE-TITLE`, idempotent local-calendar reconcile. Source is read-only local vCard files; optional CardDAV still pending. |
 | Quick add parsing | — | missing | Missing. |
 | Event templates | — | missing | Missing. |
 | Tasks (`domain/tasks/*`) | — | missing | Android task app bridge. |
@@ -271,7 +271,7 @@ therefore **different** (same concept, different resource/wording) or
 | `search_*` | 17 | different | Search screen labels; batch delete partial. |
 | `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
 | `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors and local calendar editor strings present; calendar groups/copy events still missing. |
-| `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different/missing | ICS import/export strings; special dates missing. |
+| `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different | ICS import/export and contact special-dates UI strings present as hardcoded English text. |
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | missing | Tasks/templates/quick-add missing (task provider Android-only, UI missing). |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
 | `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | About/licenses partly ported; support/report links need decision. |
@@ -288,9 +288,9 @@ translations, plurals, RTL and a language setting in Phase 3.
   only if desktop issues are accepted there, otherwise this repository's
   issues; support could point to the desktop maintainer's chosen page or stay
   hidden until provided. Work continues on unblocked items meanwhile.
-- **Contact special dates source**: CardDAV (reusing CalDAV account
-  credentials) versus read-only vCard files. Proposal: vCard files first
-  (no new account UI), then optional CardDAV.
+- **Contact special dates source (vCard implemented)**: read-only local vCard
+  files are implemented first via the settings file picker; optional CardDAV
+  reusing CalDAV account credentials is still open for follow-up.
 - **Local calendar storage (implemented)**: kept in the same SQLite cache as
   CalDAV-backed calendars via schema version 3 (`calendars.is_local`, with
   tested v1→v3 and v2→v3 migrations); local calendars use synthetic

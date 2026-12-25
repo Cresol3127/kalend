@@ -20,6 +20,7 @@ import biweekly.property.Transparency
 import biweekly.property.Trigger
 import biweekly.util.DateTimeComponents
 import biweekly.util.ICalDate
+import de.cresol.calendula.core.contacts.AGE_TITLE_PROPERTY
 import de.cresol.calendula.core.domain.CalendarEvent
 import de.cresol.calendula.core.domain.EventAvailability
 import de.cresol.calendula.core.domain.EventDateTime
@@ -398,6 +399,7 @@ class IcalendarCodec {
             visibility = decodeVisibility(),
             colorArgb = decodeColorArgb(),
             guests = decodeGuests().takeIf { it.isNotEmpty() },
+            ageTitle = decodeAgeTitle(),
         )
     }
 
@@ -458,6 +460,18 @@ class IcalendarCodec {
                     component.addAlarm(VAlarm.display(trigger, event.title))
                 }
         }
+        if (!preserveUnchanged || component.decodeAgeTitle() != event.ageTitle) {
+            component
+                .getProperties(RawProperty::class.java)
+                .filter { it.name.equals(AGE_TITLE_PROPERTY, ignoreCase = true) }
+                .forEach { component.removeProperty(it) }
+            event.ageTitle?.let { value ->
+                require('\r' !in value && '\n' !in value) {
+                    "Age title property must be a single line."
+                }
+                component.addProperty(RawProperty(AGE_TITLE_PROPERTY, value))
+            }
+        }
         val targetGuests = event.guests
         if (targetGuests != null && (!preserveUnchanged || component.decodeGuests() != targetGuests)) {
             component.removeProperties(Attendee::class.java)
@@ -505,6 +519,12 @@ class IcalendarCodec {
             else -> null
         }
     }
+
+    private fun VEvent.decodeAgeTitle(): String? =
+        getProperties(RawProperty::class.java)
+            .firstOrNull { it.name.equals(AGE_TITLE_PROPERTY, ignoreCase = true) }
+            ?.value
+            ?.takeIf(String::isNotBlank)
 
     private fun VEvent.decodeReminderMinutes(): List<Int> =
         alarms

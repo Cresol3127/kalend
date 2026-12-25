@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditCalendar
@@ -94,6 +95,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.cresol.calendula.core.contacts.SpecialDateType
 import de.cresol.calendula.core.domain.CalendarEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -142,6 +144,12 @@ internal enum class SettingsSection(
         icon = Icons.Default.CalendarMonth,
         accent = ChipAccent.Tertiary,
     ),
+    SPECIAL_DATES(
+        title = "Contact special dates",
+        subtitle = "Contact birthdays & anniversaries",
+        icon = Icons.Default.Celebration,
+        accent = ChipAccent.Secondary,
+    ),
     OPEN_SOURCE_LICENSES(
         title = "Open source licenses",
         subtitle = "The projects Calendula Desktop is built on",
@@ -174,6 +182,8 @@ internal fun SettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: SettingsSection? = null,
+    onSyncSpecialDates: (CalendulaPreferences) -> Unit = {},
+    onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit = { _, _ -> },
 ) {
     var selectedSection by remember(initialSection) { mutableStateOf<SettingsSection?>(initialSection) }
     var showAgendaRangePicker by remember { mutableStateOf(false) }
@@ -292,6 +302,8 @@ internal fun SettingsScreen(
                             onOpenMonthStylePicker = { showMonthStylePicker = true },
                             onOpenCalDavSettings = { showCalDavSettings = true },
                             onShowPicker = showNotificationPicker,
+                            onSyncSpecialDates = onSyncSpecialDates,
+                            onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                         )
                     } else {
                         val activeSection = selectedSection ?: SettingsSection.APPEARANCE
@@ -320,6 +332,8 @@ internal fun SettingsScreen(
                                     onOpenMonthStylePicker = { showMonthStylePicker = true },
                                     onOpenCalDavSettings = { showCalDavSettings = true },
                                     onShowPicker = showNotificationPicker,
+                                    onSyncSpecialDates = onSyncSpecialDates,
+                                    onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                                 )
                             }
                         }
@@ -349,6 +363,8 @@ private fun WideSettingsLayout(
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    onSyncSpecialDates: (CalendulaPreferences) -> Unit,
+    onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -438,6 +454,8 @@ private fun WideSettingsLayout(
                                 onOpenMonthStylePicker = onOpenMonthStylePicker,
                                 onOpenCalDavSettings = onOpenCalDavSettings,
                                 onShowPicker = onShowPicker,
+                                onSyncSpecialDates = onSyncSpecialDates,
+                                onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                             )
                         }
                     }
@@ -475,6 +493,8 @@ private fun NarrowSettingsLayout(
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    onSyncSpecialDates: (CalendulaPreferences) -> Unit,
+    onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -523,6 +543,8 @@ private fun NarrowSettingsLayout(
                     onOpenMonthStylePicker = onOpenMonthStylePicker,
                     onOpenCalDavSettings = onOpenCalDavSettings,
                     onShowPicker = onShowPicker,
+                    onSyncSpecialDates = onSyncSpecialDates,
+                    onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                 )
             }
         }
@@ -586,15 +608,21 @@ private fun SettingsHubContent(
             SettingsHubSectionRow(
                 section = SettingsSection.CALENDARS,
                 selected = selectedSection == SettingsSection.CALENDARS,
-                shape = groupedRowShape(0, 2),
+                shape = groupedRowShape(0, 3),
                 onClick = { onSelectSection(SettingsSection.CALENDARS) },
+            )
+            SettingsHubSectionRow(
+                section = SettingsSection.SPECIAL_DATES,
+                selected = selectedSection == SettingsSection.SPECIAL_DATES,
+                shape = groupedRowShape(1, 3),
+                onClick = { onSelectSection(SettingsSection.SPECIAL_DATES) },
             )
             SettingsHubRow(
                 title = "Backup & restore",
                 subtitle = "Export, import, automatic backup",
                 icon = Icons.Outlined.CloudUpload,
                 accent = ChipAccent.Secondary,
-                shape = groupedRowShape(1, 2),
+                shape = groupedRowShape(2, 3),
                 onClick = onOpenBackup,
             )
         }
@@ -913,6 +941,8 @@ private fun SettingsSectionContent(
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    onSyncSpecialDates: (CalendulaPreferences) -> Unit,
+    onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
     when (section) {
         SettingsSection.APPEARANCE ->
@@ -954,6 +984,14 @@ private fun SettingsSectionContent(
                 onCalendarDelete = onCalendarDelete,
                 onOpenBackup = onOpenBackup,
                 onOpenCalDavSettings = onOpenCalDavSettings,
+            )
+
+        SettingsSection.SPECIAL_DATES ->
+            SpecialDatesSettingsSection(
+                preferences = preferences,
+                onPreferencesChange = onPreferencesChange,
+                onSyncSpecialDates = onSyncSpecialDates,
+                onRemindersChange = onSpecialDateRemindersChange,
             )
 
         SettingsSection.OPEN_SOURCE_LICENSES -> OpenSourceLicensesSection()
@@ -2134,7 +2172,7 @@ private fun SettingsCalendarSwitchRow(
 }
 
 @Composable
-private fun SettingsRowIcon(icon: ImageVector) {
+internal fun SettingsRowIcon(icon: ImageVector) {
     Icon(
         icon,
         contentDescription = null,
@@ -2263,7 +2301,7 @@ private fun SettingsDropdownItem(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     title: String,
     subtitle: String? = null,
     checked: Boolean,
@@ -2316,7 +2354,7 @@ private fun SettingsSwitchRow(
 }
 
 @Composable
-private fun SettingsActionRow(
+internal fun SettingsActionRow(
     title: String,
     subtitle: String? = null,
     shape: Shape,

@@ -411,6 +411,40 @@ class IcalendarCodecTest {
         assertTrue(updatedData.contains("X-KEEP-ME:vendor-value"))
     }
 
+    @Test
+    fun `age title property round trips and updates while preserving unknown properties`() {
+        val data =
+            """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Example//Test//EN
+            BEGIN:VEVENT
+            UID:contact-birthday:jane@calendula
+            DTSTART;VALUE=DATE:19900503
+            DTEND;VALUE=DATE:19900504
+            RRULE:FREQ=YEARLY
+            SUMMARY:Jane's birthday (1990)
+            X-KEEP-ME:vendor-value
+            END:VEVENT
+            END:VCALENDAR
+            """.trimIndent()
+        val original = codec.decode(data, "calendar").single()
+        assertEquals(null, original.ageTitle)
+
+        val withAge = original.copy(ageTitle = "1990:Jane's birthday (1990, {age})")
+        val encoded = codec.updateResource(data, withAge)
+        val decoded = codec.decode(encoded, "calendar").single()
+
+        assertEquals("1990:Jane's birthday (1990, {age})", decoded.ageTitle)
+        assertTrue(encoded.contains("X-KEEP-ME:vendor-value"))
+        assertTrue(encoded.contains("X-CALENDULA-AGE-TITLE"))
+
+        val cleared = codec.updateResource(encoded, decoded.copy(ageTitle = null))
+        val decodedCleared = codec.decode(cleared, "calendar").single()
+        assertEquals(null, decodedCleared.ageTitle)
+        assertTrue(cleared.contains("X-KEEP-ME:vendor-value"))
+    }
+
     private fun sampleEvent(schedule: EventSchedule) =
         CalendarEvent(
             uid = "event-123@example.test",

@@ -107,6 +107,7 @@ data class CalendarEvent(
     val visibility: EventVisibility? = null,
     val colorArgb: Int? = null,
     val guests: List<EventGuest>? = null,
+    val ageTitle: String? = null,
 ) {
     init {
         require(uid.isNotBlank()) { "Event UID must not be blank." }
@@ -143,6 +144,7 @@ data class EventEditSnapshot(
     val visibility: EventVisibility? = null,
     val colorArgb: Int? = null,
     val guests: List<EventGuest>? = null,
+    val ageTitle: String? = null,
 ) {
     companion object {
         fun from(event: CalendarEvent) =
@@ -164,6 +166,7 @@ data class EventEditSnapshot(
                 visibility = event.visibility,
                 colorArgb = event.colorArgb,
                 guests = event.guests,
+                ageTitle = event.ageTitle,
             )
     }
 
@@ -184,5 +187,6 @@ data class EventEditSnapshot(
             status == current.status &&
             visibility == current.visibility &&
             colorArgb == current.colorArgb &&
-            guests == current.guests
+            guests == current.guests &&
+            ageTitle == current.ageTitle
 }
