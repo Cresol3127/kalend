@@ -435,6 +435,7 @@ internal data class CalendulaPreferences(
     val eventTemplates: List<EventTemplate> = emptyList(),
     val recentTemplateIds: List<String> = emptyList(),
     val templatePickerOnNewEvent: Boolean = false,
+    val quickAddBar: Boolean = false,
 )
 
 internal class DesktopPreferencesStore(
@@ -714,6 +715,7 @@ internal class DesktopPreferencesStore(
                     KEY_TEMPLATE_PICKER_ON_NEW_EVENT,
                     defaults.templatePickerOnNewEvent,
                 ),
+            quickAddBar = preferences.getBoolean(KEY_QUICK_ADD_BAR, defaults.quickAddBar),
         )
     }
 
@@ -880,6 +882,7 @@ internal class DesktopPreferencesStore(
                 KEY_TEMPLATE_PICKER_ON_NEW_EVENT,
                 value.templatePickerOnNewEvent,
             )
+            preferences.putBoolean(KEY_QUICK_ADD_BAR, value.quickAddBar)
             preferences.flush()
         }
     }
@@ -970,5 +973,6 @@ internal class DesktopPreferencesStore(
         const val KEY_EVENT_TEMPLATES = "event-templates"
         const val KEY_RECENT_TEMPLATE_IDS = "recent-template-ids"
         const val KEY_TEMPLATE_PICKER_ON_NEW_EVENT = "template-picker-on-new-event"
+        const val KEY_QUICK_ADD_BAR = "quick-add-bar"
     }
 }

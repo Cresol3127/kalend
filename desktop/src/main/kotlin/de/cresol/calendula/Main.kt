@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -1154,6 +1156,8 @@ internal fun CalendulaApp(
     var creationDraft by remember(session) { mutableStateOf<CalendarEntry?>(null) }
     var pendingCreationTemplateId by remember(session) { mutableStateOf<String?>(null) }
     var fabTemplatesOpen by remember(session) { mutableStateOf(false) }
+    var quickAddOpen by remember(session) { mutableStateOf(false) }
+    var quickAddText by remember(session) { mutableStateOf("") }
     var query by remember(session) { mutableStateOf("") }
     var showAccountSettings by remember(session) { mutableStateOf(false) }
     var autoCheckAccountOnOpen by remember(session) { mutableStateOf(false) }
@@ -1738,13 +1742,15 @@ internal fun CalendulaApp(
         }
     }
 
-    fun createEventDraft(
-        date: LocalDate = selectedDate,
-        startTime: LocalTime? = null,
-        templateId: String? = null,
-    ) {
+    fun newEventDraft(
+        date: LocalDate,
+        startTime: LocalTime?,
+        quickEvent: QuickEvent?,
+    ): CalendarEntry? {
+        val eventDate = quickEvent?.date ?: date
+        val eventStart = quickEvent?.start ?: startTime
         val start =
-            if (startTime == null && date == today) {
+            if (eventStart == null && eventDate == today) {
                 ZonedDateTime
                     .now()
                     .withMinute(0)
@@ -1752,19 +1758,25 @@ internal fun CalendulaApp(
                     .withNano(0)
                     .plusHours(1)
             } else {
-                ZonedDateTime.of(date, startTime ?: LocalTime.of(9, 0), ZoneId.systemDefault())
+                ZonedDateTime.of(
+                    eventDate,
+                    eventStart ?: LocalTime.of(9, 0),
+                    ZoneId.systemDefault(),
+                )
+            }
+
+        fun writable(calendarId: String): Boolean =
+            if (hasRemoteCalendars) {
+                calendarId in writableCalendarIds
+            } else {
+                calendars.any { it.id == calendarId && it.mutable }
             }
         val preferredCalendarId =
-            preferences.defaultCalendarId?.takeIf { candidate ->
-                if (hasRemoteCalendars) {
-                    candidate in writableCalendarIds
-                } else {
-                    calendars.any { it.id == candidate && it.mutable }
-                }
-            }
-        creationDraft =
+            quickEvent?.calendarId?.takeIf(::writable)
+                ?: preferences.defaultCalendarId?.takeIf(::writable)
+        val base =
             if (hasRemoteCalendars) {
-                val targetCalendarId = preferredCalendarId ?: writableCalendarId ?: return
+                val targetCalendarId = preferredCalendarId ?: writableCalendarId ?: return null
                 val end = start.plusMinutes(preferences.durationFor(targetCalendarId))
                 CalendarEvent(
                     uid = "${UUID.randomUUID()}@calendula.desktop",
@@ -1796,6 +1808,28 @@ internal fun CalendulaApp(
                     useNewEventDefaults = true,
                 )
             }
+        if (quickEvent == null) return base
+        val applied =
+            base
+                .editorDraft()
+                .withQuickEvent(quickEvent, preferences, calendars)
+                .toCalendarEntry(base, scheduleEditable = true, calendarEditable = true)
+                .copy(isUnsavedDraft = true, useNewEventDefaults = true)
+        return applied.copy(
+            reminder =
+                formatReminderSummary(
+                    preferences.reminderFor(applied.calendarId, allDay = applied.isAllDay),
+                ),
+        )
+    }
+
+    fun createEventDraft(
+        date: LocalDate = selectedDate,
+        startTime: LocalTime? = null,
+        templateId: String? = null,
+        quickEvent: QuickEvent? = null,
+    ) {
+        creationDraft = newEventDraft(date, startTime, quickEvent) ?: return
         pendingCreationTemplateId = templateId
         if (templateId != null && preferences.eventTemplates.any { it.id == templateId }) {
             onPreferencesChange(
@@ -2458,7 +2492,9 @@ internal fun CalendulaApp(
                                         Box {
                                             FloatingActionButton(
                                                 onClick = {
-                                                    if (menuTemplates.isEmpty()) {
+                                                    if (preferences.quickAddBar) {
+                                                        quickAddOpen = true
+                                                    } else if (menuTemplates.isEmpty()) {
                                                         createEventDraft()
                                                     } else {
                                                         fabTemplatesOpen = true
@@ -2517,6 +2553,59 @@ internal fun CalendulaApp(
                         }
                     }
                 }
+            }
+        }
+        if (quickAddOpen && preferences.quickAddBar) {
+            RegisterOverlayDismiss(true) { quickAddOpen = false }
+            val formatLocale = LocalFormatLocale.current
+            val parsedQuickAdd =
+                parseQuickEvent(
+                    input = quickAddText,
+                    targets = calendars.quickAddTargets(),
+                    today = today,
+                    now = LocalTime.now(),
+                    weekStart = preferences.weekStartDay(formatLocale),
+                    locale = formatLocale,
+                )
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.32f))
+                        .pointerInput(Unit) {
+                            detectTapGestures { quickAddOpen = false }
+                        },
+                )
+                QuickAddBar(
+                    text = quickAddText,
+                    parse = parsedQuickAdd,
+                    defaultDate = selectedDate,
+                    onTextChange = { quickAddText = it },
+                    onSubmit = { parsed ->
+                        val event = parsed.toQuickEvent(selectedDate)
+                        quickAddOpen = false
+                        quickAddText = ""
+                        val draft =
+                            newEventDraft(event.date, event.start, event)
+                                ?: return@QuickAddBar
+                        scope.launch {
+                            runCatching { saveEntry(draft, draft) }.onFailure { failure ->
+                                connectionStatus =
+                                    failure.message?.take(120) ?: "Could not add event"
+                            }
+                        }
+                    },
+                    onExpand = { parsed ->
+                        val event = parsed.toQuickEvent(selectedDate)
+                        quickAddOpen = false
+                        quickAddText = ""
+                        createEventDraft(event.date, event.start, quickEvent = event)
+                    },
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 20.dp),
+                )
             }
         }
         val conflict = latestSnapshot?.conflicts.orEmpty().firstOrNull()

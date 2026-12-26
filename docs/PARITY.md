@@ -57,14 +57,14 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, bundled/custom fonts present in dropdown rows; no full-screen font picker/specimen, soften colors, app name/icon, dynamic color Android-only. |
 | `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale, visible hours (From/Until), hour grid, month style present; hidden/order/past events partial. |
 | `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
-| `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations, event templates and + menu picker preference present; quick-add missing. |
+| `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations, event templates, + menu picker and Quick add bar preferences present. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
 | `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
 | `ui/settings/SpecialDatesSettings.kt` | `SpecialDatesSettings.kt` | different | Contact special-dates settings with enable/type switches, title-format dialogs, all-day reminder picker, show-year toggle, sync-now, vCard file picker and disable confirmations; reads local vCard files instead of Android contacts permission. |
 | `ui/settings/TaskSettings.kt` | — | missing | Tasks integration missing (Android task provider is platform-specific). |
 | `ui/settings/WidgetSettings.kt` | — | Android-only | Home-screen widgets. |
 | `ui/settings/WeekStartPicker.kt` | `desktop/.../Settings.kt` | same | Automatic + seven weekdays. |
-| `ui/tasks/QuickAddBar.kt` | — | missing | Quick-add bar and parser missing. |
+| `ui/tasks/QuickAddBar.kt` | `desktop/.../QuickAddUi.kt` | different | One-line quick-add bar with live date/time/range and calendar chips, Enter/tick direct save and expand to editor; parser ported to core. Android task lists are provider-specific and remain desktop-absent. |
 | `ui/tasks/TaskEditScreen.kt` | — | missing | Tasks not implemented. |
 | `ui/tasks/TaskCheck.kt` | — | missing | Task check UI not implemented. |
 | `ui/onboarding/OnboardingSteps.kt` | — | missing | First-run onboarding missing. |
@@ -150,7 +150,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Guest editor add/remove/required/optional | `Inspector.kt` | same | Guests editable with required/optional role toggle, per-guest response status/role labels, and role/status preserved through the codec. |
 | Invitation response (accept/maybe/decline + scope) | `Inspector.kt`, `Main.kt`, `core/.../IcalendarCodec.kt` | same | Matching attendee sees Accept/Maybe/Decline card; updates PARTSTAT without touching other attendees or unmodelled attendee parameters; recurring replies prompt occurrence/series scope. |
 | Template save/edit/delete/pin dialogs | `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt` | same | Save as template from the editor, apply templates, edit field selection, delete with confirmation, and pin up to three templates to the + menu or use recent templates. |
-| Quick add bar | — | missing | Parser/UI not implemented. |
+| Quick add bar | `QuickAddSyntax.kt`, `QuickAdd.kt`, `QuickAddUi.kt`, `Main.kt`, `Settings.kt` | same | Portable `@date`/`@time`/range and `+calendar` syntax with suggestions, direct create, wrap-past-midnight end handling and expand-to-editor; enabled in Events settings. |
 | Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
 | Calendar groups create/edit/delete | — | missing | Missing. |
 | Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
@@ -196,7 +196,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Notifications per calendar | `NotificationSettings.kt` | different | Mute/override map exists. |
 | Contact special dates | `SpecialDatesSettings.kt`, `SpecialDatesSyncEngine.kt` | different | Mirrors birthdays/anniversaries/other dates from local vCard files into per-type local calendars with managed yearly events, user-field preservation, age titles and reminders; no CardDAV/Android contact provider yet. |
 | Tasks | — | missing | Android task provider integration. |
-| Quick-add bar | — | missing | Missing. |
+| Quick-add bar | `QuickAddSyntax.kt`, `QuickAdd.kt`, `QuickAddUi.kt`, `Settings.kt` | same | Present behind the Quick add bar preference. |
 | Templates | `EventTemplates.kt`, `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt` | same | Full template model/codec, defaults, capture/apply, durations, reminders/guests, JSON preference storage, recent/pinned + menu ordering and Settings management. |
 | Language | `Settings.kt`, `Preferences.kt` | different | UI language choice exists for desktop labels partially; strings not moved to Compose resources, no translations/RTL yet. |
 | Help translate | — | missing | Link absent. |
@@ -233,7 +233,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Reminders per event | `Inspector.kt`, `IcalendarCodec.kt` | different | VALARM editing/parsing; multiple alarms exist; custom/fixed-time UI partial. |
 | Recurring reminder expansion | `ReminderScheduler.kt` | different | Desktop scheduler for Linux notifications. |
 | Contact birthdays/anniversaries | `core/.../contacts/ContactSpecialDates.kt`, `SpecialDatesSyncEngine.kt` | different | Pure vCard parser and date/formatting model ported; deterministic managed UIDs, yearless/leap-day handling, per-occurrence age titles via `X-CALENDULA-AGE-TITLE`, idempotent local-calendar reconcile. Source is read-only local vCard files; optional CardDAV still pending. |
-| Quick add parsing | — | missing | Not implemented. |
+| Quick add parsing | `core/.../quickadd/QuickAddSyntax.kt` | same | Relative/weekday/locale short dates, times and ranges, quoted/prefix list matching, translated keyword hooks and collision handling ported from v2.27.0. |
 | Event templates | `EventTemplates.kt`, `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt`, `Main.kt` | same | Template fields and JSON persistence, capture/apply, suggested fields, all-day/timed durations, pins/recent menu ordering, editor and Settings UI. |
 | Tasks (`domain/tasks/*`) | — | missing | Android task app bridge. |
 | Onboarding | — | missing | Missing. |
@@ -272,7 +272,7 @@ therefore **different** (same concept, different resource/wording) or
 | `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
 | `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors and local calendar editor strings present; calendar groups/copy events still missing. |
 | `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different | ICS import/export and contact special-dates UI strings present as hardcoded English text. |
-| `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | missing | Tasks/templates/quick-add missing (task provider Android-only, UI missing). |
+| `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | different | Template UI and quick-add UI exist with hardcoded English strings; Android task provider and Quickshell tile remain Android/desktop-harness specific, and resource migration is pending. |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
 | `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | About/licenses partly ported; support/report links need decision. |
 | `settings_week_*`, `settings_time_*`, `settings_multi_*`, `settings_timeline_*`, `settings_month_*`, `settings_app*`, `settings_font*`, `settings_theme*`, `settings_language*`, `settings_translate*`, `font_*` | ~80 | different/missing | Appearance/views settings exist; month styles, translate link missing. |

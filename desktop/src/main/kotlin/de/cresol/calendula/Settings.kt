@@ -1268,7 +1268,7 @@ private fun ViewsSection(
                     "Tapping an event opens",
                     "Events you can't edit always open the details.",
                     if (preferences.tapOpensEditor) "Edit form" else "Details",
-                    groupedRowShape(0, 2),
+                    groupedRowShape(0, 3),
                 ) { dismiss ->
                     listOf("Details", "Edit form").forEachIndexed { index, label ->
                         SettingsDropdownItem(label, preferences.tapOpensEditor == (index == 1)) {
@@ -1281,9 +1281,18 @@ private fun ViewsSection(
                     title = "Drag to reschedule",
                     subtitle = "Move an event by dragging it to another day or time",
                     checked = preferences.dragToReschedule,
-                    shape = groupedRowShape(1, 2),
+                    shape = groupedRowShape(1, 3),
                     onCheckedChange = { enabled ->
                         onPreferencesChange(preferences.copy(dragToReschedule = enabled))
+                    },
+                )
+                SettingsSwitchRow(
+                    title = "Quick add bar",
+                    subtitle = "Type a new event in one line with @date and +calendar",
+                    checked = preferences.quickAddBar,
+                    shape = groupedRowShape(2, 3),
+                    onCheckedChange = { enabled ->
+                        onPreferencesChange(preferences.copy(quickAddBar = enabled))
                     },
                 )
             }

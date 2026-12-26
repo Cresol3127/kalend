@@ -44,6 +44,12 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Quick add: enable "Quick add bar" in Events settings and the + button opens
+  a one-line event entry supporting `@date`, `@time`, `@14-15` ranges and
+  `+calendar` names with live chips. Enter or the tick creates the event
+  directly, past-midnight ranges end on the next day, and expanding opens the
+  full editor with the typed values. The v2.27.0 parser and its syntax tests
+  now live in the shared core module.
 - Event templates: save an event editor's populated fields as a named template,
   apply templates to new or existing drafts, choose which fields a template
   carries, edit or delete templates in Settings, and pin up to three templates
