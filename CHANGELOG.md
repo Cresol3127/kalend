@@ -7,6 +7,8 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- System (GTK) theming now reads `gtk-dark.css`, follows `@import` rules and `XDG_DATA_HOME/themes`, and skips pinned stylesheets whose light/dark polarity contradicts the desktop color scheme.
+
 - Settings links to the desktop source, MIT license, contribution guide and
   bug form. The privacy policy opens offline and crash reports stay local.
 

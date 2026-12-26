@@ -223,6 +223,94 @@ class SystemAppearanceTest {
     }
 
     @Test
+    fun `detect prefers gtk-dark css for dark variants and reads XDG_DATA_HOME and imports`() {
+        val homeDir = Files.createDirectories(tempDirectory.resolve("home"))
+        val configDir = Files.createDirectories(tempDirectory.resolve("config"))
+        val dataHome = Files.createDirectories(tempDirectory.resolve("data-home"))
+
+        val exampleDir = Files.createDirectories(homeDir.resolve(".themes/Example/gtk-4.0"))
+        Files.writeString(exampleDir.resolve("gtk.css"), "@define-color window_bg_color #FFF1DD;")
+        Files.writeString(exampleDir.resolve("gtk-dark.css"), "@define-color window_bg_color #262024;")
+
+        val lightSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    when (key) {
+                        "dconf-gtk-theme" -> "'Example'"
+                        "portal-color-scheme" -> "v v u 2"
+                        else -> null
+                    }
+                },
+            )
+        assertFalse(lightSnapshot.prefersDark)
+        assertEquals(Color(0xFFFFF1DD), lightSnapshot.palette?.windowBg)
+
+        val darkSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    when (key) {
+                        "dconf-gtk-theme" -> "'Example'"
+                        "portal-color-scheme" -> "v v u 1"
+                        else -> null
+                    }
+                },
+            )
+        assertTrue(darkSnapshot.prefersDark)
+        assertEquals(Color(0xFF262024), darkSnapshot.palette?.windowBg)
+
+        val envDarkSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString(), "GTK_THEME" to "Example:dark"),
+                configHome = configDir,
+                settingReader = { null },
+            )
+        assertTrue(envDarkSnapshot.prefersDark)
+        assertEquals(Color(0xFF262024), envDarkSnapshot.palette?.windowBg)
+
+        val jadeDir = Files.createDirectories(dataHome.resolve("themes/Jade/gtk-4.0"))
+        Files.writeString(jadeDir.resolve("gtk.css"), "@define-color window_bg_color #154738;")
+        val dataHomeSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString(), "XDG_DATA_HOME" to dataHome.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    when (key) {
+                        "dconf-gtk-theme" -> "'Jade'"
+                        "portal-color-scheme" -> "v v u 1"
+                        else -> null
+                    }
+                },
+            )
+        assertTrue(dataHomeSnapshot.prefersDark)
+        assertEquals(Color(0xFF154738), dataHomeSnapshot.palette?.windowBg)
+
+        val confGtk4 = Files.createDirectories(configDir.resolve("gtk-4.0"))
+        Files.writeString(confGtk4.resolve("colors.css"), "@define-color window_bg_color #413539;")
+        Files.writeString(confGtk4.resolve("gtk.css"), """@import url("colors.css");""")
+        val importSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key -> if (key == "portal-color-scheme") "v v u 1" else null },
+            )
+        assertTrue(importSnapshot.prefersDark)
+        assertEquals(Color(0xFF413539), importSnapshot.palette?.windowBg)
+
+        val mismatchLight =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key -> if (key == "portal-color-scheme") "v v u 2" else null },
+            )
+        assertFalse(mismatchLight.prefersDark)
+        assertNull(mismatchLight.palette)
+    }
+
+    @Test
     fun `appearance mode preference is persisted`() {
         val preferences =
             Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")

@@ -398,8 +398,15 @@ internal fun CalendulaTheme(
             darkTheme -> DarkCalendulaScheme
             else -> LightCalendulaScheme
         }
+    val effectiveDarkTheme =
+        if (gtkPalette != null) {
+            val backdrop = if (darkTheme) Color(0xFF1D2021) else Color(0xFFFAFAFA)
+            relativeLuminance(gtkPalette.windowBg.toOpaqueOver(backdrop)) < 0.5f
+        } else {
+            darkTheme
+        }
     CompositionLocalProvider(
-        LocalCalendulaDarkTheme provides darkTheme,
+        LocalCalendulaDarkTheme provides effectiveDarkTheme,
         LocalDensity provides effectiveDensity,
     ) {
         MaterialExpressiveTheme(

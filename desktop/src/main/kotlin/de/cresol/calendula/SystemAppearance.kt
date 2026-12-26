@@ -101,6 +101,7 @@ internal object GtkThemeDetector {
                     configHome = configHome,
                     desktopGtkThemeProvider = ::desktopGtkTheme,
                     settingsIniThemeName = settingsIni.themeName,
+                    explicitDark = explicitDark,
                 )
 
             val prefersDark =
@@ -410,8 +411,23 @@ internal object GtkThemeDetector {
         configHome: Path,
         desktopGtkThemeProvider: () -> String?,
         settingsIniThemeName: String?,
+        explicitDark: Boolean?,
     ): Map<String, Color> {
         val homeDir = resolveHomeDirectory(environment)
+        val stylesheetNames =
+            if (explicitDark == true) {
+                listOf("gtk-dark.css", "gtk.css")
+            } else {
+                listOf("gtk.css")
+            }
+
+        fun matchesPolarity(tokens: Map<String, Color>): Boolean {
+            if (tokens.isEmpty()) return false
+            if (explicitDark == null) return true
+            val inferred = inferDarkFromTokens(tokens)
+            return inferred == null || inferred == explicitDark
+        }
+
         val envCandidates = mutableListOf<Path>()
 
         val envThemeName = stripThemeVariantSuffix(normalizeSettingValue(environment["GTK_THEME"]))
@@ -429,18 +445,22 @@ internal object GtkThemeDetector {
                 )
             for (toolkit in TOOLKIT_VERSIONS) {
                 for (themeDir in envThemeDirs) {
-                    envCandidates.add(themeDir.resolve(toolkit).resolve("gtk.css"))
+                    for (sheet in stylesheetNames) {
+                        envCandidates.add(themeDir.resolve(toolkit).resolve(sheet))
+                    }
                 }
             }
         }
 
         for (toolkit in TOOLKIT_VERSIONS) {
-            envCandidates.add(configHome.resolve(toolkit).resolve("gtk.css"))
+            for (sheet in stylesheetNames) {
+                envCandidates.add(configHome.resolve(toolkit).resolve(sheet))
+            }
         }
 
         for (cssPath in envCandidates.distinct()) {
             val tokens = readCssTokens(cssPath)
-            if (tokens.isNotEmpty()) {
+            if (matchesPolarity(tokens)) {
                 return tokens
             }
         }
@@ -456,13 +476,15 @@ internal object GtkThemeDetector {
             for (themeName in resolvedNames) {
                 for (toolkit in TOOLKIT_VERSIONS) {
                     for (root in themeRoots) {
-                        fallbackCandidates.add(root.resolve(themeName).resolve(toolkit).resolve("gtk.css"))
+                        for (sheet in stylesheetNames) {
+                            fallbackCandidates.add(root.resolve(themeName).resolve(toolkit).resolve(sheet))
+                        }
                     }
                 }
             }
             for (cssPath in fallbackCandidates.distinct()) {
                 val tokens = readCssTokens(cssPath)
-                if (tokens.isNotEmpty()) {
+                if (matchesPolarity(tokens)) {
                     return tokens
                 }
             }
@@ -477,6 +499,13 @@ internal object GtkThemeDetector {
         val roots = mutableListOf<Path>()
         if (homeDir != null) {
             roots.add(homeDir.resolve(".themes"))
+        }
+        environment["XDG_DATA_HOME"]
+            ?.trim()
+            ?.takeIf(String::isNotEmpty)
+            ?.let { runCatching { Path.of(it).resolve("themes") }.getOrNull() }
+            ?.let(roots::add)
+        if (homeDir != null) {
             roots.add(homeDir.resolve(".local").resolve("share").resolve("themes"))
         }
         roots.add(Path.of("/usr/share/themes"))
@@ -491,12 +520,32 @@ internal object GtkThemeDetector {
         return roots.distinct()
     }
 
-    private fun readCssTokens(cssFile: Path): Map<String, Color> =
+    private fun readCssTokens(
+        cssFile: Path,
+        visited: MutableSet<Path> = HashSet(),
+        depth: Int = 0,
+    ): Map<String, Color> =
         runCatching {
-            if (!Files.isRegularFile(cssFile)) return@runCatching emptyMap()
-            val size = Files.size(cssFile)
+            if (depth > MAX_CSS_IMPORT_DEPTH) return@runCatching emptyMap()
+            val normalized = cssFile.toAbsolutePath().normalize()
+            if (!visited.add(normalized)) return@runCatching emptyMap()
+            if (!Files.isRegularFile(normalized)) return@runCatching emptyMap()
+            val size = Files.size(normalized)
             if (size <= 0L || size > MAX_CSS_BYTES) return@runCatching emptyMap()
-            parseDefineColors(Files.readString(cssFile))
+            val rawCss = Files.readString(normalized)
+            val stripped = CSS_COMMENT_REGEX.replace(rawCss, " ")
+            val merged = LinkedHashMap<String, Color>()
+            val parent = normalized.parent
+            if (parent != null) {
+                for (match in CSS_IMPORT_REGEX.findAll(stripped)) {
+                    val target = (match.groupValues[1].ifEmpty { match.groupValues[2] }).trim()
+                    if (target.isEmpty() || "://" in target || target.startsWith("resource:")) continue
+                    val imported = runCatching { parent.resolve(target).normalize() }.getOrNull() ?: continue
+                    merged.putAll(readCssTokens(imported, visited, depth + 1))
+                }
+            }
+            merged.putAll(parseDefineColors(rawCss))
+            merged
         }.getOrDefault(emptyMap())
 
     private fun resolveHomeDirectory(environment: Map<String, String>): Path? =
@@ -675,7 +724,9 @@ internal object GtkThemeDetector {
     private val COLOR_SCHEME_VALUE = Regex("""(?<![a-z0-9])([012])(?![0-9])""")
     private val THEME_VARIANT_SUFFIX = Regex(""":(dark|light)$""", RegexOption.IGNORE_CASE)
     private val CSS_COMMENT_REGEX = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+    private val CSS_IMPORT_REGEX = Regex("""@import\s+(?:url\(\s*['"]?([^'"\)]+)['"]?\s*\)|['"]([^'"]+)['"])\s*;""")
     private val DEFINE_COLOR_REGEX = Regex("""@define-color\s+([A-Za-z0-9_-]+)\s+([^;]+?)\s*;""")
+    private const val MAX_CSS_IMPORT_DEPTH = 5
     private const val MAX_SETTINGS_BYTES = 64 * 1024L
     private const val MAX_CSS_BYTES = 4 * 1024 * 1024L
     private const val MAX_COMMAND_OUTPUT_CHARS = 256
