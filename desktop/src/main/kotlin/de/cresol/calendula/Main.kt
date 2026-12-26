@@ -2853,10 +2853,7 @@ internal fun CalendulaApp(
         crashReport?.let { report ->
             CrashReportDialog(
                 report = report,
-                onReport = {
-                    // The GitHub issue URL will be wired up once the public
-                    // desktop repository exists.
-                },
+                onReport = { openExternalUrl(DesktopProject.REPORT) },
                 onDismiss = {
                     CrashReporter.dismissPrompt()
                     crashReport = null

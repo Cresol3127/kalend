@@ -208,7 +208,7 @@ layout keeps its original scroll track.
 | Settings export/import JSON | — | missing | Missing. |
 | Calendars manage / local calendars | `Settings.kt` | different | Local calendars can be created/edited/deleted and toggled; synced calendars grouped by account with visibility and CalDAV settings. |
 | Calendar visibility / hide in views | `Settings.kt`, `Drawer.kt` | different | Visibility present; per-view hiding partial. |
-| About license / source / privacy / support / report problem | `Settings.kt` | different | Version, licenses and links present; "Report a problem" says repository is not public and "Support development" disabled (needs links). |
+| About license / source / privacy / support / report problem | `Settings.kt`, `DesktopProject.kt` | different | Desktop source, MIT license, contribution guide and bug form on GitHub. Privacy policy opens offline. |
 | Open source licenses | `OpenSourceLicenses.kt` | same | Ported list. |
 
 ## Behaviour, data and core
@@ -278,7 +278,7 @@ therefore **different** (same concept, different resource/wording) or
 | `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different | ICS import/export and contact special-dates UI strings present as hardcoded English text. |
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | different | Template UI and quick-add UI exist with hardcoded English strings; Android task provider and Quickshell tile remain Android/desktop-harness specific, and resource migration is pending. |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
-| `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | About/licenses partly ported; support/report links need decision. |
+| `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | Desktop-specific project links and privacy copy. |
 | `settings_week_*`, `settings_time_*`, `settings_multi_*`, `settings_timeline_*`, `settings_month_*`, `settings_app*`, `settings_font*`, `settings_theme*`, `settings_language*`, `settings_translate*`, `font_*` | ~80 | different/missing | Appearance/views settings exist; month styles, translate link missing. |
 | `shortcut_*`, `process_text_*`, `reorder_drag*` | 4 | Android-only | Launcher/shortcut entry points. |
 
@@ -287,11 +287,6 @@ translations, plurals, RTL and a language setting in Phase 3.
 
 ## Open questions / decisions requested
 
-- **About links**: where should "Report a problem" and "Support development"
-  point for the desktop fork? Currently proposed: keep upstream's issue tracker
-  only if desktop issues are accepted there, otherwise this repository's
-  issues; support could point to the desktop maintainer's chosen page or stay
-  hidden until provided. Work continues on unblocked items meanwhile.
 - **Contact special dates source (vCard implemented)**: read-only local vCard
   files are implemented first via the settings file picker; optional CardDAV
   reusing CalDAV account credentials is still open for follow-up.

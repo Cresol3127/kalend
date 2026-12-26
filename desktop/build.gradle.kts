@@ -21,6 +21,10 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+tasks.jar {
+    manifest.attributes["Implementation-Version"] = project.version.toString()
+}
+
 tasks.test {
     useJUnitPlatform()
     testLogging {

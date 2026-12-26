@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Settings links to the desktop source, MIT license, contribution guide and
+  bug form. The privacy policy opens offline and crash reports stay local.
+
 - In wide Settings windows, both scrollbars now leave a little space at the
   top and bottom. The full list remains reachable in each pane.
 

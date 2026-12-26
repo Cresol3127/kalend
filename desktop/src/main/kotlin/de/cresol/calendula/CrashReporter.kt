@@ -64,7 +64,7 @@ internal object CrashReporter {
         throwable: Throwable,
         now: ZonedDateTime = ZonedDateTime.now(),
     ): String {
-        val version = CalendarView::class.java.`package`?.implementationVersion ?: "0.1.0-dev"
+        val version = DesktopProject.version
         val osName = System.getProperty("os.name") ?: "Linux"
         val osVersion = System.getProperty("os.version") ?: "unknown"
         val osArch = System.getProperty("os.arch") ?: "unknown"

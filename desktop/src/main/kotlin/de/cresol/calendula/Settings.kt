@@ -552,21 +552,19 @@ private fun SettingsHubContent(
 ) {
     val formatLocale = LocalFormatLocale.current
     val language = remember(formatLocale) { formatLocaleLabel(formatLocale) }
-    val version =
-        remember {
-            CalendarView::class.java.`package`?.implementationVersion ?: "0.1.0-dev"
-        }
+    var showPrivacy by remember { mutableStateOf(false) }
+    if (showPrivacy) DesktopPrivacyDialog { showPrivacy = false }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingsAppCard(shape = groupedRowShape(0, 2))
             SettingsHubRow(
                 title = "Support development",
+                subtitle = "Contribute on GitHub",
                 icon = Icons.Default.Favorite,
                 accent = ChipAccent.Primary,
                 shape = groupedRowShape(1, 2),
-                enabled = false,
-                onClick = null,
+                onClick = { openExternalUrl(DesktopProject.CONTRIBUTE) },
             )
         }
 
@@ -644,31 +642,30 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "Report a problem",
-                subtitle = "Issue tracker will be linked once the desktop repository is public.",
+                subtitle = "Open a desktop issue on GitHub",
                 icon = Icons.Default.BugReport,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(2, 3),
-                enabled = false,
-                onClick = null,
+                onClick = { openExternalUrl(DesktopProject.REPORT) },
             )
         }
 
         SettingsHubGroup(label = "About") {
             SettingsHubRow(
                 title = "Source",
+                subtitle = "Calendula Desktop on GitHub",
                 icon = Icons.Default.Code,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(0, 4),
-                enabled = false,
-                onClick = null,
+                onClick = { openExternalUrl(DesktopProject.SOURCE) },
             )
             SettingsHubRow(
                 title = "License",
+                subtitle = "MIT",
                 icon = Icons.Default.Gavel,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(1, 4),
-                enabled = false,
-                onClick = null,
+                onClick = { openExternalUrl(DesktopProject.LICENSE) },
             )
             SettingsHubSectionRow(
                 section = SettingsSection.OPEN_SOURCE_LICENSES,
@@ -681,13 +678,12 @@ private fun SettingsHubContent(
                 icon = Icons.Default.Security,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(3, 4),
-                enabled = false,
-                onClick = null,
+                onClick = { showPrivacy = true },
             )
         }
 
         Text(
-            "Version $version",
+            "Version ${DesktopProject.version}",
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MutedInk,

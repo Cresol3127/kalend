@@ -73,9 +73,8 @@ internal fun CrashReportDialog(
                 )
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "Calendula Desktop closed unexpectedly last time. You can help fix it by sending this report as an issue. " +
-                        "It stays on your device until you choose to share it, and includes no personal data or " +
-                        "calendar content — only the technical details below.",
+                    "Report opens a public GitHub issue form. Nothing is attached automatically. " +
+                        "Remove personal details before pasting any part of this report.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
