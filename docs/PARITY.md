@@ -28,7 +28,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/month/MonthDrag.kt` | `desktop/.../Month.kt` | missing | Dragging events in Month missing. |
 | `ui/month/MonthChipGeometry.kt` | `desktop/.../Month.kt` | different | Approximated chip layout. |
 | `ui/month/MonthChipTime.kt` | `desktop/.../Month.kt` | different | Start-time labels exist, setting wiring partial. |
-| `ui/month/MonthStylePreview.kt` | `desktop/.../MonthStylePreview.kt` | different | Lightweight live previews for all five styles with sample events. |
+| `ui/month/MonthStylePreview.kt` | `desktop/.../CalendarPreview.kt` | different | Scaled Month views with isolated example events. Split uses the same panel placement as the calendar at the current window width. |
 | `ui/month/MonthMorph.kt` | `desktop/.../Motion.kt` | different | Motion approximated. |
 | `ui/week/WeekScreen.kt` | `desktop/.../WeekDay.kt` | different | Day/Week/Multi-day timeline; trackpad/swipe paging, Fit whole day, visible hours and Ctrl+scroll zoom implemented. |
 | `ui/week/ColumnGeometry.kt` | `desktop/.../TimedEventPlacement.kt` | different | Column overlap geometry implemented separately. |
@@ -56,7 +56,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
 | `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, bundled/custom fonts present in dropdown rows; no full-screen font picker/specimen, soften colors, app name/icon, dynamic color Android-only. |
 | `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale, visible hours (From/Until), hour grid, month style present; hidden/order/past events partial. |
-| `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
+| `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with preview beside the summary and choices from 900 dp, stacked below that width. |
 | `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations, event templates, + menu picker and Quick add bar preferences present. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
 | `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
@@ -71,7 +71,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/onboarding/BackupStep.kt` | `desktop/.../OnboardingUi.kt` | different | Offers automatic backups when only local writable calendars exist, chooses a folder through the desktop portal and enables the normal auto-backup setting; no Android document-tree URI. |
 | `ui/onboarding/CalendarsStep.kt` | `desktop/.../OnboardingUi.kt`, `Settings.kt` | different | Reuses the local calendar editor, shows a created-calendar confirmation, offers CalDAV settings and skip; no DAVx5 link or system provider result. |
 | `ui/onboarding/ReminderStep.kt` | `desktop/.../OnboardingUi.kt` | different | Explains reminder delivery and may turn the reminders preference on or off; no Android notification permission request. |
-| `ui/onboarding/ViewStep.kt` | `desktop/.../OnboardingUi.kt` | different | Live month preview and lightweight timeline/agenda previews over default-view rows; selecting applies immediately and Continue advances. |
+| `ui/onboarding/ViewStep.kt` | `desktop/.../OnboardingUi.kt`, `CalendarPreview.kt` | different | Setup uses two columns from 900 dp, with a centered completion screen. Default view and Month style show scaled calendar views beside the choices on wide windows and above them on small windows. |
 | `ui/onboarding/VisibilityStep.kt` | — | Android-only | Hidden-system-calendar prompt is Android provider specific. |
 | `ui/onboarding/DoneStep.kt` | `desktop/.../OnboardingUi.kt` | different | Closing screen with the branded desktop mark, check badge and Open my calendar action that stores completion. |
 | `ui/licences/LicencesScreen.kt` | `desktop/.../OpenSourceLicenses.kt` | same | License rows and third-party notices matched previously. |

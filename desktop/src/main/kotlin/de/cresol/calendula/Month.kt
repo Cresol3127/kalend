@@ -154,6 +154,8 @@ private const val CONTINUOUS_RADIUS_MONTHS = 12
 private val MonthBlockRowHeight = 112.dp
 private val MonthBlockGap = 20.dp
 
+internal val MonthHorizontalPadding = 8.dp
+
 internal enum class MonthPanelPlacement { RIGHT, BELOW, HIDDEN }
 
 internal fun monthPanelPlacement(
@@ -214,6 +216,7 @@ internal fun MonthSchedule(
     canMutateCalendar: (String) -> Boolean = { true },
     canDuplicate: Boolean = true,
     panelWidthDp: Float = 320f,
+    initialPopupDay: LocalDate? = null,
 ) {
     val preferences = LocalCalendulaPreferences.current
     val locale = LocalFormatLocale.current
@@ -227,7 +230,7 @@ internal fun MonthSchedule(
     val gridEnd = start.plusDays((weekCount * 7 - 1).toLong())
 
     var gridShowsDotsOnly by remember { mutableStateOf(false) }
-    var popupDay by remember { mutableStateOf<LocalDate?>(null) }
+    var popupDay by remember(month) { mutableStateOf(initialPopupDay) }
     val today = LocalDate.now()
     // Clicking a date filters the panel down to that day; the chip clears it.
     // The month opens with today already picked so the tile is outlined and the
@@ -240,7 +243,6 @@ internal fun MonthSchedule(
         if (filtered != null && YearMonth.from(filtered) != month) {
             dayFilter = null
         }
-        popupDay = null
     }
 
     val monthAgendaDays =

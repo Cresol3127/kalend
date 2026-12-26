@@ -1,5 +1,6 @@
 package de.cresol.calendula
 
+import androidx.compose.ui.unit.dp
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -9,6 +10,23 @@ import java.util.UUID
 import java.util.prefs.Preferences
 
 class OnboardingTest {
+    @Test
+    fun `setup fits two columns on laptops and stacks them on small windows`() {
+        assertFalse(useSetupColumns(412.dp))
+        assertFalse(useSetupColumns(899.dp))
+        assertTrue(useSetupColumns(900.dp))
+        assertTrue(useSetupColumns(1440.dp))
+    }
+
+    @Test
+    fun `split preview follows the calendar breakpoint even inside a smaller setup column`() {
+        for (width in listOf(412, 900, 1135, 1136, 1440, 2560)) {
+            val preview = calendarPreviewSize(width.dp)
+            val actual = monthPanelPlacement((width - 16).dp, 300.dp)
+            assertEquals(actual, monthPanelPlacement(preview.width, preview.height - 362.dp), "Window: $width")
+        }
+    }
+
     @Test
     fun `fresh install with no calendars or local data starts with calendar offer`() {
         val plan = onboardingPlan(emptySet(), doneShown = false, calendarsApplies = true, backupApplies = false)

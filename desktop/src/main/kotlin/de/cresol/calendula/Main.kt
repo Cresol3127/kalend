@@ -2505,7 +2505,7 @@ internal fun CalendulaApp(
                                                     if (selectedView ==
                                                         CalendarView.MONTH
                                                     ) {
-                                                        Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp)
+                                                        Modifier.padding(horizontal = MonthHorizontalPadding).padding(top = 4.dp)
                                                     } else {
                                                         Modifier
                                                     },

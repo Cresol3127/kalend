@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -73,8 +74,9 @@ import java.time.DayOfWeek
 import javax.imageio.ImageIO
 
 private val OnboardingMaxWidth = 560.dp
-private val PreviewHeight = 280.dp
 private val BrandBackground = Color(0xFF5C6B7A)
+
+internal fun useSetupColumns(width: Dp): Boolean = width >= 900.dp
 
 /** The first-launch wizard, mirroring the portable steps Calendula for Android ships. */
 @Composable
@@ -209,14 +211,41 @@ private fun OnboardingScaffold(
     topSpacing: Dp = 48.dp,
     headline: String? = null,
     supporting: String? = null,
+    preview: (@Composable (Dp) -> Unit)? = null,
     body: @Composable ColumnScope.() -> Unit = {},
 ) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
+        val windowWidth = maxWidth
+        val columns = useSetupColumns(windowWidth) && plan.current != OnboardingStep.DONE
+        val introduction: @Composable ColumnScope.() -> Unit = {
+            hero()
+            if (preview != null) {
+                Spacer(Modifier.height(16.dp))
+                preview(windowWidth)
+            }
+            if (headline != null) {
+                Spacer(Modifier.height(32.dp))
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (supporting != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
         Column(
-            modifier = Modifier.fillMaxHeight().widthIn(max = OnboardingMaxWidth).fillMaxWidth(),
+            modifier = Modifier.fillMaxHeight().widthIn(max = if (columns) 1200.dp else OnboardingMaxWidth).fillMaxWidth(),
         ) {
             if (plan.showsProgress || plan.canGoBack) {
                 Row(
@@ -242,45 +271,65 @@ private fun OnboardingScaffold(
                     Spacer(Modifier.size(48.dp))
                 }
             }
-            Column(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(topSpacing))
-                hero()
-                Spacer(Modifier.height(32.dp))
-                if (headline != null) {
-                    Text(
-                        text = headline,
-                        style = MaterialTheme.typography.headlineMedium,
-                        textAlign = TextAlign.Center,
+            if (columns) {
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(48.dp),
+                ) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(if (preview == null) 1f else 1.4f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        content = introduction,
                     )
+                    Column(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = 16.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        body()
+                        Spacer(Modifier.height(24.dp))
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            content = actions,
+                        )
+                    }
                 }
-                if (headline != null && supporting != null) {
-                    Spacer(Modifier.height(12.dp))
+            } else {
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = if (plan.current == OnboardingStep.DONE) Arrangement.Center else Arrangement.Top,
+                ) {
+                    Spacer(Modifier.height(topSpacing))
+                    introduction()
+                    if (preview != null) Spacer(Modifier.height(12.dp))
+                    body()
+                    Spacer(Modifier.height(24.dp))
                 }
-                if (supporting != null) {
-                    Text(
-                        text = supporting,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                body()
-                Spacer(Modifier.height(24.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = actions,
+                )
             }
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = actions,
-            )
         }
     }
 }
@@ -454,7 +503,7 @@ private fun BrandHero(done: Boolean = false) {
                 Image(
                     painter = painter,
                     contentDescription = "Calendula",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
@@ -766,17 +815,13 @@ private fun ViewStep(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
+        preview = { width ->
+            CalendarPreview(preferences.defaultView, preferences, weekStart, width)
+        },
         actions = {
             PrimaryButton(text = "Continue", onClick = onContinue)
         },
     ) {
-        Spacer(Modifier.height(8.dp))
-        ViewPreview(
-            view = preferences.defaultView,
-            preferences = preferences,
-            weekStart = weekStart,
-        )
-        Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CalendarView.entries.forEachIndexed { index, view ->
                 PickableRow(
@@ -817,18 +862,13 @@ private fun MonthStyleStep(
                 modifier = Modifier.fillMaxWidth(),
             )
         },
+        preview = { width ->
+            CalendarPreview(CalendarView.MONTH, preferences, weekStart, width)
+        },
         actions = {
             PrimaryButton(text = "Continue", onClick = onContinue)
         },
     ) {
-        Spacer(Modifier.height(8.dp))
-        MonthStylePreview(
-            style = preferences.monthViewStyle,
-            weekStart = weekStart,
-            showStartTimes = preferences.showMonthStartTimes,
-            height = PreviewHeight,
-        )
-        Spacer(Modifier.height(8.dp))
         Text(
             text = preferences.monthViewStyle.summary,
             style = MaterialTheme.typography.bodyMedium,
@@ -864,200 +904,6 @@ private fun DoneStep(
             PrimaryButton(text = "Open my calendar", onClick = onOpenCalendar)
         },
     ) {}
-}
-
-@Composable
-private fun ViewPreview(
-    view: CalendarView,
-    preferences: CalendulaPreferences,
-    weekStart: DayOfWeek,
-) {
-    if (view == CalendarView.MONTH) {
-        MonthStylePreview(
-            style = preferences.monthViewStyle,
-            weekStart = weekStart,
-            showStartTimes = preferences.showMonthStartTimes,
-            height = PreviewHeight,
-        )
-    } else {
-        SimpleViewPreview(
-            view = view,
-            weekStart = weekStart,
-            multiDayDays = preferences.multiDayViewDays,
-        )
-    }
-}
-
-@Composable
-private fun SimpleViewPreview(
-    view: CalendarView,
-    weekStart: DayOfWeek,
-    multiDayDays: Int,
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().height(PreviewHeight),
-    ) {
-        when (view) {
-            CalendarView.AGENDA -> AgendaPreview()
-            CalendarView.DAY,
-            CalendarView.WEEK,
-            CalendarView.MULTI_DAY,
-            ->
-                TimelinePreview(
-                    days =
-                        when (view) {
-                            CalendarView.DAY -> 1
-                            CalendarView.WEEK -> 7
-                            else -> multiDayDays.coerceIn(1, 7)
-                        },
-                    weekStart = weekStart,
-                )
-
-            CalendarView.MONTH -> Unit
-        }
-    }
-}
-
-@Composable
-private fun AgendaPreview() {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val locale = LocalFormatLocale.current
-        val today = remember { java.time.LocalDate.now() }
-        repeat(4) { offset ->
-            val day = today.plusDays(offset.toLong())
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = formatMonthDay(day, locale),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(0.75f)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                listOf(
-                                    CalendulaCalendarPalette.Green,
-                                    CalendulaCalendarPalette.Orange,
-                                    CalendulaCalendarPalette.Blue,
-                                    CalendulaCalendarPalette.Purple,
-                                )[offset],
-                            ),
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth(0.45f)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(MaterialTheme.colorScheme.outlineVariant),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimelinePreview(
-    days: Int,
-    weekStart: DayOfWeek,
-) {
-    val locale = LocalFormatLocale.current
-    val dayNames =
-        remember(days, weekStart, locale) {
-            List(days) { index ->
-                formatWeekdayShort(weekStart.plus(index.toLong()), locale)
-            }
-        }
-    Column(Modifier.fillMaxSize().padding(10.dp)) {
-        Row(Modifier.fillMaxWidth()) {
-            dayNames.forEach { label ->
-                Text(
-                    text = label,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            repeat(days) { index ->
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .padding(horizontal = 2.dp, vertical = 4.dp),
-                ) {
-                    val firstTop = 18 + (index % 3) * 26
-                    Box(
-                        modifier =
-                            Modifier
-                                .padding(top = firstTop.dp)
-                                .fillMaxWidth()
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (index % 2 == 0) {
-                                        CalendulaCalendarPalette.Green
-                                    } else {
-                                        CalendulaCalendarPalette.Blue
-                                    },
-                                ),
-                    )
-                    if (index % 2 == 0 || days <= 2) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(top = 104.dp)
-                                    .fillMaxWidth()
-                                    .height(28.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(CalendulaCalendarPalette.Orange),
-                        )
-                    }
-                    if (index % 3 == 1) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .padding(top = 154.dp)
-                                    .fillMaxWidth()
-                                    .height(24.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(CalendulaCalendarPalette.Purple),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun CalendarView.onboardingIcon(): ImageVector =
