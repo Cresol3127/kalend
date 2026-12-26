@@ -44,6 +44,12 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Event templates: save an event editor's populated fields as a named template,
+  apply templates to new or existing drafts, choose which fields a template
+  carries, edit or delete templates in Settings, and pin up to three templates
+  (or use recent ones) from the + menu. Templates persist as JSON in desktop
+  preferences and preserve calendar references, durations, reminders,
+  recurrence, availability, visibility, colour and guests.
 - Opening `.ics` files: the desktop entry now registers iCalendar MIME types
   and forwards `%U`. Launches with a local `.ics`/`.vcs` path or `file:` URI,
   including through the single-instance IPC socket, parse the file and prompt

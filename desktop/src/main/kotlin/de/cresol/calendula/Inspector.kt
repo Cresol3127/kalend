@@ -123,6 +123,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.UUID
 
 private enum class EditorSubScreen {
     Form,
@@ -172,6 +173,8 @@ internal fun Inspector(
     onShareIcs: ((CalendarEntry) -> Unit)? = null,
     onOpenCalendarsSettings: (() -> Unit)? = null,
     selfEmail: String? = null,
+    initialTemplateId: String? = null,
+    onPreferencesChange: ((CalendulaPreferences) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val preferences = LocalCalendulaPreferences.current
@@ -205,16 +208,18 @@ internal fun Inspector(
                 mutableStateOf(if (event.isUnsavedDraft || (startEditing && canEdit)) event else null)
             }
             val isFreshNewEvent = event.isFreshNewEventDraft()
-            val baselineDraft =
-                remember(event.id, startEditing) {
-                    event.editorDraft().withInitialEditorReminder(event, preferences)
-                }
-            val baselineReminder =
-                remember(event.id, startEditing) {
-                    if (isFreshNewEvent) formatReminderSummary(baselineDraft.reminderMinutes) else event.reminder
-                }
+            var baselineDraft by remember(event.id, startEditing) {
+                mutableStateOf(event.editorDraft().withInitialEditorReminder(event, preferences))
+            }
+            var baselineReminder by remember(event.id, startEditing) {
+                mutableStateOf(
+                    if (isFreshNewEvent) formatReminderSummary(baselineDraft.reminderMinutes) else event.reminder,
+                )
+            }
             var draft by remember(event.id, startEditing) { mutableStateOf(baselineDraft) }
             var draftReminder by remember(event.id, startEditing) { mutableStateOf(baselineReminder) }
+            var showTemplates by remember(event.id) { mutableStateOf(false) }
+            var showSaveTemplate by remember(event.id) { mutableStateOf(false) }
             var remindersTouched by remember(event.id, startEditing) { mutableStateOf(false) }
             var revealedFields by remember(event.id, startEditing, preferences.defaultFormFields) {
                 mutableStateOf(if (event.isUnsavedDraft) preferences.defaultFormFields else emptySet())
@@ -240,6 +245,20 @@ internal fun Inspector(
                 normalizedSelfEmail?.let { email ->
                     event.domainEvent?.guests?.firstOrNull { it.email.equals(email, ignoreCase = true) }
                 }
+            LaunchedEffect(event.id, startEditing, initialTemplateId) {
+                if (event.isUnsavedDraft && initialTemplateId != null) {
+                    val template = preferences.eventTemplates.firstOrNull { it.id == initialTemplateId }
+                    if (template != null) {
+                        val applied = baselineDraft.withTemplate(template, calendars)
+                        baselineDraft = applied
+                        baselineReminder = formatReminderSummary(applied.reminderMinutes)
+                        draft = applied
+                        draftReminder = formatReminderSummary(applied.reminderMinutes)
+                        remindersTouched = TemplateField.REMINDERS in template.fields
+                        revealedFields = revealedFields + revealedFieldsFor(template)
+                    }
+                }
+            }
             LaunchedEffect(event.id, editing, preferences.autofocusEventTitle) {
                 if (event.isUnsavedDraft && editing && preferences.autofocusEventTitle) {
                     titleFocusRequester.requestFocus()
@@ -482,6 +501,9 @@ internal fun Inspector(
                                                 onShareIcs = onShareIcs,
                                                 onDelete = { confirmDeleteEvent = true },
                                             )
+                                        }
+                                        IconButton(onClick = { showTemplates = true }, enabled = !saving) {
+                                            Icon(TemplateIcon, contentDescription = "Templates")
                                         }
                                         Button(
                                             onClick = ::saveDraft,
@@ -1536,9 +1558,72 @@ internal fun Inspector(
                     },
                 )
             }
+            if (showTemplates) {
+                TemplatePickerDialog(
+                    templates = preferences.eventTemplates,
+                    calendars = calendars,
+                    onApply = { template ->
+                        val applied = draft.withTemplate(template, calendars)
+                        draft = applied
+                        draftReminder = formatReminderSummary(applied.reminderMinutes)
+                        if (TemplateField.REMINDERS in template.fields) remindersTouched = true
+                        revealedFields = revealedFields + revealedFieldsFor(template)
+                        onPreferencesChange?.invoke(
+                            preferences.copy(
+                                recentTemplateIds =
+                                    preferences.recentTemplateIds.withRecentTemplate(template.id),
+                            ),
+                        )
+                    },
+                    onSaveThis =
+                        {
+                            showTemplates = false
+                            showSaveTemplate = true
+                        }.takeIf { !event.isUnsavedDraft || draft != baselineDraft },
+                    onDismiss = { showTemplates = false },
+                )
+            }
+            if (showSaveTemplate) {
+                val values = draft.toTemplate("", "", TemplateField.entries.toSet(), calendars)
+                TemplateEditorDialog(
+                    values = values,
+                    offered = TemplateField.entries.filter { it in values.fields },
+                    initialName = "",
+                    initialFields = draft.suggestedTemplateFields() intersect values.fields,
+                    calendars = calendars,
+                    existing = preferences.eventTemplates,
+                    onSave = { name, fields ->
+                        val existing = preferences.eventTemplates.named(name)
+                        val id = existing?.id ?: UUID.randomUUID().toString()
+                        val template =
+                            draft
+                                .toTemplate(id, name, fields, calendars)
+                                .copy(pinned = existing?.pinned == true)
+                        onPreferencesChange?.invoke(
+                            preferences.copy(
+                                eventTemplates = preferences.eventTemplates.withTemplate(template),
+                            ),
+                        )
+                        showSaveTemplate = false
+                    },
+                    onClose = { showSaveTemplate = false },
+                )
+            }
         }
     }
 }
+
+private fun revealedFieldsFor(template: EventTemplate): Set<MoreFieldKind> =
+    buildSet {
+        if (TemplateField.LOCATION in template.fields) add(MoreFieldKind.LOCATION)
+        if (TemplateField.DESCRIPTION in template.fields) add(MoreFieldKind.DESCRIPTION)
+        if (TemplateField.REMINDERS in template.fields) add(MoreFieldKind.REMINDERS)
+        if (TemplateField.RECURRENCE in template.fields) add(MoreFieldKind.RECURRENCE)
+        if (TemplateField.AVAILABILITY in template.fields) add(MoreFieldKind.AVAILABILITY)
+        if (TemplateField.VISIBILITY in template.fields) add(MoreFieldKind.VISIBILITY)
+        if (TemplateField.COLOR in template.fields) add(MoreFieldKind.COLOR)
+        if (TemplateField.GUESTS in template.fields) add(MoreFieldKind.GUESTS)
+    }
 
 private fun CalendarEntry.isRecurringEntry(): Boolean {
     val domain = domainEvent ?: return false

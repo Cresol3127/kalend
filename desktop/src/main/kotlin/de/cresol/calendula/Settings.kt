@@ -93,6 +93,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1506,6 +1508,7 @@ private fun EventFormSection(
     val writableCalendars = calendars.filter { it.mutable }
     val selectedCalendar =
         writableCalendars.firstOrNull { it.id == preferences.defaultCalendarId }
+    var editingTemplateId by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1555,6 +1558,101 @@ private fun EventFormSection(
                 },
             )
         }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Templates",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                "Save a template from the event editor's template button. Applying one to a new event starts it over with the template's fields; on an existing event it replaces only those fields.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MutedInk,
+            )
+            SettingsSwitchRow(
+                title = "Templates in the + menu",
+                subtitle = "For a new event, + offers your pinned or most recently used templates next to a blank event.",
+                checked = preferences.templatePickerOnNewEvent,
+                onCheckedChange = { enabled ->
+                    onPreferencesChange(preferences.copy(templatePickerOnNewEvent = enabled))
+                },
+                shape = groupedRowShape(0, 1),
+                leading = { SettingsRowIcon(TemplateIcon) },
+            )
+            if (preferences.eventTemplates.isEmpty()) {
+                Text(
+                    "No templates yet",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedInk,
+                )
+            } else {
+                val pinnedCount = preferences.eventTemplates.count { it.pinned }
+                if (preferences.templatePickerOnNewEvent) {
+                    Text(
+                        "Pin up to $MAX_MENU_TEMPLATES templates for the + menu. While none are pinned, it offers the most recently used ones.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedInk,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    preferences.eventTemplates.forEachIndexed { index, template ->
+                        val canPin = template.pinned || pinnedCount < MAX_MENU_TEMPLATES
+                        Surface(
+                            onClick = { editingTemplateId = template.id },
+                            shape = groupedRowShape(index, preferences.eventTemplates.size),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                                        .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                TemplateLeading(template, calendars)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        template.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        templateFieldsLine(template),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MutedInk,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (preferences.templatePickerOnNewEvent) {
+                                    Switch(
+                                        checked = template.pinned,
+                                        onCheckedChange = { pinned ->
+                                            onPreferencesChange(
+                                                preferences.copy(
+                                                    eventTemplates =
+                                                        preferences.eventTemplates.withPinned(template.id, pinned),
+                                                ),
+                                            )
+                                        },
+                                        enabled = canPin,
+                                        modifier =
+                                            Modifier.semantics {
+                                                contentDescription = "Pin ${template.name}"
+                                            },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
@@ -1702,6 +1800,36 @@ private fun EventFormSection(
                 }
             }
         }
+    }
+
+    preferences.eventTemplates.firstOrNull { it.id == editingTemplateId }?.let { template ->
+        TemplateEditorDialog(
+            values = template,
+            offered = TemplateField.entries.filter { it in template.fields },
+            initialName = template.name,
+            initialFields = template.fields,
+            calendars = calendars,
+            existing = preferences.eventTemplates,
+            onSave = { name, fields ->
+                val updated = template.copy(name = name, fields = fields).normalized()
+                onPreferencesChange(
+                    preferences.copy(
+                        eventTemplates = preferences.eventTemplates.withTemplate(updated),
+                    ),
+                )
+                editingTemplateId = null
+            },
+            onClose = { editingTemplateId = null },
+            onDelete = {
+                onPreferencesChange(
+                    preferences.copy(
+                        eventTemplates = preferences.eventTemplates.filterNot { it.id == template.id },
+                        recentTemplateIds = preferences.recentTemplateIds - template.id,
+                    ),
+                )
+                editingTemplateId = null
+            },
+        )
     }
 }
 
@@ -2496,7 +2624,7 @@ internal fun SettingsActionRow(
     }
 }
 
-private fun formatDurationLabel(minutes: Int): String {
+internal fun formatDurationLabel(minutes: Int): String {
     val hours = minutes / 60
     val rest = minutes % 60
     val hoursPart = if (hours == 1) "1 hour" else "$hours hours"

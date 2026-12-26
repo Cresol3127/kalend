@@ -57,7 +57,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, bundled/custom fonts present in dropdown rows; no full-screen font picker/specimen, soften colors, app name/icon, dynamic color Android-only. |
 | `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale, visible hours (From/Until), hour grid, month style present; hidden/order/past events partial. |
 | `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
-| `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
+| `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations, event templates and + menu picker preference present; quick-add missing. |
 | `ui/settings/NotificationSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Reminders, per-calendar defaults, snooze, reliable delivery; daily digest and fixed-time reminders partial; Android channels absent. |
 | `ui/settings/CalendarReminderSettings.kt` | `desktop/.../NotificationSettings.kt` | different | Per-calendar overrides exist. |
 | `ui/settings/SpecialDatesSettings.kt` | `SpecialDatesSettings.kt` | different | Contact special-dates settings with enable/type switches, title-format dialogs, all-day reminder picker, show-year toggle, sync-now, vCard file picker and disable confirmations; reads local vCard files instead of Android contacts permission. |
@@ -97,7 +97,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/common/TimelineHours.kt` | `desktop/.../TimelineScale.kt`, `Settings.kt` | different | Range clamp, start-hour scroll, settings wording and options match; visual unverified. |
 | `ui/common/TimelineScale.kt` | `desktop/.../TimelineScale.kt`, `Preferences.kt` | different | Fit whole day, Compact/Regular/Comfortable, Custom and FitHours scales with upstream hour heights. |
 | `ui/common/EventSelectionHost.kt` | `desktop/.../SearchScreen.kt` | different | Search selection exists; timeline selection missing. |
-| `ui/common/EventTemplateUi.kt` | — | missing | Event templates missing. |
+| `ui/common/EventTemplateUi.kt` | `desktop/.../EventTemplateUi.kt` | different | Template editor/picker dialogs, field summaries, pin/recent ordering; templates persist in desktop preferences rather than upstream DataStore. |
 | `ui/common/RecurrenceText.kt` | `desktop/.../RecurrenceText.kt` | same | Localized rule descriptions (interval, weekdays, monthly position, UNTIL/COUNT) and next-occurrence previews; custom rules outside the simple shape are described generically. |
 | `ui/common/ReminderFormatting.kt` | `desktop/.../EditorReminder.kt` | different | Reminder labels approximated. |
 | `ui/common/FixedTimeReminderUi.kt` | — | missing | Fixed-time reminders missing. |
@@ -149,8 +149,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Time zone picker search/recent | `Inspector.kt` | different | Basic picker only. |
 | Guest editor add/remove/required/optional | `Inspector.kt` | same | Guests editable with required/optional role toggle, per-guest response status/role labels, and role/status preserved through the codec. |
 | Invitation response (accept/maybe/decline + scope) | `Inspector.kt`, `Main.kt`, `core/.../IcalendarCodec.kt` | same | Matching attendee sees Accept/Maybe/Decline card; updates PARTSTAT without touching other attendees or unmodelled attendee parameters; recurring replies prompt occurrence/series scope. |
-| Template save/edit/delete/pin dialogs | — | missing | Missing. |
-| Quick add bar | — | missing | Missing. |
+| Template save/edit/delete/pin dialogs | `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt` | same | Save as template from the editor, apply templates, edit field selection, delete with confirmation, and pin up to three templates to the + menu or use recent templates. |
+| Quick add bar | — | missing | Parser/UI not implemented. |
 | Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
 | Calendar groups create/edit/delete | — | missing | Missing. |
 | Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
@@ -197,7 +197,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Contact special dates | `SpecialDatesSettings.kt`, `SpecialDatesSyncEngine.kt` | different | Mirrors birthdays/anniversaries/other dates from local vCard files into per-type local calendars with managed yearly events, user-field preservation, age titles and reminders; no CardDAV/Android contact provider yet. |
 | Tasks | — | missing | Android task provider integration. |
 | Quick-add bar | — | missing | Missing. |
-| Templates | — | missing | Missing. |
+| Templates | `EventTemplates.kt`, `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt` | same | Full template model/codec, defaults, capture/apply, durations, reminders/guests, JSON preference storage, recent/pinned + menu ordering and Settings management. |
 | Language | `Settings.kt`, `Preferences.kt` | different | UI language choice exists for desktop labels partially; strings not moved to Compose resources, no translations/RTL yet. |
 | Help translate | — | missing | Link absent. |
 | Backup & restore (export/import ICS, auto backup) | `BackupScreen.kt`, `CalendarBackup.kt` | different | ICS export/import/auto backup present; settings JSON export/import missing. |
@@ -233,8 +233,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Reminders per event | `Inspector.kt`, `IcalendarCodec.kt` | different | VALARM editing/parsing; multiple alarms exist; custom/fixed-time UI partial. |
 | Recurring reminder expansion | `ReminderScheduler.kt` | different | Desktop scheduler for Linux notifications. |
 | Contact birthdays/anniversaries | `core/.../contacts/ContactSpecialDates.kt`, `SpecialDatesSyncEngine.kt` | different | Pure vCard parser and date/formatting model ported; deterministic managed UIDs, yearless/leap-day handling, per-occurrence age titles via `X-CALENDULA-AGE-TITLE`, idempotent local-calendar reconcile. Source is read-only local vCard files; optional CardDAV still pending. |
-| Quick add parsing | — | missing | Missing. |
-| Event templates | — | missing | Missing. |
+| Quick add parsing | — | missing | Not implemented. |
+| Event templates | `EventTemplates.kt`, `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt`, `Main.kt` | same | Template fields and JSON persistence, capture/apply, suggested fields, all-day/timed durations, pins/recent menu ordering, editor and Settings UI. |
 | Tasks (`domain/tasks/*`) | — | missing | Android task app bridge. |
 | Onboarding | — | missing | Missing. |
 | Backup settings JSON | — | missing | Missing. |

@@ -432,6 +432,9 @@ internal data class CalendulaPreferences(
     val specialDatesVcardPaths: List<String> = emptyList(),
     val specialDatesLastRunMillis: Long = 0L,
     val specialDatesLastStatus: String? = null,
+    val eventTemplates: List<EventTemplate> = emptyList(),
+    val recentTemplateIds: List<String> = emptyList(),
+    val templatePickerOnNewEvent: Boolean = false,
 )
 
 internal class DesktopPreferencesStore(
@@ -697,6 +700,20 @@ internal class DesktopPreferencesStore(
                     .get(KEY_SPECIAL_DATES_LAST_STATUS, null)
                     ?.trim()
                     ?.takeIf(String::isNotEmpty),
+            eventTemplates = decodeEventTemplates(preferences.get(KEY_EVENT_TEMPLATES, null)),
+            recentTemplateIds =
+                preferences
+                    .get(KEY_RECENT_TEMPLATE_IDS, "")
+                    .lineSequence()
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .distinct()
+                    .toList(),
+            templatePickerOnNewEvent =
+                preferences.getBoolean(
+                    KEY_TEMPLATE_PICKER_ON_NEW_EVENT,
+                    defaults.templatePickerOnNewEvent,
+                ),
         )
     }
 
@@ -847,6 +864,22 @@ internal class DesktopPreferencesStore(
             } else {
                 preferences.put(KEY_SPECIAL_DATES_LAST_STATUS, value.specialDatesLastStatus)
             }
+            val encodedTemplates = encodeEventTemplates(value.eventTemplates)
+            if (encodedTemplates == null) {
+                preferences.remove(KEY_EVENT_TEMPLATES)
+            } else {
+                preferences.put(KEY_EVENT_TEMPLATES, encodedTemplates)
+            }
+            val encodedRecentTemplates = value.recentTemplateIds.distinct().joinToString("\n")
+            if (encodedRecentTemplates.isEmpty()) {
+                preferences.remove(KEY_RECENT_TEMPLATE_IDS)
+            } else {
+                preferences.put(KEY_RECENT_TEMPLATE_IDS, encodedRecentTemplates)
+            }
+            preferences.putBoolean(
+                KEY_TEMPLATE_PICKER_ON_NEW_EVENT,
+                value.templatePickerOnNewEvent,
+            )
             preferences.flush()
         }
     }
@@ -934,5 +967,8 @@ internal class DesktopPreferencesStore(
         const val KEY_SPECIAL_DATES_VCARD_PATHS = "special-dates-vcard-paths"
         const val KEY_SPECIAL_DATES_LAST_RUN_MILLIS = "special-dates-last-run-millis"
         const val KEY_SPECIAL_DATES_LAST_STATUS = "special-dates-last-status"
+        const val KEY_EVENT_TEMPLATES = "event-templates"
+        const val KEY_RECENT_TEMPLATE_IDS = "recent-template-ids"
+        const val KEY_TEMPLATE_PICKER_ON_NEW_EVENT = "template-picker-on-new-event"
     }
 }

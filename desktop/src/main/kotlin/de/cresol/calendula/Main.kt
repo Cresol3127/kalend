@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -1150,6 +1152,8 @@ internal fun CalendulaApp(
     var blockedRescheduleMessage by remember(session) { mutableStateOf<String?>(null) }
     var pendingRecurringReschedule by remember(session) { mutableStateOf<PendingRecurringReschedule?>(null) }
     var creationDraft by remember(session) { mutableStateOf<CalendarEntry?>(null) }
+    var pendingCreationTemplateId by remember(session) { mutableStateOf<String?>(null) }
+    var fabTemplatesOpen by remember(session) { mutableStateOf(false) }
     var query by remember(session) { mutableStateOf("") }
     var showAccountSettings by remember(session) { mutableStateOf(false) }
     var autoCheckAccountOnOpen by remember(session) { mutableStateOf(false) }
@@ -1737,6 +1741,7 @@ internal fun CalendulaApp(
     fun createEventDraft(
         date: LocalDate = selectedDate,
         startTime: LocalTime? = null,
+        templateId: String? = null,
     ) {
         val start =
             if (startTime == null && date == today) {
@@ -1791,6 +1796,14 @@ internal fun CalendulaApp(
                     useNewEventDefaults = true,
                 )
             }
+        pendingCreationTemplateId = templateId
+        if (templateId != null && preferences.eventTemplates.any { it.id == templateId }) {
+            onPreferencesChange(
+                preferences.copy(
+                    recentTemplateIds = preferences.recentTemplateIds.withRecentTemplate(templateId),
+                ),
+            )
+        }
         showSettings = false
         showSearch = false
         showInspector = false
@@ -2221,6 +2234,8 @@ internal fun CalendulaApp(
                                 onSave = { original, updated, scope -> saveEntry(original, updated, scope) },
                                 onDelete = { id, scope -> deleteEntry(id, scope) },
                                 startEditing = true,
+                                initialTemplateId = pendingCreationTemplateId,
+                                onPreferencesChange = onPreferencesChange,
                                 onOpenCalendarsSettings = {
                                     creationDraft = null
                                     settingsInitialSection = SettingsSection.CALENDARS
@@ -2250,6 +2265,7 @@ internal fun CalendulaApp(
                                     showSettings = true
                                 },
                                 selfEmail = accountConfiguration.username.takeIf { it.contains('@') },
+                                onPreferencesChange = onPreferencesChange,
                             )
 
                         ScreenDestination.Search ->
@@ -2433,13 +2449,67 @@ internal fun CalendulaApp(
                                         enter = scaleIn(fabScaleSpec) + fadeIn(effectsSpec),
                                         exit = scaleOut(fabScaleSpec) + fadeOut(effectsSpec),
                                     ) {
-                                        FloatingActionButton(
-                                            onClick = { createEventDraft() },
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Add,
-                                                contentDescription = "New event",
-                                            )
+                                        val menuTemplates =
+                                            if (preferences.templatePickerOnNewEvent) {
+                                                preferences.eventTemplates.forMenu(preferences.recentTemplateIds)
+                                            } else {
+                                                emptyList()
+                                            }
+                                        Box {
+                                            FloatingActionButton(
+                                                onClick = {
+                                                    if (menuTemplates.isEmpty()) {
+                                                        createEventDraft()
+                                                    } else {
+                                                        fabTemplatesOpen = true
+                                                    }
+                                                },
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Add,
+                                                    contentDescription = "New event",
+                                                )
+                                            }
+                                            DropdownMenu(
+                                                expanded = fabTemplatesOpen && menuTemplates.isNotEmpty(),
+                                                onDismissRequest = { fabTemplatesOpen = false },
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("New event") },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Default.Add, contentDescription = null)
+                                                    },
+                                                    onClick = {
+                                                        fabTemplatesOpen = false
+                                                        createEventDraft()
+                                                    },
+                                                )
+                                                menuTemplates.forEach { template ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Column {
+                                                                Text(template.name)
+                                                                Text(
+                                                                    templateFieldsLine(template),
+                                                                    style = MaterialTheme.typography.bodySmall,
+                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                )
+                                                            }
+                                                        },
+                                                        leadingIcon = {
+                                                            TemplateLeading(
+                                                                template,
+                                                                calendars,
+                                                                Modifier.size(28.dp),
+                                                            )
+                                                        },
+                                                        onClick = {
+                                                            fabTemplatesOpen = false
+                                                            createEventDraft(templateId = template.id)
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
