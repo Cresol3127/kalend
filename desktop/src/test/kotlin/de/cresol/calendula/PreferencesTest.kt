@@ -26,6 +26,8 @@ class PreferencesTest {
                     followGtkPalette = false,
                     headingFont = AppFont.LORA,
                     bodyFont = AppFont.ATKINSON,
+                    headingFontStamp = 3,
+                    bodyFontStamp = 7,
                     defaultView = CalendarView.MULTI_DAY,
                     weekStart = WeekStartOption.MONDAY,
                     timeFormat = TimeFormatOption.TWENTY_FOUR_HOUR,

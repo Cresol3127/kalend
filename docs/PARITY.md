@@ -54,7 +54,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/calendars/SettingsBackupSection.kt` | `desktop/.../BackupScreen.kt` | missing | Settings JSON export/import missing. |
 | `ui/imports/ImportScreen.kt` | `desktop/.../BackupScreen.kt` | different | Import/restore exists; dedup summary and warnings partial. |
 | `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
-| `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, fonts present; soften colors, app name/icon, dynamic color Android-only. |
+| `ui/settings/AppearanceSettings.kt` | `desktop/.../Settings.kt` | different | Theme, GTK, bundled/custom fonts present in dropdown rows; no full-screen font picker/specimen, soften colors, app name/icon, dynamic color Android-only. |
 | `ui/settings/ViewsSettings.kt` | `desktop/.../Settings.kt` | different | Default view, week start, time format, multi-day, timeline scale, visible hours (From/Until), hour grid, month style present; hidden/order/past events partial. |
 | `ui/settings/MonthViewStylePicker.kt` | `desktop/.../MonthStylePreview.kt`, `Settings.kt` | different | Full-screen picker with live preview, selected summary and all style rows. |
 | `ui/settings/EventFormSettings.kt` | `desktop/.../Settings.kt` | different | Field visibility, focus, default calendar/duration, per-calendar durations present; templates and quick-add missing. |
@@ -80,7 +80,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/theme/Theme.kt` | `desktop/.../Theme.kt` | different | Portable GTK palette allowed instead of dynamic color. |
 | `ui/theme/Color.kt` | `desktop/.../CalendulaColors.kt` | different | Palette ported but drift possible; light/dark unverified visually. |
 | `ui/theme/Type.kt` | `desktop/.../TypographyTest.kt`, `DesignTokens.kt` | different | Headings/body font roles present. |
-| `ui/theme/Fonts.kt` | `desktop/.../Preferences.kt` | different | Built-in fonts present; custom font files missing. |
+| `ui/theme/Fonts.kt` | `desktop/.../Preferences.kt`, `CustomFonts.kt`, `DesignTokens.kt` | same | Built-in and per-role custom fonts resolved; picked font copied to app storage, validated, and stamped so re-import refreshes; missing/corrupt custom files fall back to system. |
 | `ui/common/CalendarDrawer.kt` | `desktop/.../Drawer.kt` | different | Drawer views/settings/sync; no tasks/quick-add. |
 | `ui/common/CalendarChrome.kt` | `desktop/.../AppBar.kt` | different | Top bar approximated. |
 | `ui/common/CalendarView.kt` | `desktop/.../Main.kt` | different | View enum includes Multi-day on desktop. |
@@ -167,7 +167,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Theme (System/Light/Dark/Black) | `Settings.kt`, `Theme.kt` | different | Desktop also has GTK system option; no pure-black AMOLED theme. |
 | Dynamic colour | — | Android-only | Portable GTK colors instead. |
 | Harmonise calendar colours | — | missing | Soften colors not implemented. |
-| Headings font / body font | `Preferences.kt` | different | Bundled fonts only; custom file import missing. |
+| Headings font / body font | `Preferences.kt`, `Settings.kt`, `CustomFonts.kt` | same | System default, bundled fonts and per-role custom font file import with stamp. |
 | Default view | `Preferences.kt` | same | Day/Week/Multi-day/Month/Agenda. |
 | External date view | — | different | Desktop has no external date intent; CLI opens day. |
 | Week starts on (auto + 7 days) | `Preferences.kt` | same | Implemented with region default. |
@@ -275,7 +275,7 @@ therefore **different** (same concept, different resource/wording) or
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | missing | Tasks/templates/quick-add missing (task provider Android-only, UI missing). |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |
 | `licences_*`, `settings_about_*`, `settings_license*`, `settings_support*`, `settings_report*`, `crash_*`, `report_issue_*`, `about_*` | 41 | different | About/licenses partly ported; support/report links need decision. |
-| `settings_week_*`, `settings_time_*`, `settings_multi_*`, `settings_timeline_*`, `settings_month_*`, `settings_app*`, `settings_font*`, `settings_theme*`, `settings_language*`, `settings_translate*`, `font_*` | ~80 | different/missing | Appearance/views settings exist; custom fonts, month styles, translate link missing. |
+| `settings_week_*`, `settings_time_*`, `settings_multi_*`, `settings_timeline_*`, `settings_month_*`, `settings_app*`, `settings_font*`, `settings_theme*`, `settings_language*`, `settings_translate*`, `font_*` | ~80 | different/missing | Appearance/views settings exist; month styles, translate link missing. |
 | `shortcut_*`, `process_text_*`, `reorder_drag*` | 4 | Android-only | Launcher/shortcut entry points. |
 
 Strings are to be moved to Compose Multiplatform resources with upstream

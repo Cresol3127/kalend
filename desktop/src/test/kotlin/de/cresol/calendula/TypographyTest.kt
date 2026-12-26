@@ -47,4 +47,18 @@ class TypographyTest {
         assertEquals("Workshop", untimed.text)
         assertTrue(untimed.spanStyles.isEmpty())
     }
+
+    @Test
+    fun `custom font roles use supplied families for headings and body`() {
+        val type =
+            calendulaTypography(
+                headingFont = AppFont.CUSTOM,
+                bodyFont = AppFont.CUSTOM,
+                headingCustomFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                bodyCustomFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            )
+        assertEquals(androidx.compose.ui.text.font.FontFamily.Serif, type.headlineMedium.fontFamily)
+        assertEquals(androidx.compose.ui.text.font.FontFamily.Monospace, type.bodyLarge.fontFamily)
+        assertEquals(androidx.compose.ui.text.font.FontFamily.Monospace, type.pickerOption.fontFamily)
+    }
 }

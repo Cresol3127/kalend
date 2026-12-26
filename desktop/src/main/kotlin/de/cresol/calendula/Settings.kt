@@ -80,6 +80,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +99,9 @@ import androidx.compose.ui.unit.dp
 import de.cresol.calendula.core.contacts.SpecialDateType
 import de.cresol.calendula.core.domain.CalendarEvent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.file.Path
 import javax.imageio.ImageIO
 
 internal enum class ChipAccent {
@@ -1051,42 +1054,128 @@ private fun AppearanceSection(
                 },
             )
         }
+        var fontImportMessage by remember { mutableStateOf<String?>(null) }
+        var importingFontRole by remember { mutableStateOf<FontRole?>(null) }
+        val scope = rememberCoroutineScope()
         Column(verticalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedGap)) {
-            listOf("Headings font" to preferences.headingFont, "Body font" to preferences.bodyFont).forEachIndexed {
+            listOf("Headings font" to FontRole.BRAND, "Body font" to FontRole.PLAIN).forEachIndexed {
                 index,
-                (title, selected),
+                (title, role),
                 ->
+                val selectedFont =
+                    if (role == FontRole.BRAND) preferences.headingFont else preferences.bodyFont
+                val selectedStamp =
+                    if (role == FontRole.BRAND) preferences.headingFontStamp else preferences.bodyFontStamp
+                val storedCustomFamily = remember(role, selectedStamp) { customFontFamily(role) }
                 SettingsDropdownRow(
                     title = title,
-                    subtitle = if (index == 0) "Page headings" else "Event details and lists",
-                    selectedLabel = selected.label,
+                    subtitle =
+                        when {
+                            importingFontRole == role -> "Choosing font file…"
+                            index == 0 -> "Page headings"
+                            else -> "Event details and lists"
+                        },
+                    selectedLabel = selectedFont.label,
                     shape = groupedRowShape(index, 2),
                 ) { dismiss ->
                     AppFont.entries.forEach { font ->
+                        val isCustom = font == AppFont.CUSTOM
+                        val previewFamily =
+                            when {
+                                isCustom -> storedCustomFamily ?: CalendulaFontFamily
+                                else -> font.fontFamily()
+                            }
                         DropdownMenuItem(
-                            text = { Text(font.label, style = MaterialTheme.typography.pickerOption) },
-                            leadingIcon = { Text("Ag", style = MaterialTheme.typography.titleLarge, fontFamily = font.fontFamily()) },
+                            text = {
+                                Text(
+                                    text =
+                                        if (isCustom && selectedFont != AppFont.CUSTOM) {
+                                            "Choose file…"
+                                        } else {
+                                            font.label
+                                        },
+                                    style = MaterialTheme.typography.pickerOption,
+                                )
+                            },
+                            leadingIcon = {
+                                Text(
+                                    "Ag",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontFamily = previewFamily,
+                                )
+                            },
                             trailingIcon =
-                                if (selected == font) {
+                                if (selectedFont == font) {
                                     { Icon(Icons.Default.Check, null) }
                                 } else {
                                     null
                                 },
                             onClick = {
                                 dismiss()
-                                onPreferencesChange(
-                                    if (index ==
-                                        0
-                                    ) {
-                                        preferences.copy(headingFont = font)
-                                    } else {
-                                        preferences.copy(bodyFont = font)
-                                    },
-                                )
+                                if (isCustom) {
+                                    if (importingFontRole != null) return@DropdownMenuItem
+                                    fontImportMessage = null
+                                    scope.launch {
+                                        importingFontRole = role
+                                        try {
+                                            val path =
+                                                withContext(Dispatchers.IO) {
+                                                    XdgFilePortal.openFile(
+                                                        title = if (index == 0) "Choose headings font" else "Choose body font",
+                                                        initialDirectory = Path.of(System.getProperty("user.home")),
+                                                    )
+                                                }
+                                            if (path != null) {
+                                                val imported =
+                                                    withContext(Dispatchers.IO) {
+                                                        CustomFontStore.import(role, path)
+                                                    }
+                                                if (imported) {
+                                                    onPreferencesChange(
+                                                        if (role == FontRole.BRAND) {
+                                                            preferences.copy(
+                                                                headingFont = AppFont.CUSTOM,
+                                                                headingFontStamp = preferences.headingFontStamp + 1,
+                                                            )
+                                                        } else {
+                                                            preferences.copy(
+                                                                bodyFont = AppFont.CUSTOM,
+                                                                bodyFontStamp = preferences.bodyFontStamp + 1,
+                                                            )
+                                                        },
+                                                    )
+                                                } else {
+                                                    fontImportMessage =
+                                                        "Couldn't read that file as a font."
+                                                }
+                                            }
+                                        } catch (_: Exception) {
+                                            fontImportMessage = "Could not open the file chooser."
+                                        } finally {
+                                            importingFontRole = null
+                                        }
+                                    }
+                                } else {
+                                    onPreferencesChange(
+                                        if (role == FontRole.BRAND) {
+                                            preferences.copy(headingFont = font)
+                                        } else {
+                                            preferences.copy(bodyFont = font)
+                                        },
+                                    )
+                                }
                             },
                         )
                     }
                 }
+            }
+            fontImportMessage?.let { message ->
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
         }
     }

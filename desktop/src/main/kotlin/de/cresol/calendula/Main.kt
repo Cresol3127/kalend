@@ -1020,6 +1020,8 @@ private fun CalendulaWindowContent(
         gtkPalette = activeGtkPalette,
         headingFont = preferences.headingFont,
         bodyFont = preferences.bodyFont,
+        headingFontStamp = preferences.headingFontStamp,
+        bodyFontStamp = preferences.bodyFontStamp,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),

@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
@@ -359,6 +360,8 @@ internal fun CalendulaTheme(
     gtkPalette: GtkThemePalette? = null,
     headingFont: AppFont = AppFont.SYSTEM,
     bodyFont: AppFont = AppFont.SYSTEM,
+    headingFontStamp: Int = 0,
+    bodyFontStamp: Int = 0,
     content: @Composable () -> Unit,
 ) {
     val currentDensity = LocalDensity.current
@@ -377,6 +380,18 @@ internal fun CalendulaTheme(
         } else {
             currentDensity
         }
+    val headingCustomFamily =
+        remember(headingFont, headingFontStamp) {
+            if (headingFont == AppFont.CUSTOM) customFontFamily(FontRole.BRAND) else null
+        }
+    val bodyCustomFamily =
+        remember(bodyFont, bodyFontStamp) {
+            if (bodyFont == AppFont.CUSTOM) customFontFamily(FontRole.PLAIN) else null
+        }
+    val typography =
+        remember(headingFont, bodyFont, headingCustomFamily, bodyCustomFamily) {
+            calendulaTypography(headingFont, bodyFont, headingCustomFamily, bodyCustomFamily)
+        }
     val colorScheme =
         when {
             gtkPalette != null -> gtkColorScheme(darkTheme, gtkPalette)
@@ -390,7 +405,7 @@ internal fun CalendulaTheme(
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = MotionScheme.standard(),
-            typography = calendulaTypography(headingFont, bodyFont),
+            typography = typography,
             content = content,
         )
     }

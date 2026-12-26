@@ -129,6 +129,7 @@ internal fun AppFont.fontFamily(): FontFamily =
         AppFont.ATKINSON -> AtkinsonFontFamily
         AppFont.LORA -> LoraFontFamily
         AppFont.JETBRAINS_MONO -> JetBrainsMonoFontFamily
+        AppFont.CUSTOM -> CalendulaFontFamily
     }
 
 private fun Typography.withFontFamily(fontFamily: FontFamily): Typography =
@@ -166,11 +167,16 @@ internal val CalendulaTypography: Typography =
 internal fun calendulaTypography(
     headingFont: AppFont = AppFont.SYSTEM,
     bodyFont: AppFont = AppFont.SYSTEM,
+    headingCustomFamily: FontFamily? = null,
+    bodyCustomFamily: FontFamily? = null,
 ): Typography {
+    val headingFamily =
+        if (headingFont == AppFont.CUSTOM) headingCustomFamily ?: CalendulaFontFamily else headingFont.fontFamily()
+    val bodyFamily =
+        if (bodyFont == AppFont.CUSTOM) bodyCustomFamily ?: CalendulaFontFamily else bodyFont.fontFamily()
     if (headingFont == AppFont.SYSTEM && bodyFont == AppFont.SYSTEM) return CalendulaTypography
+    if (headingFamily == CalendulaFontFamily && bodyFamily == CalendulaFontFamily) return CalendulaTypography
     val base = CalendulaTypography
-    val headingFamily = headingFont.fontFamily()
-    val bodyFamily = bodyFont.fontFamily()
 
     fun TextStyle.withFamily(fontFamily: FontFamily): TextStyle = copy(fontFamily = fontFamily)
     return base.copy(

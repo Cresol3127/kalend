@@ -91,6 +91,7 @@ internal enum class AppFont(
     ATKINSON("Atkinson Hyperlegible"),
     LORA("Lora"),
     JETBRAINS_MONO("JetBrains Mono"),
+    CUSTOM("Custom font"),
 }
 
 internal const val MIN_AUTO_BACKUP_INTERVAL_MINUTES = 30L
@@ -379,6 +380,8 @@ internal data class CalendulaPreferences(
     val followGtkPalette: Boolean = true,
     val headingFont: AppFont = AppFont.SYSTEM,
     val bodyFont: AppFont = AppFont.SYSTEM,
+    val headingFontStamp: Int = 0,
+    val bodyFontStamp: Int = 0,
     val defaultView: CalendarView = CalendarView.WEEK,
     val weekStart: WeekStartOption = WeekStartOption.SYSTEM,
     val timeFormat: TimeFormatOption = TimeFormatOption.SYSTEM,
@@ -454,6 +457,14 @@ internal class DesktopPreferencesStore(
                     preferences.get(KEY_BODY_FONT, null),
                     defaults.bodyFont,
                 ),
+            headingFontStamp =
+                preferences
+                    .getInt(KEY_HEADING_FONT_STAMP, defaults.headingFontStamp)
+                    .coerceAtLeast(0),
+            bodyFontStamp =
+                preferences
+                    .getInt(KEY_BODY_FONT_STAMP, defaults.bodyFontStamp)
+                    .coerceAtLeast(0),
             defaultView =
                 enumValue(
                     preferences.get(KEY_DEFAULT_VIEW, null),
@@ -695,6 +706,8 @@ internal class DesktopPreferencesStore(
             preferences.putBoolean(KEY_FOLLOW_GTK_PALETTE, value.followGtkPalette)
             preferences.put(KEY_HEADING_FONT, value.headingFont.name)
             preferences.put(KEY_BODY_FONT, value.bodyFont.name)
+            preferences.putInt(KEY_HEADING_FONT_STAMP, value.headingFontStamp.coerceAtLeast(0))
+            preferences.putInt(KEY_BODY_FONT_STAMP, value.bodyFontStamp.coerceAtLeast(0))
             preferences.put(KEY_DEFAULT_VIEW, value.defaultView.name)
             preferences.put(KEY_WEEK_START, value.weekStart.name)
             preferences.put(KEY_TIME_FORMAT, value.timeFormat.name)
@@ -865,6 +878,8 @@ internal class DesktopPreferencesStore(
         const val KEY_FOLLOW_GTK_PALETTE = "follow-gtk-palette"
         const val KEY_HEADING_FONT = "heading-font"
         const val KEY_BODY_FONT = "body-font"
+        const val KEY_HEADING_FONT_STAMP = "heading-font-stamp"
+        const val KEY_BODY_FONT_STAMP = "body-font-stamp"
         const val KEY_DEFAULT_VIEW = "default-view"
         const val KEY_WEEK_START = "week-start"
         const val KEY_TIME_FORMAT = "time-format"

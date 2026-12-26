@@ -44,6 +44,11 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Custom fonts: headings and body font choices now include "Choose file…",
+  which copies and validates a picked TTF/OTF/TTC font into per-role app
+  storage so it keeps working if the original moves. Re-importing bumps a
+  per-role stamp to refresh typography, and missing or unreadable files fall
+  back to the system typeface.
 - Guest responses: event attendees now round-trip iCalendar `ROLE` and
   `PARTSTAT` values while preserving unmodelled attendee parameters such as
   `RSVP`, `CUTYPE` and `MEMBER`. The detail screen shows each guest's response
