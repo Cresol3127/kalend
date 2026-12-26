@@ -33,6 +33,14 @@ class MonthViewStylesTest {
     }
 
     @Test
+    fun `split summary describes both desktop panel positions`() {
+        assertEquals(
+            "Select a day to see its events to the right of the grid or, in narrower windows, below it.",
+            MonthViewStyle.SPLIT.summary,
+        )
+    }
+
+    @Test
     fun `continuous window centres on the selected month`() {
         assertEquals(
             listOf(

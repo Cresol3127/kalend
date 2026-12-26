@@ -154,6 +154,18 @@ private const val CONTINUOUS_RADIUS_MONTHS = 12
 private val MonthBlockRowHeight = 112.dp
 private val MonthBlockGap = 20.dp
 
+internal enum class MonthPanelPlacement { RIGHT, BELOW, HIDDEN }
+
+internal fun monthPanelPlacement(
+    availableWidth: Dp,
+    heightBelowGrid: Dp,
+): MonthPanelPlacement =
+    when {
+        availableWidth >= 1120.dp -> MonthPanelPlacement.RIGHT
+        availableWidth >= MonthDayPanelMinWidth && heightBelowGrid >= MonthDayPanelMinHeight -> MonthPanelPlacement.BELOW
+        else -> MonthPanelPlacement.HIDDEN
+    }
+
 internal fun portraitMonthDayPanelHeight(
     availableHeight: Dp,
     gridHeight: Dp,
@@ -278,14 +290,8 @@ internal fun MonthSchedule(
                     handleHeight = MonthNarrowHandleHeight,
                     minPanelHeight = MonthDayPanelMinHeight,
                 )
-            // Reserve the side panel for short windows that can't fit the split grid and list.
-            val besideGrid = maxWidth >= 1120.dp && narrowPanelHeight < MonthDayPanelMinHeight
-            val panelHasRoom =
-                besideGrid ||
-                    (
-                        maxWidth >= MonthDayPanelMinWidth &&
-                            narrowPanelHeight >= MonthDayPanelMinHeight
-                    )
+            val placement = monthPanelPlacement(maxWidth, narrowPanelHeight)
+            val panelHasRoom = placement != MonthPanelPlacement.HIDDEN
             val panelExpanded = !panelCollapsed && panelHasRoom
             if (preferences.monthViewStyle == MonthViewStyle.PAGES) {
                 MonthGridPane(
@@ -429,7 +435,7 @@ internal fun MonthSchedule(
                         )
                     }
                 }
-            } else if (besideGrid) {
+            } else if (placement == MonthPanelPlacement.RIGHT) {
                 Row(Modifier.fillMaxSize()) {
                     MonthGridPane(
                         month = month,

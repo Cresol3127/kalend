@@ -77,7 +77,8 @@ The CalDAV safety rules apply at every window size.
   gutter alignment.
 - **Month**: a rounded grid with `22.dp` date slots. Split mode shows event
   dots and an overflow count above a draggable day panel. The expanded grid
-  uses event bars when they fit. Short, wide windows can place the panel beside the grid.
+  uses event bars when they fit. At 1120 dp of available calendar width or
+  more, the day panel sits to the right of the grid regardless of height.
 - **Agenda**: full-width list with range heading, interactive
   range selector (Today, This week, This month, Next 7 days, Next 30 days or Custom),
   a highlighted today header and `22.dp`/`6.dp`

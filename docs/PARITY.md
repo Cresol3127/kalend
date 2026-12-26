@@ -22,8 +22,8 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/RootScreen.kt` | `desktop/.../Main.kt` | different | Root navigation exists; no Android permission flow. |
 | `ui/CalendarHost.kt` | `desktop/.../Main.kt` | different | Compose host with drawer, top bar and views; shares single-window state. |
 | `ui/CalendarHostViewModel.kt` | `desktop/.../DesktopCalendarSession.kt` | different | CalDAV + SQLite session instead of Android provider repository. |
-| `ui/month/MonthScreen.kt` | `desktop/.../Month.kt` | different | Pages, Continuous, Dense, Split and Pop-up implemented; month drag still missing. |
-| `ui/month/MonthViewStyle.kt` | `desktop/.../Preferences.kt`, `Settings.kt`, `Month.kt` | same | All five styles (Pages, Scrolling months, Seamless weeks, Split, Pop-up) with upstream labels and summaries. |
+| `ui/month/MonthScreen.kt` | `desktop/.../Month.kt` | different | Pages, Continuous, Dense, Split and Pop-up implemented. Split places the day panel to the right at 1120 dp of available calendar width and above, or below when it fits on narrower screens. Month drag still missing. |
+| `ui/month/MonthViewStyle.kt` | `desktop/.../Preferences.kt`, `Settings.kt`, `Month.kt` | same | All five styles (Pages, Scrolling months, Seamless weeks, Split, Pop-up) with upstream labels. The Split summary describes both desktop panel positions. |
 | `ui/month/MonthDayPopup.kt` | `desktop/.../Month.kt` | different | Pop-up card over the month grid lists a day's events with edit/create actions. |
 | `ui/month/MonthDrag.kt` | `desktop/.../Month.kt` | missing | Dragging events in Month missing. |
 | `ui/month/MonthChipGeometry.kt` | `desktop/.../Month.kt` | different | Approximated chip layout. |

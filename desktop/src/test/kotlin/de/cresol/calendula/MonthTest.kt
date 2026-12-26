@@ -8,6 +8,21 @@ import org.junit.jupiter.api.Test
 
 class MonthTest {
     @Test
+    fun `wide split month keeps the day panel on the right even when it fits below`() {
+        assertEquals(MonthPanelPlacement.RIGHT, monthPanelPlacement(1440.dp, 450.dp))
+        assertEquals(MonthPanelPlacement.RIGHT, monthPanelPlacement(1120.dp, 240.dp))
+        assertEquals(MonthPanelPlacement.RIGHT, monthPanelPlacement(1120.dp, 100.dp))
+    }
+
+    @Test
+    fun `narrow split month puts the panel below only when both minimums fit`() {
+        assertEquals(MonthPanelPlacement.BELOW, monthPanelPlacement(1119.dp, 450.dp))
+        assertEquals(MonthPanelPlacement.BELOW, monthPanelPlacement(320.dp, 240.dp))
+        assertEquals(MonthPanelPlacement.HIDDEN, monthPanelPlacement(319.dp, 450.dp))
+        assertEquals(MonthPanelPlacement.HIDDEN, monthPanelPlacement(1119.dp, 239.dp))
+    }
+
+    @Test
     fun `portrait day panel targets 45 percent of the available height`() {
         assertEquals(
             450.dp,

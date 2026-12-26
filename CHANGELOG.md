@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- Split Month now keeps the day panel to the right of the grid on wide
+  windows, even when there is enough height to fit it underneath.
+
 - Editing, deleting or dragging a recurring event now offers "Only this
   event", "This and all following events" and "All events in the series".
   Single-occurrence edits insert a `RECURRENCE-ID` override, following edits

@@ -68,7 +68,7 @@ internal enum class MonthViewStyle(
     ),
     SPLIT(
         "Split",
-        "A compact grid marks the days that have events, and the day you tap is listed underneath.",
+        "Select a day to see its events to the right of the grid or, in narrower windows, below it.",
     ),
     POPUP(
         "Pop-up",
