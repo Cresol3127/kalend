@@ -1,19 +1,23 @@
 # Changelog
 
-Notable changes to Calendula Desktop, kept as a running log. There is no
-release process, so every entry lives under `[Unreleased]`.
+- Notable changes to Calendula Desktop.
+- Desktop versions independently from Calendula for Android (reference parity target: Android `v2.27.0`).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-26
+
+### Highlights
+
+- First Linux pre-release (`v0.1.0`), referencing Calendula for Android `v2.27.0`.
+- Ships as a standalone x86-64 AppImage alongside source builds.
 
 ### Fixed
 
 - System (GTK) theming now reads `gtk-dark.css`, follows `@import` rules and `XDG_DATA_HOME/themes`, and skips pinned stylesheets whose light/dark polarity contradicts the desktop color scheme.
-
-- Settings links to the desktop source, MIT license, contribution guide and
-  bug form. The privacy policy opens offline and crash reports stay local.
-
-- In wide Settings windows, both scrollbars now leave a little space at the
-  top and bottom. The full list remains reachable in each pane.
+- Settings links now point to the desktop GitHub repository, MIT license, contribution guide, and bug form; the privacy policy opens offline and crash reports stay local.
+- Wide Settings panes shorten both scrollbars slightly at top and bottom while keeping full scroll travel.
+- Expanded `GALLERY.md` with light and dark screenshots covering every major view, Settings pane, setup wizard, and dialog.
 
 - Setup and the Month style picker show previews beside their choices on
   wider windows. The previews now use the calendar views with example events,

@@ -96,17 +96,15 @@ calendula-desktop --sync
 
 ## AppImage
 
-Build a single file on x86-64 Linux from the checkout. There’s no prebuilt
-release. The script downloads `appimagetool` into `.cache/` on first use.
+- Download a prebuilt x86-64 Linux AppImage from [GitHub Releases](https://github.com/Cresol3127/calendula-desktop/releases), or build one from source below.
+- The build script downloads `appimagetool` into `.cache/` on first use.
 
 ```sh
-scripts/build-appimage.sh
-./dist/calendula-desktop-0.1.0-dev-x86_64.AppImage
+scripts/build-appimage.sh 0.1.0
+./dist/calendula-desktop-0.1.0-x86_64.AppImage
 ```
 
-On NixOS, use `appimage-run ./dist/calendula-desktop-0.1.0-dev-x86_64.AppImage`
-for the second command. Other distributions may need `libfuse2`. Pass a
-version to the script to change the filename. Rebuild to update.
+- On NixOS, run `appimage-run ./dist/calendula-desktop-0.1.0-x86_64.AppImage`. Other distros may need `libfuse2`.
 
 ## Local install
 
