@@ -982,6 +982,8 @@ private fun SettingsSectionContent(
         SettingsSection.CALENDARS ->
             CalendarsSection(
                 calendars = calendars,
+                preferences = preferences,
+                onPreferencesChange = onPreferencesChange,
                 onToggleCalendar = onToggleCalendar,
                 onSetCalendarsVisible = onSetCalendarsVisible,
                 onCalendarCreate = onCalendarCreate,
@@ -1961,6 +1963,8 @@ private fun CalDavSettingsPage(
 @Composable
 private fun CalendarsSection(
     calendars: List<CalendarItem>,
+    preferences: CalendulaPreferences,
+    onPreferencesChange: (CalendulaPreferences) -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onCalendarCreate: (String, Color, String) -> Unit,
@@ -1977,6 +1981,22 @@ private fun CalendarsSection(
                 "and you can turn it back on here anytime.",
             style = MaterialTheme.typography.bodySmall,
             color = MutedInk,
+        )
+        CalendarGroupsSection(
+            groups = preferences.calendarGroups,
+            calendars = calendars,
+            onSave = { id, name, members ->
+                onPreferencesChange(
+                    preferences.copy(
+                        calendarGroups = preferences.calendarGroups.withGroup(id, name, members),
+                    ),
+                )
+            },
+            onDelete = { id ->
+                onPreferencesChange(
+                    preferences.copy(calendarGroups = preferences.calendarGroups.withoutGroup(id)),
+                )
+            },
         )
         LocalCalendarsSection(
             calendars = localCalendars,

@@ -2251,6 +2251,21 @@ internal fun CalendulaApp(
                                     ),
                                 )
                             },
+                            calendarGroups = preferences.calendarGroups,
+                            onSetCalendarsVisible = { ids, visible ->
+                                val targetIds = ids.toSet()
+                                calendars.indices.forEach { index ->
+                                    val calendar = calendars[index]
+                                    if (calendar.id in targetIds && calendar.visible != visible) {
+                                        calendars[index] = calendar.copy(visible = visible)
+                                    }
+                                }
+                            },
+                            onManageGroups = {
+                                scope.launch { drawerState.close() }
+                                settingsInitialSection = SettingsSection.CALENDARS
+                                showSettings = true
+                            },
                         )
                     }
                 },

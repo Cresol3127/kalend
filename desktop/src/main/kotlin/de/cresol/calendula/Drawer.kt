@@ -24,15 +24,19 @@ import androidx.compose.material.icons.filled.CalendarViewDay
 import androidx.compose.material.icons.filled.CalendarViewMonth
 import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +73,9 @@ internal fun CalendarDrawer(
     onToggleCalendar: (String) -> Unit,
     hiddenMonthCalendarIds: Set<String>,
     onToggleMonthCalendar: (String) -> Unit,
+    calendarGroups: List<CalendarGroup>,
+    onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
+    onManageGroups: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val preferences = LocalCalendulaPreferences.current
@@ -119,6 +126,58 @@ internal fun CalendarDrawer(
 
             Spacer(Modifier.size(CalendulaTokens.GroupedInset))
             DrawerSectionHeader("Calendars")
+            if (calendarGroups.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Calendar groups",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onManageGroups) {
+                        Icon(Icons.Default.Edit, contentDescription = "Manage calendar groups")
+                    }
+                }
+                val hiddenIds = calendars.filterNot { it.visible }.mapTo(hashSetOf()) { it.id }
+                calendarGroups.forEach { group ->
+                    val members = group.resolve(calendars)
+                    val ids = members.map { it.id }
+                    val state =
+                        when (groupVisibility(ids, hiddenIds)) {
+                            GroupVisibility.ON -> androidx.compose.ui.state.ToggleableState.On
+                            GroupVisibility.OFF -> androidx.compose.ui.state.ToggleableState.Off
+                            GroupVisibility.MIXED -> androidx.compose.ui.state.ToggleableState.Indeterminate
+                        }
+                    DrawerNavigationRow(
+                        onClick = {
+                            if (ids.isNotEmpty()) {
+                                val visibility = groupVisibility(ids, hiddenIds)
+                                onSetCalendarsVisible(ids, visibility.nextVisible())
+                            }
+                        },
+                        shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+                        icon = { Icon(Icons.Default.Layers, contentDescription = null) },
+                        label = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    group.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Normal,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TriStateCheckbox(
+                                    state = state,
+                                    onClick = null,
+                                    enabled = ids.isNotEmpty(),
+                                )
+                            }
+                        },
+                    )
+                }
+            }
             calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                 Text(
                     owner,

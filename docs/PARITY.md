@@ -48,7 +48,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/edit/WhenCard.kt` | `desktop/.../Inspector.kt` | different | Schedule card approximated. |
 | `ui/search/SearchScreen.kt` | `desktop/.../SearchScreen.kt` | different | Search with selection; no batch delete with partial results UI. |
 | `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | Local calendars listed under "Your calendars" with create/edit/delete dialog (name, palette colour, description, delete confirmation); synced CalDAV calendars grouped separately. Custom hex colour picker, hidden views and calendar groups/copy events still missing. |
-| `ui/calendars/CalendarGroupsUi.kt` | — | missing | Calendar groups not implemented. |
+| `ui/calendars/CalendarGroupsUi.kt` | `desktop/.../CalendarGroupsUi.kt`, `CalendarGroups.kt` | different | Create, edit and delete named calendar groups in Settings; grouped by calendar owner and resolved by id or owner/name, persisted in desktop preferences. |
 | `ui/calendars/BackupScreen.kt` | `desktop/.../BackupScreen.kt` | different | ICS export/restore/auto backup exist; settings export/import missing. |
 | `ui/calendars/CopyEventsScreen.kt` | — | missing | Copy events between calendars missing. |
 | `ui/calendars/SettingsBackupSection.kt` | `desktop/.../BackupScreen.kt` | missing | Settings JSON export/import missing. |
@@ -81,7 +81,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/theme/Color.kt` | `desktop/.../CalendulaColors.kt` | different | Palette ported but drift possible; light/dark unverified visually. |
 | `ui/theme/Type.kt` | `desktop/.../TypographyTest.kt`, `DesignTokens.kt` | different | Headings/body font roles present. |
 | `ui/theme/Fonts.kt` | `desktop/.../Preferences.kt`, `CustomFonts.kt`, `DesignTokens.kt` | same | Built-in and per-role custom fonts resolved; picked font copied to app storage, validated, and stamped so re-import refreshes; missing/corrupt custom files fall back to system. |
-| `ui/common/CalendarDrawer.kt` | `desktop/.../Drawer.kt` | different | Drawer views/settings/sync; no tasks/quick-add. |
+| `ui/common/CalendarDrawer.kt` | `desktop/.../Drawer.kt` | different | Drawer views/settings/sync/calendar groups; toggle a group's calendars together with a tri-state checkbox; no tasks. |
 | `ui/common/CalendarChrome.kt` | `desktop/.../AppBar.kt` | different | Top bar approximated. |
 | `ui/common/CalendarView.kt` | `desktop/.../Main.kt` | different | View enum includes Multi-day on desktop. |
 | `ui/common/ViewSwitcherPill.kt` | `desktop/.../AppBar.kt` | different | Approximated. |
@@ -152,7 +152,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Template save/edit/delete/pin dialogs | `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt` | same | Save as template from the editor, apply templates, edit field selection, delete with confirmation, and pin up to three templates to the + menu or use recent templates. |
 | Quick add bar | `QuickAddSyntax.kt`, `QuickAdd.kt`, `QuickAddUi.kt`, `Main.kt`, `Settings.kt` | same | Portable `@date`/`@time`/range and `+calendar` syntax with suggestions, direct create, wrap-past-midnight end handling and expand-to-editor; enabled in Events settings. |
 | Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
-| Calendar groups create/edit/delete | — | missing | Missing. |
+| Calendar groups create/edit/delete | `Settings.kt`, `CalendarGroupsUi.kt` | different | Groups have a name and selected calendars; deleting a group confirms and leaves calendars/events untouched. |
 | Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
 | Copy events flow | — | missing | Missing. |
 | Settings export/import dialogs | — | missing | Missing. |
@@ -225,7 +225,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Conflict handling | `SqliteCalendarStore.kt`, `CalDavSyncEngine.kt`, `DesktopCalendarSession.kt`, `Main.kt` | different | Conflicted entries stay out of the server cache and have keep-mine/discard-mine resolution; no re-queue action from the UI beyond saving. |
 | Sync retry scheduling | `DesktopCalendarSession.kt` | different | Explicit/periodic refresh; no automatic retry backoff for failed outbox beyond next sync. |
 | Local calendars | `SqliteCalendarStore.kt`, `DesktopCalendarSession.kt`, `Settings.kt` | different | Stored in the same SQLite cache (schema v3 with `is_local`, v1/v2 migrations tested); offline event create/edit/delete, recurring edits, moves and backup/restore work without a CalDAV account or outbox. No system calendar provider. |
-| Calendar groups | — | missing | Missing. |
+| Calendar groups | `CalendarGroups.kt`, `Drawer.kt`, `Settings.kt` | different | Show all, hide all or toggle a mixed group from the drawer; member calendars stay live if their owner/name resolves. |
 | Event colours / tone (Oklch) | `core/.../domain/color/Oklch.kt`, `EventTone.kt` | same | Ported and tested. |
 | Colour palette names/custom picker | `CalendulaColors.kt` | different | Names/custom color UI partial. |
 | Event details: availability/status/visibility/color | `Inspector.kt` | different | Fields editable; guards for unsupported calendars partial. |
@@ -270,7 +270,7 @@ therefore **different** (same concept, different resource/wording) or
 | `agenda_*` | 16 | different | Agenda labels implemented. |
 | `search_*` | 17 | different | Search screen labels; batch delete partial. |
 | `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
-| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors and local calendar editor strings present; calendar groups/copy events still missing. |
+| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors, local calendar editor and calendar groups strings present in English; copy events and settings backup strings still missing. |
 | `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different | ICS import/export and contact special-dates UI strings present as hardcoded English text. |
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | different | Template UI and quick-add UI exist with hardcoded English strings; Android task provider and Quickshell tile remain Android/desktop-harness specific, and resource migration is pending. |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |

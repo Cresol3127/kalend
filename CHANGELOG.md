@@ -44,6 +44,11 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Calendar groups: create named sets of calendars in Settings with Calendars,
+  show or hide them together from the drawer with a tri-state checkbox, and edit
+  or delete groups without touching their calendars or events. Groups resolve
+  their members by calendar id or owner/name and persist in desktop
+  preferences, sharing a strict JSON codec with upcoming settings backups.
 - First-launch onboarding: a desktop wizard walks through calendars, reminders,
   automatic backups, default view and Month style, ending on a branded
   completion screen. Answers persist, Back re-asks the previous step, the local
