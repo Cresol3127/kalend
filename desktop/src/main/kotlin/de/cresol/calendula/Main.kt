@@ -1359,10 +1359,11 @@ internal fun CalendulaApp(
         }
     }
 
-    fun createLocalCalendar(
+    fun createLocalCalendarWithResult(
         name: String,
         color: Color,
         description: String,
+        onResult: (Boolean) -> Unit,
     ) {
         scope.launch {
             runCatching {
@@ -1372,10 +1373,20 @@ internal fun CalendulaApp(
                 }
             }.onSuccess { snapshot ->
                 applySnapshot(snapshot)
+                onResult(true)
             }.onFailure { failure ->
                 connectionStatus = failure.message ?: "Could not create the local calendar"
+                onResult(false)
             }
         }
+    }
+
+    fun createLocalCalendar(
+        name: String,
+        color: Color,
+        description: String,
+    ) {
+        createLocalCalendarWithResult(name, color, description) {}
     }
 
     fun updateLocalCalendar(
@@ -2032,6 +2043,32 @@ internal fun CalendulaApp(
 
     val activeAgendaRange = sessionAgendaRange ?: preferences.agendaRange
 
+    var onboardingCalendarsLatched by remember { mutableStateOf(false) }
+    val onboardingCalendarsApply = onboardingCalendarsLatched || writableCalendarIds.isEmpty()
+    val onboardingBackupApplies =
+        calendars.any { it.mutable && it.isLocal } && calendars.none { it.mutable && !it.isLocal }
+    val onboarding =
+        onboardingPlan(
+            answered = preferences.onboardingAnswers,
+            doneShown = preferences.onboardingDoneShown,
+            calendarsApplies = onboardingCalendarsApply,
+            backupApplies = onboardingBackupApplies,
+        )
+    LaunchedEffect(onboarding.current) {
+        if (onboarding.current == OnboardingStep.CALENDARS) {
+            onboardingCalendarsLatched = true
+        }
+    }
+
+    fun onboardingBack() {
+        val previous = onboarding.previous ?: return
+        if (previous != OnboardingStep.DONE) {
+            onPreferencesChange(
+                preferences.copy(onboardingAnswers = preferences.onboardingAnswers - previous),
+            )
+        }
+    }
+
     CompositionLocalProvider(
         LocalOverlayDismissStack provides overlayDismissStack,
         LocalFormatLocale provides formatLocale,
@@ -2064,7 +2101,17 @@ internal fun CalendulaApp(
 
             SideEffect {
                 previewKeyHandler.set { keyEvent ->
-                    if (keyEvent.type != KeyEventType.KeyDown) {
+                    if (onboarding.current != null) {
+                        if (keyEvent.type == KeyEventType.KeyDown &&
+                            keyEvent.key == Key.Escape &&
+                            onboarding.canGoBack
+                        ) {
+                            onboardingBack()
+                            true
+                        } else {
+                            false
+                        }
+                    } else if (keyEvent.type != KeyEventType.KeyDown) {
                         false
                     } else if (overlayDismissStack.isNotEmpty() || showAccountSettings) {
                         if (keyEvent.key == Key.Escape) {
@@ -2766,6 +2813,21 @@ internal fun CalendulaApp(
                 onDismiss = {
                     CrashReporter.dismissPrompt()
                     crashReport = null
+                },
+            )
+        }
+        if (onboarding.current != null) {
+            OnboardingScreen(
+                plan = onboarding,
+                preferences = preferences,
+                onPreferencesChange = onPreferencesChange,
+                onCreateCalendar = { name, color, description, onResult ->
+                    createLocalCalendarWithResult(name, color, description, onResult)
+                },
+                onOpenCalDavSettings = {
+                    onPreferencesChange(preferences.copy(onboardingDoneShown = true))
+                    settingsInitialSection = SettingsSection.CALENDARS
+                    showSettings = true
                 },
             )
         }

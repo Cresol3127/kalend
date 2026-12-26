@@ -436,6 +436,8 @@ internal data class CalendulaPreferences(
     val recentTemplateIds: List<String> = emptyList(),
     val templatePickerOnNewEvent: Boolean = false,
     val quickAddBar: Boolean = false,
+    val onboardingAnswers: Set<OnboardingStep> = emptySet(),
+    val onboardingDoneShown: Boolean = false,
 )
 
 internal class DesktopPreferencesStore(
@@ -702,6 +704,16 @@ internal class DesktopPreferencesStore(
                     ?.trim()
                     ?.takeIf(String::isNotEmpty),
             eventTemplates = decodeEventTemplates(preferences.get(KEY_EVENT_TEMPLATES, null)),
+            onboardingAnswers =
+                preferences
+                    .get(KEY_ONBOARDING_ANSWERS, "")
+                    .split(',')
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .mapNotNull { raw ->
+                        OnboardingStep.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+                    }.toSet(),
+            onboardingDoneShown = preferences.getBoolean(KEY_ONBOARDING_DONE_SHOWN, false),
             recentTemplateIds =
                 preferences
                     .get(KEY_RECENT_TEMPLATE_IDS, "")
@@ -866,6 +878,15 @@ internal class DesktopPreferencesStore(
             } else {
                 preferences.put(KEY_SPECIAL_DATES_LAST_STATUS, value.specialDatesLastStatus)
             }
+            if (value.onboardingAnswers.isEmpty()) {
+                preferences.remove(KEY_ONBOARDING_ANSWERS)
+            } else {
+                preferences.put(
+                    KEY_ONBOARDING_ANSWERS,
+                    value.onboardingAnswers.joinToString(",") { it.name },
+                )
+            }
+            preferences.putBoolean(KEY_ONBOARDING_DONE_SHOWN, value.onboardingDoneShown)
             val encodedTemplates = encodeEventTemplates(value.eventTemplates)
             if (encodedTemplates == null) {
                 preferences.remove(KEY_EVENT_TEMPLATES)
@@ -974,5 +995,7 @@ internal class DesktopPreferencesStore(
         const val KEY_RECENT_TEMPLATE_IDS = "recent-template-ids"
         const val KEY_TEMPLATE_PICKER_ON_NEW_EVENT = "template-picker-on-new-event"
         const val KEY_QUICK_ADD_BAR = "quick-add-bar"
+        const val KEY_ONBOARDING_ANSWERS = "onboarding-answers"
+        const val KEY_ONBOARDING_DONE_SHOWN = "onboarding-done-shown"
     }
 }

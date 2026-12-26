@@ -44,6 +44,14 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- First-launch onboarding: a desktop wizard walks through calendars, reminders,
+  automatic backups, default view and Month style, ending on a branded
+  completion screen. Answers persist, Back re-asks the previous step, the local
+  calendar editor is reused with a created confirmation, and the view/month
+  pickers show live previews while selections apply immediately. Android-only
+  permission, hidden-system-calendar, visibility and DAVx5 steps are adapted to
+  desktop (creating a local calendar, choosing a backup folder, opening CalDAV
+  settings or skipping).
 - Quick add: enable "Quick add bar" in Events settings and the + button opens
   a one-line event entry supporting `@date`, `@time`, `@14-15` ranges and
   `+calendar` names with live chips. Enter or the tick creates the event

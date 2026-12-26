@@ -67,13 +67,13 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/tasks/QuickAddBar.kt` | `desktop/.../QuickAddUi.kt` | different | One-line quick-add bar with live date/time/range and calendar chips, Enter/tick direct save and expand to editor; parser ported to core. Android task lists are provider-specific and remain desktop-absent. |
 | `ui/tasks/TaskEditScreen.kt` | — | missing | Tasks not implemented. |
 | `ui/tasks/TaskCheck.kt` | — | missing | Task check UI not implemented. |
-| `ui/onboarding/OnboardingSteps.kt` | — | missing | First-run onboarding missing. |
-| `ui/onboarding/BackupStep.kt` | — | missing | Backup onboarding step missing. |
-| `ui/onboarding/CalendarsStep.kt` | — | missing | Calendar setup step missing. |
-| `ui/onboarding/ReminderStep.kt` | — | missing | Reminder step missing. |
-| `ui/onboarding/ViewStep.kt` | — | missing | View style step missing. |
-| `ui/onboarding/VisibilityStep.kt` | — | missing | Hidden calendars step missing. |
-| `ui/onboarding/DoneStep.kt` | — | missing | Done step missing. |
+| `ui/onboarding/OnboardingSteps.kt` (`OnboardingPlan.kt`) | `desktop/.../Onboarding.kt`, `OnboardingUi.kt` | different | Portable steps CALENDARS, REMINDERS, BACKUP, VIEW, MONTH_STYLE and DONE run as a full-screen first-launch wizard with per-step progress, back navigation that re-asks the previous step, and persisted answers; Android-only permission, hidden-system-calendar and provider visibility steps are omitted. |
+| `ui/onboarding/BackupStep.kt` | `desktop/.../OnboardingUi.kt` | different | Offers automatic backups when only local writable calendars exist, chooses a folder through the desktop portal and enables the normal auto-backup setting; no Android document-tree URI. |
+| `ui/onboarding/CalendarsStep.kt` | `desktop/.../OnboardingUi.kt`, `Settings.kt` | different | Reuses the local calendar editor, shows a created-calendar confirmation, offers CalDAV settings and skip; no DAVx5 link or system provider result. |
+| `ui/onboarding/ReminderStep.kt` | `desktop/.../OnboardingUi.kt` | different | Explains reminder delivery and may turn the reminders preference on or off; no Android notification permission request. |
+| `ui/onboarding/ViewStep.kt` | `desktop/.../OnboardingUi.kt` | different | Live month preview and lightweight timeline/agenda previews over default-view rows; selecting applies immediately and Continue advances. |
+| `ui/onboarding/VisibilityStep.kt` | — | Android-only | Hidden-system-calendar prompt is Android provider specific. |
+| `ui/onboarding/DoneStep.kt` | `desktop/.../OnboardingUi.kt` | different | Closing screen with the branded desktop mark, check badge and Open my calendar action that stores completion. |
 | `ui/licences/LicencesScreen.kt` | `desktop/.../OpenSourceLicenses.kt` | same | License rows and third-party notices matched previously. |
 | `ui/reminders/ReminderAlertScreen.kt` | `desktop/.../ReminderDelivery.kt` | different | Linux notification delivery instead of full-screen activity. |
 | `ui/crash/CrashReportActivity.kt` | `desktop/.../CrashReportDialog.kt` | different | Desktop crash dialog with clipboard report. |
@@ -156,7 +156,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
 | Copy events flow | — | missing | Missing. |
 | Settings export/import dialogs | — | missing | Missing. |
-| Onboarding steps | — | missing | Missing. |
+| Onboarding steps | `Onboarding.kt`, `OnboardingUi.kt`, `Main.kt`, `Settings.kt` | different | First-launch wizard with persisted answers, conditional calendar/backup offers, back navigation, live view/month-style previews and completion; Android permission/visibility/DAVx5 steps omitted or adapted. |
 | Crash report dialog | `CrashReportDialog.kt` | same | Report/dismiss with clipboard. |
 | License detail links | `OpenSourceLicenses.kt` | same | Verified in prior parity work. |
 
@@ -236,7 +236,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Quick add parsing | `core/.../quickadd/QuickAddSyntax.kt` | same | Relative/weekday/locale short dates, times and ranges, quoted/prefix list matching, translated keyword hooks and collision handling ported from v2.27.0. |
 | Event templates | `EventTemplates.kt`, `EventTemplateUi.kt`, `Settings.kt`, `Inspector.kt`, `Main.kt` | same | Template fields and JSON persistence, capture/apply, suggested fields, all-day/timed durations, pins/recent menu ordering, editor and Settings UI. |
 | Tasks (`domain/tasks/*`) | — | missing | Android task app bridge. |
-| Onboarding | — | missing | Missing. |
+| Onboarding | `Onboarding.kt`, `OnboardingUi.kt`, `Main.kt`, `Preferences.kt` | different | Portable wizard model and UI with preference persistence, calendar creation confirmation, backup folder setup, reminders toggle, view and month-style selection, and done screen; Android-only permission/provider steps omitted. |
 | Backup settings JSON | — | missing | Missing. |
 | Event duplication/search | `Main.kt`, `SearchScreen.kt` | different | Basic search/duplicate present; desktop-only interactions allowed. |
 | Time zone catalog | `Inspector.kt` | different | Basic zone list; no search/recent. |
@@ -263,7 +263,7 @@ therefore **different** (same concept, different resource/wording) or
 | `event_attendee_*`, `event_status_*`, `event_availability_*`, `event_access_*`, `invitation_*` | 30 | different | Response/role labels and invitation card present as hardcoded English strings. |
 | `recurrence_*`, `duration_*` | 26 | different | Preset labels only. |
 | `reminder_*`, `digest_*`, `settings_digest_*`, `settings_fixed_reminder*`, `settings_allday_*` | 80 | different | Desktop reminder labels; daily digest/fixed time missing. |
-| `onboarding_*` | 47 | missing | No onboarding. |
+| `onboarding_*` | 47 | different | Wizard copy adapted for desktop with hardcoded English strings; Android permission/DAVx5 wording replaced, resource migration pending Phase 3. |
 | `permission_*` | 14 | Android-only | Android calendar permission flow. |
 | `drawer_*` | 12 | different | Drawer labels; tasks/sync access missing. |
 | `sync_*` | 13 | different | Sync status line; Android account sync requests Android-only. |

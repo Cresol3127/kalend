@@ -2137,7 +2137,7 @@ private fun LocalCalendarsSection(
 }
 
 @Composable
-private fun LocalCalendarEditorDialog(
+internal fun LocalCalendarEditorDialog(
     calendar: CalendarItem?,
     onDismiss: () -> Unit,
     onSave: (String, Color, String) -> Unit,
