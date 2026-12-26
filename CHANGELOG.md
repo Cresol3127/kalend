@@ -44,6 +44,10 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Opening `.ics` files: the desktop entry now registers iCalendar MIME types
+  and forwards `%U`. Launches with a local `.ics`/`.vcs` path or `file:` URI,
+  including through the single-instance IPC socket, parse the file and prompt
+  for a writable target calendar before importing events, skipping duplicates.
 - Custom fonts: headings and body font choices now include "Choose file…",
   which copies and validates a picked TTF/OTF/TTC font into per-role app
   storage so it keeps working if the original moves. Re-importing bumps a

@@ -39,6 +39,70 @@ class DesktopIpcTest {
     }
 
     @Test
+    fun `parseLaunchArgs accepts an ics file path or file uri as an open action`() {
+        val path = parseLaunchArgs(arrayOf("/tmp/team event.ics"))
+        assertEquals("/tmp/team event.ics", path.openIcsPath)
+        assertTrue(path.hasAction())
+        assertTrue(path.focus)
+
+        val uri = parseLaunchArgs(arrayOf("--background", "file:///tmp/My%20Event.ics"))
+        assertEquals("/tmp/My Event.ics", uri.openIcsPath)
+        assertTrue(uri.background)
+        assertFalse(uri.focus)
+
+        val vcs = parseLaunchArgs(arrayOf("--ics=/tmp/legacy.vcs"))
+        assertEquals("/tmp/legacy.vcs", vcs.openIcsPath)
+
+        val notIcs = parseLaunchArgs(arrayOf("--date", "2026-12-03"))
+        assertEquals(null, notIcs.openIcsPath)
+    }
+
+    @Test
+    fun `ics launch command round trips through single-instance ipc`() {
+        val socketPath = tempDir.resolve("ics.sock")
+        val received = AtomicReference<CalendulaLaunchCommand>()
+        val latch = CountDownLatch(1)
+        val server =
+            DesktopIpc.startServer(socketPath) { cmd ->
+                received.set(cmd)
+                latch.countDown()
+            }
+        requireNotNull(server)
+        try {
+            val expected = CalendulaLaunchCommand(openIcsPath = "/tmp/Team Meeting.ics", focus = true)
+            assertTrue(DesktopIpc.trySendToRunningInstance(expected, socketPath))
+            assertTrue(latch.await(3, TimeUnit.SECONDS))
+            assertEquals(expected, received.get())
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `desktop entry registers ics mime types and forwards file uris`() {
+        val entry =
+            generateSequence(
+                java.nio.file.Path
+                    .of("")
+                    .toAbsolutePath(),
+            ) { it.parent }
+                .map { dir -> dir.resolve("desktop/calendula-desktop.desktop") }
+                .filter {
+                    java.nio.file.Files
+                        .isRegularFile(it)
+                }.firstOrNull()
+                ?: error("desktop/calendula-desktop.desktop not found")
+        val content =
+            java.nio.file.Files
+                .readString(entry)
+        assertTrue(content.lineSequence().any { it.startsWith("Exec=") && it.contains("%U") }, content)
+        val mime = content.lineSequence().first { it.startsWith("MimeType=") }
+        assertTrue(mime.contains("text/calendar"), mime)
+        assertTrue(mime.contains("text/x-vcalendar"), mime)
+        assertTrue(mime.contains("application/ics"), mime)
+    }
+
+    @Test
     fun `window size helpers support fractional compose scale cleanly`() {
         assertEquals(1.6f, parseRequestedUiScale(" 1.6 "))
         assertEquals(null, parseRequestedUiScale("abc"))

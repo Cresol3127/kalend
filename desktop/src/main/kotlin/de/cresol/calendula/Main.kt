@@ -1163,6 +1163,9 @@ internal fun CalendulaApp(
         mutableStateOf(cachedSnapshot?.writableCalendarIds.orEmpty())
     }
     var pendingEventUid by remember { mutableStateOf<String?>(null) }
+    var pendingIcsImport by remember { mutableStateOf<ParsedIcsImport?>(null) }
+    var icsImportTargetId by remember { mutableStateOf<String?>(null) }
+    var icsImportBusy by remember { mutableStateOf(false) }
     var accountSyncNonce by remember { mutableStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
     var connectionStatus by remember {
@@ -1700,6 +1703,37 @@ internal fun CalendulaApp(
         return result
     }
 
+    fun openIcsFile(rawPath: String) {
+        scope.launch {
+            val loaded =
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val path = Path.of(rawPath)
+                        if (!Files.isRegularFile(path)) error("Couldn't open that .ics file.")
+                        ParsedIcsImport(
+                            fileName = path.fileName?.toString()?.takeIf(String::isNotBlank) ?: "calendar.ics",
+                            events = CalendarBackup.parseBackupFile(path),
+                        )
+                    }
+                }
+            loaded
+                .onSuccess { parsed ->
+                    if (parsed.events.isEmpty()) {
+                        connectionStatus = "No events found in this file."
+                    } else {
+                        pendingIcsImport = parsed
+                        val writable = calendars.filter { it.mutable }
+                        icsImportTargetId =
+                            preferences.defaultCalendarId?.takeIf { id -> writable.any { it.id == id } }
+                                ?: writable.firstOrNull()?.id
+                        if (writable.isEmpty()) syncNow()
+                    }
+                }.onFailure { failure ->
+                    connectionStatus = failure.message?.take(120) ?: "Couldn't read this file."
+                }
+        }
+    }
+
     fun createEventDraft(
         date: LocalDate = selectedDate,
         startTime: LocalTime? = null,
@@ -1919,6 +1953,7 @@ internal fun CalendulaApp(
             showAgendaRangePicker = false
         }
         when {
+            command.openIcsPath != null -> openIcsFile(command.openIcsPath)
             command.newEvent -> createEventDraft(date = targetDate)
             command.eventUid != null -> {
                 val uid = command.eventUid
@@ -2489,6 +2524,41 @@ internal fun CalendulaApp(
                     commitReschedule(pending, chosen)
                 },
                 onDismiss = { pendingRecurringReschedule = null },
+            )
+        }
+        val icsWritableIds = calendars.filter { it.mutable }.map { it.id }
+        LaunchedEffect(pendingIcsImport, icsWritableIds) {
+            if (pendingIcsImport != null) {
+                if (icsImportTargetId == null || icsImportTargetId !in icsWritableIds) {
+                    icsImportTargetId =
+                        preferences.defaultCalendarId?.takeIf { it in icsWritableIds }
+                            ?: icsWritableIds.firstOrNull()
+                }
+            }
+        }
+        pendingIcsImport?.let { pending ->
+            RegisterOverlayDismiss(true) { if (!icsImportBusy) pendingIcsImport = null }
+            IcsImportTargetDialog(
+                title = "Import .ics file",
+                pending = pending,
+                writableCalendars = calendars.filter { it.mutable },
+                selectedTargetId = icsImportTargetId,
+                busy = icsImportBusy,
+                onSelectTarget = { icsImportTargetId = it },
+                onDismiss = { if (!icsImportBusy) pendingIcsImport = null },
+                onConfirm = {
+                    val targetId = icsImportTargetId ?: return@IcsImportTargetDialog
+                    if (icsImportBusy) return@IcsImportTargetDialog
+                    scope.launch {
+                        icsImportBusy = true
+                        val result = runCatching { importCalendarBackup(pending.events, targetId) }
+                        icsImportBusy = false
+                        pendingIcsImport = null
+                        result
+                            .onSuccess { connectionStatus = backupRestoreSummary(it) }
+                            .onFailure { connectionStatus = it.message?.take(120) ?: "Couldn't import this file." }
+                    }
+                },
             )
         }
         blockedRescheduleMessage?.let { message ->

@@ -218,7 +218,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Resize/move occurrence scopes | `TimelineDrag.kt` | missing | Recurring drag blocked. |
 | ICS import/export | `CalendarBackup.kt`, `core/.../IcalendarCodec.kt` | different | Preserves unknown data on updates; upstream parser handles more warnings/dedup. |
 | ICS writer model | `IcalendarCodec.kt` | different | Uses biweekly codec; preserves unmodelled props on update; backup/import restoration supported. |
-| Open `.ics` files via MIME | — | missing | No `MimeType=text/calendar` in desktop file/handler. |
+| Open `.ics` files via MIME | `desktop/calendula-desktop.desktop`, `DesktopIpc.kt`, `Main.kt`, `BackupScreen.kt` | same | Desktop entry registers `text/calendar`, `text/x-vcalendar` and `application/ics` and forwards `%U`; `.ics`/`.vcs` paths or `file:` URIs open an import dialog targeting a writable calendar via the same deduplicating restore path. |
 | Calendar provider sync | `core/.../CalDavClient.kt` | different | CalDAV replaces Android provider; discovery/REPORT/PUT/DELETE/ETag. |
 | Incremental sync | `CalDavClient.kt`, `DesktopCalendarSession.kt`, `SqliteCalendarStore.kt` | different | Refresh uses an ETag-only listing plus calendar-multiget for changed resources and prunes removed ones; no persistent sync-token support. |
 | Corrupt event isolation | `SqliteCalendarStore.kt` | different | Undecodable resources are skipped during a snapshot refresh, retaining any cached copy, while valid resources still apply. |

@@ -56,7 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.file.Path
 
-private data class ParsedRestore(
+internal data class ParsedIcsImport(
     val fileName: String,
     val events: List<CalendarEvent>,
 )
@@ -79,7 +79,7 @@ internal fun BackupScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
     var showIntervalDialog by remember { mutableStateOf(false) }
-    var pendingRestore by remember { mutableStateOf<ParsedRestore?>(null) }
+    var pendingRestore by remember { mutableStateOf<ParsedIcsImport?>(null) }
     var selectedTargetId by remember { mutableStateOf<String?>(null) }
     val nowMillis by
         produceState(initialValue = System.currentTimeMillis()) {
@@ -156,7 +156,7 @@ internal fun BackupScreen(
                                                     title = "Restore backup (.ics)",
                                                     initialDirectory = Path.of(System.getProperty("user.home")),
                                                 ) ?: return@withContext null
-                                            ParsedRestore(
+                                            ParsedIcsImport(
                                                 fileName = path.fileName?.toString() ?: "backup.ics",
                                                 events = CalendarBackup.parseBackupFile(path),
                                             )
@@ -292,7 +292,8 @@ internal fun BackupScreen(
     }
 
     pendingRestore?.let { pending ->
-        RestoreTargetDialog(
+        IcsImportTargetDialog(
+            title = "Restore from .ics file",
             pending = pending,
             writableCalendars = writableCalendars,
             selectedTargetId = selectedTargetId,
@@ -300,8 +301,8 @@ internal fun BackupScreen(
             onSelectTarget = { selectedTargetId = it },
             onDismiss = { if (!busy) pendingRestore = null },
             onConfirm = {
-                val targetId = selectedTargetId ?: return@RestoreTargetDialog
-                if (busy) return@RestoreTargetDialog
+                val targetId = selectedTargetId ?: return@IcsImportTargetDialog
+                if (busy) return@IcsImportTargetDialog
                 scope.launch {
                     busy = true
                     val result = runCatching { onImportBackup(pending.events, targetId) }
@@ -390,8 +391,9 @@ private fun BackupRow(
 }
 
 @Composable
-private fun RestoreTargetDialog(
-    pending: ParsedRestore,
+internal fun IcsImportTargetDialog(
+    title: String,
+    pending: ParsedIcsImport,
     writableCalendars: List<CalendarItem>,
     selectedTargetId: String?,
     busy: Boolean,
@@ -401,7 +403,7 @@ private fun RestoreTargetDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Restore from .ics file") },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -410,6 +412,13 @@ private fun RestoreTargetDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedInk,
                 )
+                if (writableCalendars.isEmpty()) {
+                    Text(
+                        "No writable calendar can receive the imported events.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 writableCalendars.forEach { calendar ->
                     val selected = calendar.id == selectedTargetId
                     Row(

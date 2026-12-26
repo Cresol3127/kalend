@@ -6,6 +6,7 @@ import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.StandardProtocolFamily
+import java.net.URI
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.Channels
 import java.nio.channels.ServerSocketChannel
@@ -21,18 +22,20 @@ internal data class CalendulaLaunchCommand(
     val date: LocalDate? = null,
     val newEvent: Boolean = false,
     val eventUid: String? = null,
+    val openIcsPath: String? = null,
     val sync: Boolean = false,
     val focus: Boolean = true,
     val background: Boolean = false,
     val quit: Boolean = false,
 ) {
-    fun hasAction(): Boolean = date != null || newEvent || eventUid != null || sync
+    fun hasAction(): Boolean = date != null || newEvent || eventUid != null || openIcsPath != null || sync
 }
 
 internal fun parseLaunchArgs(args: Array<String>): CalendulaLaunchCommand {
     var date: LocalDate? = null
     var newEvent = false
     var eventUid: String? = null
+    var openIcsPath: String? = null
     var sync = false
     var background = false
     var quit = false
@@ -59,6 +62,18 @@ internal fun parseLaunchArgs(args: Array<String>): CalendulaLaunchCommand {
             token.startsWith("--uid=") -> {
                 eventUid = token.substringAfter('=').trim().ifBlank { null } ?: eventUid
             }
+            (token == "--ics" || token == "--open-ics") && i + 1 < args.size -> {
+                openIcsPath = normalizeIcsOpenPath(args[++i]) ?: openIcsPath
+            }
+            token.startsWith("--ics=") -> {
+                openIcsPath = normalizeIcsOpenPath(token.substringAfter('=')) ?: openIcsPath
+            }
+            token.startsWith("--open-ics=") -> {
+                openIcsPath = normalizeIcsOpenPath(token.substringAfter('=')) ?: openIcsPath
+            }
+            !token.startsWith("-") -> {
+                openIcsPath = normalizeIcsOpenPath(token) ?: openIcsPath
+            }
         }
         i++
     }
@@ -66,11 +81,37 @@ internal fun parseLaunchArgs(args: Array<String>): CalendulaLaunchCommand {
         date = date,
         newEvent = newEvent,
         eventUid = eventUid,
+        openIcsPath = openIcsPath,
         sync = sync,
         focus = !background && !quit,
         background = background,
         quit = quit,
     )
+}
+
+/**
+ * Resolve a desktop-launch argument into a local `.ics`/`.vcs` path. File
+ * manager launches pass a `file://` URI from `Exec=... %U`; CLI launches may
+ * pass a plain path. Non-calendar positional arguments are ignored.
+ */
+internal fun normalizeIcsOpenPath(raw: String): String? {
+    val trimmed = raw.trim().trim('"')
+    if (trimmed.isEmpty()) return null
+    val candidate =
+        when {
+            trimmed.startsWith("file:", ignoreCase = true) ->
+                runCatching {
+                    Path
+                        .of(URI(trimmed))
+                        .toAbsolutePath()
+                        .normalize()
+                        .toString()
+                }.getOrNull()
+                    ?: return null
+            trimmed.contains("://") -> return null
+            else -> trimmed
+        }
+    return candidate.takeIf { it.endsWith(".ics", ignoreCase = true) || it.endsWith(".vcs", ignoreCase = true) }
 }
 
 internal fun stripNixLdLibraryPath(ldLibraryPath: String?): String? =
@@ -107,6 +148,10 @@ internal object DesktopIpc {
                 val clean = uid.replace('\n', ' ').replace('\r', ' ').trim()
                 if (clean.isNotEmpty()) append("event=").append(clean).append('\n')
             }
+            command.openIcsPath?.let { rawPath ->
+                val clean = rawPath.replace('\n', ' ').replace('\r', ' ').trim()
+                if (clean.isNotEmpty()) append("ics=").append(clean).append('\n')
+            }
             if (command.sync) append("sync=true\n")
             if (command.focus) append("focus=true\n")
             if (command.background) append("background=true\n")
@@ -118,6 +163,7 @@ internal object DesktopIpc {
         var date: LocalDate? = null
         var newEvent = false
         var eventUid: String? = null
+        var openIcsPath: String? = null
         var sync = false
         var focus = false
         var background = false
@@ -129,6 +175,7 @@ internal object DesktopIpc {
                 "date" -> date = runCatching { LocalDate.parse(value.trim()) }.getOrNull()
                 "new" -> newEvent = value == "true"
                 "event" -> eventUid = value.trim().ifBlank { null }
+                "ics" -> openIcsPath = value.trim().ifBlank { null }
                 "sync" -> sync = value == "true"
                 "focus" -> focus = value == "true"
                 "background" -> background = value == "true"
@@ -139,6 +186,7 @@ internal object DesktopIpc {
             date = date,
             newEvent = newEvent,
             eventUid = eventUid,
+            openIcsPath = openIcsPath,
             sync = sync,
             focus = focus,
             background = background,
