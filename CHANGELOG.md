@@ -44,6 +44,7 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Added
 
+- Copy events: the Backup & restore screen now offers copying events from one calendar into another. You can read from synced/read-only calendars into any writable target, recurrence sets stay together as one group, existing target events and cancelled series or occurrences are skipped, and the screen shows progress with cancel, retry and copy-more states.
 - Calendar groups: create named sets of calendars in Settings with Calendars,
   show or hide them together from the drawer with a tri-state checkbox, and edit
   or delete groups without touching their calendars or events. Groups resolve

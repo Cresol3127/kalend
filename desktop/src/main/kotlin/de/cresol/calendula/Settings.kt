@@ -184,6 +184,7 @@ internal fun SettingsScreen(
     writableCalendarId: String?,
     onExportBackup: suspend () -> String?,
     onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
+    onCopyEvents: suspend (String, String, (Int, Int) -> Unit) -> CalendarCopyResult,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: SettingsSection? = null,
@@ -223,12 +224,14 @@ internal fun SettingsScreen(
 
     if (showBackup) {
         BackupScreen(
+            allCalendars = calendars,
             writableCalendars = calendars.filter { it.mutable },
             defaultTargetCalendarId = writableCalendarId,
             preferences = preferences,
             onPreferencesChange = onPreferencesChange,
             onExportBackup = onExportBackup,
             onImportBackup = onImportBackup,
+            onCopyEvents = onCopyEvents,
             onBack = { showBackup = false },
             modifier = modifier,
         )

@@ -1697,6 +1697,35 @@ internal fun CalendulaApp(
         }
     }
 
+    suspend fun copyCalendarEvents(
+        sourceCalendarId: String,
+        targetCalendarId: String,
+        onProgress: (Int, Int) -> Unit,
+    ): CalendarCopyResult {
+        val (result, updatedSnapshot) =
+            withContext(Dispatchers.IO) {
+                val snapshot = session.cachedSnapshot()
+                val copied =
+                    runCalendarCopy(
+                        events = snapshot.events,
+                        sourceCalendarId = sourceCalendarId,
+                        targetCalendarId = targetCalendarId,
+                        existing = snapshot.events,
+                        onProgress = { done, total ->
+                            scope.launch(Dispatchers.Main.immediate) { onProgress(done, total) }
+                        },
+                    ) { events ->
+                        session.createEventGroup(events)
+                    }
+                copied to session.cachedSnapshot()
+            }
+        if (result.imported > 0) {
+            applySnapshot(updatedSnapshot)
+            syncAfterMutation()
+        }
+        return result
+    }
+
     suspend fun importCalendarBackup(
         incoming: List<CalendarEvent>,
         targetCalendarId: String,
@@ -2421,6 +2450,9 @@ internal fun CalendulaApp(
                                 onExportBackup = { exportCalendarsBackup() },
                                 onImportBackup = { events, targetCalendarId ->
                                     importCalendarBackup(events, targetCalendarId)
+                                },
+                                onCopyEvents = { sourceId, targetId, onProgress ->
+                                    copyCalendarEvents(sourceId, targetId, onProgress)
                                 },
                                 onClose = {
                                     showSettings = false

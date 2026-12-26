@@ -47,10 +47,10 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | `ui/edit/EventEditScreen.kt` | `desktop/.../Inspector.kt` | different | Editor is full-screen; scoped recurring save and conflict dialogs present; dedicated deleted-gone dialog missing. |
 | `ui/edit/WhenCard.kt` | `desktop/.../Inspector.kt` | different | Schedule card approximated. |
 | `ui/search/SearchScreen.kt` | `desktop/.../SearchScreen.kt` | different | Search with selection; no batch delete with partial results UI. |
-| `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | Local calendars listed under "Your calendars" with create/edit/delete dialog (name, palette colour, description, delete confirmation); synced CalDAV calendars grouped separately. Custom hex colour picker, hidden views and calendar groups/copy events still missing. |
+| `ui/calendars/CalendarsScreen.kt` | `desktop/.../Settings.kt` | different | Local calendars listed under "Your calendars" with create/edit/delete dialog (name, palette colour, description, delete confirmation); synced CalDAV calendars grouped separately. Calendar groups are editable here; custom hex colour picker and hidden views remain partial. |
 | `ui/calendars/CalendarGroupsUi.kt` | `desktop/.../CalendarGroupsUi.kt`, `CalendarGroups.kt` | different | Create, edit and delete named calendar groups in Settings; grouped by calendar owner and resolved by id or owner/name, persisted in desktop preferences. |
-| `ui/calendars/BackupScreen.kt` | `desktop/.../BackupScreen.kt` | different | ICS export/restore/auto backup exist; settings export/import missing. |
-| `ui/calendars/CopyEventsScreen.kt` | — | missing | Copy events between calendars missing. |
+| `ui/calendars/BackupScreen.kt` | `desktop/.../BackupScreen.kt` | different | ICS export/restore, automatic backup and copy events between calendars exist; settings JSON export/import missing. |
+| `ui/calendars/CopyEventsScreen.kt` | `desktop/.../CopyEventsUi.kt`, `CalendarCopy.kt` | different | Pick source and writable target, copy recurrence sets as groups, skip duplicate UIDs and cancelled series/occurrences, show progress, cancel/retry and copy-more states; the run is scoped to the open screen rather than a ViewModel. |
 | `ui/calendars/SettingsBackupSection.kt` | `desktop/.../BackupScreen.kt` | missing | Settings JSON export/import missing. |
 | `ui/imports/ImportScreen.kt` | `desktop/.../BackupScreen.kt` | different | Import/restore exists; dedup summary and warnings partial. |
 | `ui/settings/SettingsScreen.kt` | `desktop/.../Settings.kt` | different | Two-pane hub covers Appearance, Views, Event form, Notifications, Calendars, Language, Licenses. |
@@ -154,7 +154,7 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 | Calendar create/edit/delete (local) | `Settings.kt`, `DesktopCalendarSession.kt` | different | Create, rename, recolour and delete local calendars offline from the Calendars settings section; dialog instead of Android's full-screen editor, no arbitrary hex colour input. |
 | Calendar groups create/edit/delete | `Settings.kt`, `CalendarGroupsUi.kt` | different | Groups have a name and selected calendars; deleting a group confirms and leaves calendars/events untouched. |
 | Calendar colour custom picker | `Inspector.kt`, `Settings.kt` | different | Calendar palette swatches now editable for local calendars; event custom colour and arbitrary calendar hex picker partial. |
-| Copy events flow | — | missing | Missing. |
+| Copy events flow | `CopyEventsUi.kt`, `CalendarCopy.kt`, `Main.kt`, `BackupScreen.kt` | different | Read-only synced calendars can be sources; writable targets exclude the source; existing target UIDs and cancelled events are skipped; progress, cancel and summary states present. Desktop has no attendee self identity, so invitations declined by the user cannot be filtered separately from other guest responses. |
 | Settings export/import dialogs | — | missing | Missing. |
 | Onboarding steps | `Onboarding.kt`, `OnboardingUi.kt`, `Main.kt`, `Settings.kt` | different | First-launch wizard with persisted answers, conditional calendar/backup offers, back navigation, live view/month-style previews and completion; Android permission/visibility/DAVx5 steps omitted or adapted. |
 | Crash report dialog | `CrashReportDialog.kt` | same | Report/dismiss with clipboard. |
@@ -270,7 +270,7 @@ therefore **different** (same concept, different resource/wording) or
 | `agenda_*` | 16 | different | Agenda labels implemented. |
 | `search_*` | 17 | different | Search screen labels; batch delete partial. |
 | `settings_*` | ~230 | different/missing | Settings labels: implemented sections hardcoded, missing features above have no strings. |
-| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors, local calendar editor and calendar groups strings present in English; copy events and settings backup strings still missing. |
+| `calendars_*`, `calendar_*`, `calendar_groups_*`, `filter_*`, `view_*`, `color_*` | ~140 | different/missing | Calendars/colors, local calendar editor, calendar groups and copy-events strings present in English; settings backup strings still missing. |
 | `import_*`, `backup_*`, `special_dates_*`, `settings_special_dates_*` | 64 | different | ICS import/export and contact special-dates UI strings present as hardcoded English text. |
 | `templates_*`, `quick_add_*`, `event_quick_add_*`, `fab_menu_*`, `task_*`, `qs_tile`, `settings_task*`, `settings_template*` | ~105 | different | Template UI and quick-add UI exist with hardcoded English strings; Android task provider and Quickshell tile remain Android/desktop-harness specific, and resource migration is pending. |
 | `widget_*`, `settings_widget*` | ~130 | Android-only | Widgets skipped. |

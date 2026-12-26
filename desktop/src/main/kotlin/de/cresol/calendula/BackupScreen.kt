@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -66,12 +67,14 @@ private val intervalUnitLabels = listOf("Minutes", "Hours", "Days", "Weeks")
 
 @Composable
 internal fun BackupScreen(
+    allCalendars: List<CalendarItem>,
     writableCalendars: List<CalendarItem>,
     defaultTargetCalendarId: String?,
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     onExportBackup: suspend () -> String?,
     onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
+    onCopyEvents: suspend (String, String, (Int, Int) -> Unit) -> CalendarCopyResult,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -81,6 +84,7 @@ internal fun BackupScreen(
     var showIntervalDialog by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<ParsedIcsImport?>(null) }
     var selectedTargetId by remember { mutableStateOf<String?>(null) }
+    var showCopyEvents by remember { mutableStateOf(false) }
     val nowMillis by
         produceState(initialValue = System.currentTimeMillis()) {
             while (true) {
@@ -91,6 +95,16 @@ internal fun BackupScreen(
 
     fun notify(text: String) {
         scope.launch { snackbarHostState.showSnackbar(text) }
+    }
+
+    if (showCopyEvents) {
+        CopyEventsScreen(
+            calendars = allCalendars,
+            onCopyEvents = onCopyEvents,
+            onBack = { showCopyEvents = false },
+            modifier = modifier,
+        )
+        return
     }
 
     RegisterOverlayDismiss(
@@ -113,11 +127,13 @@ internal fun BackupScreen(
                 Spacer(Modifier.height(20.dp))
 
                 val autoEnabled = preferences.autoBackupEnabled
-                val totalRows = if (autoEnabled) 5 else 3
+                val canCopy = copySources(allCalendars).isNotEmpty()
+                val totalRows = 3 + (if (canCopy) 1 else 0) + (if (autoEnabled) 2 else 0)
+                var nextRow = 0
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     BackupRow(
                         title = "Export as .ics file",
-                        shape = groupedRowShape(0, totalRows),
+                        shape = groupedRowShape(nextRow++, totalRows),
                         enabled = !busy,
                         leading = { BackupIcon(Icons.Default.FileDownload) },
                         onClick = {
@@ -137,7 +153,7 @@ internal fun BackupScreen(
                     BackupRow(
                         title = "Restore from .ics file",
                         subtitle = "Import events from a backup or another calendar app.",
-                        shape = groupedRowShape(1, totalRows),
+                        shape = groupedRowShape(nextRow++, totalRows),
                         enabled = !busy,
                         leading = { BackupIcon(Icons.Default.FileUpload) },
                         onClick = {
@@ -187,10 +203,22 @@ internal fun BackupScreen(
                             }
                         },
                     )
+                    if (canCopy) {
+                        BackupRow(
+                            title = "Copy events",
+                            subtitle = "Copy events from one calendar into another",
+                            shape = groupedRowShape(nextRow++, totalRows),
+                            enabled = !busy,
+                            leading = { BackupIcon(Icons.Default.ContentCopy) },
+                            onClick = {
+                                if (!busy && pendingRestore == null) showCopyEvents = true
+                            },
+                        )
+                    }
                     BackupRow(
                         title = "Automatic backup",
                         subtitle = "Periodically export your synced calendars to a folder as an .ics file.",
-                        shape = groupedRowShape(2, totalRows),
+                        shape = groupedRowShape(nextRow++, totalRows),
                         enabled = !busy,
                         leading = { BackupIcon(Icons.Default.Schedule) },
                         trailing = {
@@ -213,7 +241,7 @@ internal fun BackupScreen(
                         BackupRow(
                             title = "Backup folder",
                             subtitle = folder ?: "Choose a folder",
-                            shape = groupedRowShape(3, totalRows),
+                            shape = groupedRowShape(nextRow++, totalRows),
                             enabled = !busy,
                             onClick = {
                                 if (busy || pendingRestore != null || showIntervalDialog) return@BackupRow
@@ -252,7 +280,7 @@ internal fun BackupScreen(
                         BackupRow(
                             title = "Interval",
                             subtitle = backupIntervalLabel(preferences.autoBackupIntervalMinutes),
-                            shape = groupedRowShape(4, totalRows),
+                            shape = groupedRowShape(nextRow++, totalRows),
                             enabled = !busy,
                             onClick = { if (!busy) showIntervalDialog = true },
                         )
