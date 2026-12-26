@@ -1,5 +1,11 @@
 # Visual checks against Calendula 2.23.0
 
+For the desktop two-pane Settings check, capture Settings → Views at
+1200 × 850 (1×) with both lists at the top, then scroll each to the end
+and capture again. From the repository root run
+`python3 scripts/parity/check_settings_scrollbars.py "$top" "$bottom"`
+with the two paths. The check uses ImageMagick and reads only the captures.
+
 Run from the repository root. Everything except Gradle build output goes under
 `/tmp/opencode/parity` (including the ledger of Android fixture IDs). Use one
 desktop session at a time. Never run these UI recipes on a personal calendar

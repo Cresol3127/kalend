@@ -162,6 +162,10 @@ Baseline `./gradlew clean check` at the start of parity work: **passed**
 
 ## Settings
 
+At 840 dp and wider, the category list and detail pane scroll independently.
+Each scrollbar is centered at 92% of the pane height. The single-column
+layout keeps its original scroll track.
+
 | Upstream setting (`SettingsUiState.kt` / `strings.xml`) | Desktop (`Preferences.kt` / `Settings.kt`) | Status | Notes |
 | --- | --- | --- | --- |
 | Theme (System/Light/Dark/Black) | `Settings.kt`, `Theme.kt` | different | Desktop also has GTK system option; no pure-black AMOLED theme. |

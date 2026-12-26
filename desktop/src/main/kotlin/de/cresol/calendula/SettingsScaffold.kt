@@ -3,6 +3,7 @@ package de.cresol.calendula
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun BoxScope.WideSettingsScrollbar(state: ScrollState) {
+    CalendulaVerticalScrollbar(
+        adapter = rememberScrollbarAdapter(state),
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(0.92f).padding(end = 2.dp),
+    )
+}
 
 @Composable
 internal fun SettingsBackArrowRow(

@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -413,14 +412,7 @@ private fun WideSettingsLayout(
                         onOpenBackup = onOpenBackup,
                     )
                 }
-                CalendulaVerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(railScrollState),
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
-                )
+                WideSettingsScrollbar(railScrollState)
             }
 
             Box(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxHeight()) {
@@ -468,14 +460,7 @@ private fun WideSettingsLayout(
                         }
                     }
                 }
-                CalendulaVerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(detailScrollState),
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(end = 2.dp, top = 4.dp, bottom = 4.dp),
-                )
+                WideSettingsScrollbar(detailScrollState)
             }
         }
     }

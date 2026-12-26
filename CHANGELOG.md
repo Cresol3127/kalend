@@ -7,6 +7,9 @@ release process, so every entry lives under `[Unreleased]`.
 
 ### Fixed
 
+- In wide Settings windows, both scrollbars now leave a little space at the
+  top and bottom. The full list remains reachable in each pane.
+
 - Setup and the Month style picker show previews beside their choices on
   wider windows. The previews now use the calendar views with example events,
   including Split's right-hand day panel on wide screens.
