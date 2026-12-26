@@ -1,7 +1,7 @@
 # Redesign decision: Android-parity Material 3 Expressive
 
-Visual and interaction reference: Calendula for Android 2.23.0 running in
-Waydroid. `upstream/calendula` is pinned to the matching v2.23.0 source.
+The original visual reference was Calendula for Android 2.23.0 in Waydroid.
+The [current source comparison](PARITY.md) uses `upstream/calendula` at v2.27.0.
 
 ## Decision
 

@@ -1,13 +1,34 @@
 # Contributing
 
-Thanks for taking a look. Bug reports and small, focused pull requests are
-welcome. This is a solo-maintained project, so please be patient with reviews.
+## Report a problem
 
-## Ground rules
+Tell us what you did, what you expected and what happened. Include the Git
+commit, Linux distribution and desktop, and whether you used a local or CalDAV
+calendar. For layout problems, include window size and display scaling.
+Use made-up events and remove account details. [Report security issues privately](SECURITY.md).
 
-- Keep changes focused, and use conventional commit messages.
-- Run `./gradlew check` before opening a pull request or committing.
-- Add or update tests for core behavior and regressions.
+## Make a change
+
+Use a focused branch and conventional commits. The [architecture](docs/DESIGN.md)
+explains where code lives. For interface changes, check the
+[Android comparison](docs/PARITY.md) first. The reference source is optional:
+
+```sh
+git submodule update --init --recursive upstream/calendula
+```
+
+Add a failing test for the behavior, make the change, then run:
+
+```sh
+./gradlew ktlintFormat check
+```
+
+[GitHub Actions](.github/workflows/check.yml) also runs `check` on pushes and
+pull requests. Update [the changelog](CHANGELOG.md) for user-visible changes.
+Please discuss new workflows, version tags and release notes first.
+
+## Test safely
+
 - For every UI change, run the GUI parity harness in a private high-numbered
   Xvfb display (see [`scripts/parity/README.md`](scripts/parity/README.md)),
   look at a screenshot yourself, and keep the screenshot path in the commit
@@ -15,11 +36,21 @@ welcome. This is a solo-maintained project, so please be patient with reviews.
   `/tmp/opencode/parity/`.
 - Never use real Radicale collections as test fixtures. Use only the explicitly
   provisioned `calendula-test` collection.
-- Update `CHANGELOG.md` for user-visible changes.
+- The default suite uses mock HTTP. Leave `CALDAV_LIVE_URL`, `CALDAV_LIVE_USER`
+  and `CALDAV_LIVE_PASSWORD` unset unless running the opt-in integration test.
 
-## Branches and review
+<details>
+<summary>Run the optional CalDAV round trip</summary>
 
-Work on a focused branch and keep commits small. There is no CI or tagged
-release process right now, so everything is checked locally and merged by hand.
-Please don't add workflows, version tags, or release notes unless that has been
-discussed first.
+Read [sync safety](docs/SYNC.md) first. Use a disposable, authenticated
+loopback server and verify that the exact collection path in
+[the test](core/src/test/kotlin/de/cresol/calendula/core/caldav/CalDavLiveIntegrationTest.kt)
+is empty. The test creates, updates and deletes an event, including a
+stale-ETag check. Supply credentials through the environment.
+
+```sh
+CALDAV_LIVE_URL=http://127.0.0.1:5233 \
+  ./gradlew :core:test --tests '*CalDavLiveIntegrationTest*' --rerun-tasks
+```
+
+</details>

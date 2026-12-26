@@ -25,7 +25,7 @@ The current interaction model is described in [REDESIGN.md](REDESIGN.md).
 - `core/`: platform-independent event domain, SQLite calendar/resource cache,
   durable outbox, CalDAV protocol, and iCalendar parsing/serialization.
 - `upstream/calendula/`: read-only behavioral and attribution reference at
-  upstream tag `v2.23.0`, matching the analyzed APK version.
+  upstream tag `v2.27.0`. See the [parity inventory](PARITY.md).
 
 The UI should depend on core interfaces rather than issuing HTTP or SQL
 operations directly. Sync and storage must remain independently testable.

@@ -1,0 +1,27 @@
+name: Bug report
+description: Something went wrong in Calendula Desktop.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional events. Remove account names, addresses, server URLs and credentials from text and screenshots. Report security issues privately to the maintainer.
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Create a local calendar with two overlapping events.
+        2. Open Week view and …
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Setup
+      description: Linux distribution, desktop, Calendula commit or version, and local or CalDAV calendar. For layout issues, add window size and scaling.

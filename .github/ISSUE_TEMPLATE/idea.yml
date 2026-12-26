@@ -1,0 +1,15 @@
+name: Feature idea
+description: Suggest a change to the Linux app.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What would you like to do?
+      description: A short example with fictional events helps. Leave out personal information.
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: How do you handle it today?
+      description: If Calendula for Android already does this, mention the screen or setting.
