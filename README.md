@@ -15,13 +15,6 @@
   <a href="docs/README.md">Guides</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
-<p align="center">
-  <strong><a href="#try-it">Try it</a></strong> &nbsp; · &nbsp;
-  <a href="GALLERY.md">UI Gallery</a> &nbsp; · &nbsp;
-  <a href="https://github.com/Cresol3127/kalend/releases">Releases</a> &nbsp; · &nbsp;
-  <a href="docs/README.md">Guides</a> &nbsp; · &nbsp;
-  <a href="CHANGELOG.md">Changelog</a>
-</p>
 
 - **Responsive Split Month:** Pick a date to open the day’s agenda beside the grid, or underneath on narrow windows.
 - **Local or CalDAV, offline-first:** Keep calendars on this computer without an account, or sync via CalDAV with queued edits and conflict prompts.
