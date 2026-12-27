@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Favorite
@@ -142,6 +143,12 @@ internal enum class SettingsSection(
         icon = Icons.Default.Notifications,
         accent = ChipAccent.Primary,
     ),
+    ACCOUNTS(
+        title = "Accounts",
+        subtitle = "CalDAV sync and background interval",
+        icon = Icons.Default.CloudSync,
+        accent = ChipAccent.Primary,
+    ),
     CALENDARS(
         title = "Calendars",
         subtitle = "Manage synced calendars and visibility",
@@ -156,7 +163,7 @@ internal enum class SettingsSection(
     ),
     OPEN_SOURCE_LICENSES(
         title = "Open source licenses",
-        subtitle = "The projects Calendula Desktop is built on",
+        subtitle = "The projects Kalend is built on",
         icon = Icons.Default.Code,
         accent = ChipAccent.Tertiary,
     ),
@@ -180,6 +187,9 @@ internal fun SettingsScreen(
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
+    onServerCalendarCreate: (suspend (String, Color, String) -> Unit)? = null,
+    onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)? = null,
+    onServerCalendarDelete: (suspend (String) -> Unit)? = null,
     writableCalendarId: String?,
     onExportBackup: suspend () -> String?,
     onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
@@ -299,15 +309,23 @@ internal fun SettingsScreen(
                             preferences = preferences,
                             onPreferencesChange = onPreferencesChange,
                             calendars = calendars,
+                            connectionStatus = connectionStatus,
+                            syncing = syncing,
+                            onSync = onSync,
+                            onOpenAccountSettings = onOpenAccountSettings,
+                            onCheckSyncConfig = onCheckSyncConfig,
                             onToggleCalendar = onToggleCalendar,
                             onSetCalendarsVisible = onSetCalendarsVisible,
                             onCalendarCreate = onCalendarCreate,
                             onCalendarUpdate = onCalendarUpdate,
                             onCalendarDelete = onCalendarDelete,
+                            onServerCalendarCreate = onServerCalendarCreate,
+                            onServerCalendarUpdate = onServerCalendarUpdate,
+                            onServerCalendarDelete = onServerCalendarDelete,
                             onOpenBackup = { showBackup = true },
                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                             onOpenMonthStylePicker = { showMonthStylePicker = true },
-                            onOpenCalDavSettings = { showCalDavSettings = true },
+                            onOpenCalDavSettings = { selectedSection = SettingsSection.ACCOUNTS },
                             onShowPicker = showNotificationPicker,
                             onSyncSpecialDates = onSyncSpecialDates,
                             onSpecialDateRemindersChange = onSpecialDateRemindersChange,
@@ -329,15 +347,23 @@ internal fun SettingsScreen(
                                     preferences = preferences,
                                     onPreferencesChange = onPreferencesChange,
                                     calendars = calendars,
+                                    connectionStatus = connectionStatus,
+                                    syncing = syncing,
+                                    onSync = onSync,
+                                    onOpenAccountSettings = onOpenAccountSettings,
+                                    onCheckSyncConfig = onCheckSyncConfig,
                                     onToggleCalendar = onToggleCalendar,
                                     onSetCalendarsVisible = onSetCalendarsVisible,
                                     onCalendarCreate = onCalendarCreate,
                                     onCalendarUpdate = onCalendarUpdate,
                                     onCalendarDelete = onCalendarDelete,
+                                    onServerCalendarCreate = onServerCalendarCreate,
+                                    onServerCalendarUpdate = onServerCalendarUpdate,
+                                    onServerCalendarDelete = onServerCalendarDelete,
                                     onOpenBackup = { showBackup = true },
                                     onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                                     onOpenMonthStylePicker = { showMonthStylePicker = true },
-                                    onOpenCalDavSettings = { showCalDavSettings = true },
+                                    onOpenCalDavSettings = { selectedSection = SettingsSection.ACCOUNTS },
                                     onShowPicker = showNotificationPicker,
                                     onSyncSpecialDates = onSyncSpecialDates,
                                     onSpecialDateRemindersChange = onSpecialDateRemindersChange,
@@ -360,11 +386,19 @@ private fun WideSettingsLayout(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
+    connectionStatus: String,
+    syncing: Boolean,
+    onSync: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
+    onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
+    onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
+    onServerCalendarDelete: (suspend (String) -> Unit)?,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -444,11 +478,19 @@ private fun WideSettingsLayout(
                                 preferences = preferences,
                                 onPreferencesChange = onPreferencesChange,
                                 calendars = calendars,
+                                connectionStatus = connectionStatus,
+                                syncing = syncing,
+                                onSync = onSync,
+                                onOpenAccountSettings = onOpenAccountSettings,
+                                onCheckSyncConfig = onCheckSyncConfig,
                                 onToggleCalendar = onToggleCalendar,
                                 onSetCalendarsVisible = onSetCalendarsVisible,
                                 onCalendarCreate = onCalendarCreate,
                                 onCalendarUpdate = onCalendarUpdate,
                                 onCalendarDelete = onCalendarDelete,
+                                onServerCalendarCreate = onServerCalendarCreate,
+                                onServerCalendarUpdate = onServerCalendarUpdate,
+                                onServerCalendarDelete = onServerCalendarDelete,
                                 onOpenBackup = onOpenBackup,
                                 onOpenAgendaRangePicker = onOpenAgendaRangePicker,
                                 onOpenMonthStylePicker = onOpenMonthStylePicker,
@@ -476,11 +518,19 @@ private fun NarrowSettingsLayout(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
+    connectionStatus: String,
+    syncing: Boolean,
+    onSync: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
+    onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
+    onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
+    onServerCalendarDelete: (suspend (String) -> Unit)?,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -526,11 +576,19 @@ private fun NarrowSettingsLayout(
                     preferences = preferences,
                     onPreferencesChange = onPreferencesChange,
                     calendars = calendars,
+                    connectionStatus = connectionStatus,
+                    syncing = syncing,
+                    onSync = onSync,
+                    onOpenAccountSettings = onOpenAccountSettings,
+                    onCheckSyncConfig = onCheckSyncConfig,
                     onToggleCalendar = onToggleCalendar,
                     onSetCalendarsVisible = onSetCalendarsVisible,
                     onCalendarCreate = onCalendarCreate,
                     onCalendarUpdate = onCalendarUpdate,
                     onCalendarDelete = onCalendarDelete,
+                    onServerCalendarCreate = onServerCalendarCreate,
+                    onServerCalendarUpdate = onServerCalendarUpdate,
+                    onServerCalendarDelete = onServerCalendarDelete,
                     onOpenBackup = onOpenBackup,
                     onOpenAgendaRangePicker = onOpenAgendaRangePicker,
                     onOpenMonthStylePicker = onOpenMonthStylePicker,
@@ -597,15 +655,21 @@ private fun SettingsHubContent(
 
         SettingsHubGroup(label = "Data") {
             SettingsHubSectionRow(
+                section = SettingsSection.ACCOUNTS,
+                selected = selectedSection == SettingsSection.ACCOUNTS,
+                shape = groupedRowShape(0, 4),
+                onClick = { onSelectSection(SettingsSection.ACCOUNTS) },
+            )
+            SettingsHubSectionRow(
                 section = SettingsSection.CALENDARS,
                 selected = selectedSection == SettingsSection.CALENDARS,
-                shape = groupedRowShape(0, 3),
+                shape = groupedRowShape(1, 4),
                 onClick = { onSelectSection(SettingsSection.CALENDARS) },
             )
             SettingsHubSectionRow(
                 section = SettingsSection.SPECIAL_DATES,
                 selected = selectedSection == SettingsSection.SPECIAL_DATES,
-                shape = groupedRowShape(1, 3),
+                shape = groupedRowShape(2, 4),
                 onClick = { onSelectSection(SettingsSection.SPECIAL_DATES) },
             )
             SettingsHubRow(
@@ -613,7 +677,7 @@ private fun SettingsHubContent(
                 subtitle = "Export, import, automatic backup",
                 icon = Icons.Outlined.CloudUpload,
                 accent = ChipAccent.Secondary,
-                shape = groupedRowShape(2, 3),
+                shape = groupedRowShape(3, 4),
                 onClick = onOpenBackup,
             )
         }
@@ -653,7 +717,7 @@ private fun SettingsHubContent(
         SettingsHubGroup(label = "About") {
             SettingsHubRow(
                 title = "Source",
-                subtitle = "Calendula Desktop on GitHub",
+                subtitle = "Kalend on GitHub",
                 icon = Icons.Default.Code,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(0, 4),
@@ -661,7 +725,7 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "License",
-                subtitle = "MIT",
+                subtitle = "GPL-3.0-or-later",
                 icon = Icons.Default.Gavel,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(1, 4),
@@ -700,7 +764,7 @@ private fun SettingsAppCard(shape: Shape) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         CalendarView::class.java.classLoader
-                            .getResourceAsStream("calendula.png")
+                            .getResourceAsStream("kalend.png")
                             ?.use { ImageIO.read(it) }
                             ?.toComposeImageBitmap()
                             ?.let(::BitmapPainter)
@@ -723,7 +787,7 @@ private fun SettingsAppCard(shape: Shape) {
                     Modifier
                         .size(56.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color(0xFF5C6B7A)),
+                        .background(Color(0xFF1A5A57)),
                 contentAlignment = Alignment.Center,
             ) {
                 val painter = iconPainter
@@ -745,12 +809,12 @@ private fun SettingsAppCard(shape: Shape) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Calendula Desktop",
+                    DesktopProject.APP_NAME,
                     style = MaterialTheme.typography.titleLarge,
                     color = Ink,
                 )
                 Text(
-                    "Cresol",
+                    DesktopProject.ATTRIBUTION,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedInk,
                 )
@@ -920,11 +984,19 @@ private fun SettingsSectionContent(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     calendars: List<CalendarItem>,
+    connectionStatus: String,
+    syncing: Boolean,
+    onSync: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCheckSyncConfig: () -> Unit,
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
+    onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
+    onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
+    onServerCalendarDelete: (suspend (String) -> Unit)?,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
@@ -963,6 +1035,17 @@ private fun SettingsSectionContent(
                 onShowPicker = onShowPicker,
             )
 
+        SettingsSection.ACCOUNTS ->
+            AccountsSettingsSection(
+                preferences = preferences,
+                onPreferencesChange = onPreferencesChange,
+                connectionStatus = connectionStatus,
+                syncing = syncing,
+                onSync = onSync,
+                onOpenAccountSettings = onOpenAccountSettings,
+                onCheckSyncConfig = onCheckSyncConfig,
+            )
+
         SettingsSection.CALENDARS ->
             CalendarsSection(
                 calendars = calendars,
@@ -973,6 +1056,9 @@ private fun SettingsSectionContent(
                 onCalendarCreate = onCalendarCreate,
                 onCalendarUpdate = onCalendarUpdate,
                 onCalendarDelete = onCalendarDelete,
+                onServerCalendarCreate = onServerCalendarCreate,
+                onServerCalendarUpdate = onServerCalendarUpdate,
+                onServerCalendarDelete = onServerCalendarDelete,
                 onOpenBackup = onOpenBackup,
                 onOpenCalDavSettings = onOpenCalDavSettings,
             )
@@ -1182,7 +1268,7 @@ private fun ViewsSection(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsDropdownRow(
                     title = "Default view",
-                    subtitle = "The view Calendula opens on when you start it.",
+                    subtitle = "The view Kalend opens on when you start it.",
                     selectedLabel = preferences.defaultView.label(preferences.multiDayViewDays),
                     shape = groupedRowShape(0, 5),
                 ) { dismiss ->
@@ -1829,6 +1915,117 @@ private fun EventFormSection(
 }
 
 @Composable
+private fun AccountsSettingsSection(
+    preferences: CalendulaPreferences,
+    onPreferencesChange: (CalendulaPreferences) -> Unit,
+    connectionStatus: String,
+    syncing: Boolean,
+    onSync: () -> Unit,
+    onOpenAccountSettings: () -> Unit,
+    onCheckSyncConfig: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "Connect a CalDAV server (Nextcloud, Radicale, Baïkal, Posteo, Fastmail, or self-hosted) " +
+                "to keep your calendars in step across devices. Nothing syncs until an account is added.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MutedInk,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Surface(
+                shape = groupedRowShape(0, 4),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    SettingsRowIcon(Icons.Outlined.Cloud)
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            "CalDAV sync",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Ink,
+                        )
+                        Text(
+                            connectionStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MutedInk,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = onSync,
+                        enabled = !syncing,
+                        shape = MaterialTheme.shapes.large,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        if (syncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Syncing…")
+                        } else {
+                            Icon(
+                                Icons.Default.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Sync now")
+                        }
+                    }
+                }
+            }
+            SettingsDropdownRow(
+                title = "Sync automatically",
+                subtitle = "How often Kalend syncs in the background",
+                selectedLabel = preferences.autoSyncInterval.label,
+                shape = groupedRowShape(1, 4),
+                leading = { SettingsRowIcon(Icons.Default.Autorenew) },
+            ) { dismiss ->
+                AutoSyncInterval.entries.forEach { interval ->
+                    SettingsDropdownItem(
+                        label = interval.label,
+                        selected = interval == preferences.autoSyncInterval,
+                        onClick = {
+                            dismiss()
+                            onPreferencesChange(preferences.copy(autoSyncInterval = interval))
+                        },
+                    )
+                }
+            }
+            SettingsActionRow(
+                title = "CalDAV account",
+                subtitle = "Server URL, username, and keyring password",
+                shape = groupedRowShape(2, 4),
+                leading = { SettingsRowIcon(Icons.Default.Settings) },
+                onClick = onOpenAccountSettings,
+            )
+            SettingsActionRow(
+                title = "Check sync config",
+                subtitle = "Verify server discovery, credentials, and calendars",
+                enabled = !syncing,
+                shape = groupedRowShape(3, 4),
+                leading = { SettingsRowIcon(Icons.AutoMirrored.Filled.FactCheck) },
+                onClick = onCheckSyncConfig,
+            )
+        }
+    }
+}
+
+@Composable
 private fun CalDavSettingsPage(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
@@ -1907,7 +2104,7 @@ private fun CalDavSettingsPage(
                     }
                     SettingsDropdownRow(
                         title = "Auto-sync interval",
-                        subtitle = "How often Calendula Desktop syncs in the background",
+                        subtitle = "How often Kalend syncs in the background",
                         selectedLabel = preferences.autoSyncInterval.label,
                         shape = groupedRowShape(1, 4),
                         leading = { SettingsRowIcon(Icons.Default.Autorenew) },
@@ -1954,14 +2151,23 @@ private fun CalendarsSection(
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
+    onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
+    onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
+    onServerCalendarDelete: (suspend (String) -> Unit)?,
     onOpenBackup: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     val localCalendars = calendars.filter { it.isLocal }
     val syncedCalendars = calendars.filterNot { it.isLocal }
+    var creatingServer by remember { mutableStateOf(false) }
+    var editingServer by remember { mutableStateOf<CalendarItem?>(null) }
+    var deletingServer by remember { mutableStateOf<CalendarItem?>(null) }
+    var serverBusy by remember { mutableStateOf(false) }
+    var serverError by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
-            "Turn a calendar off to hide it on this device. Nothing is deleted, no other device is affected, " +
+            "Turn a calendar off to hide it on this computer. Nothing is deleted, no other device is affected, " +
                 "and you can turn it back on here anytime.",
             style = MaterialTheme.typography.bodySmall,
             color = MutedInk,
@@ -1992,15 +2198,16 @@ private fun CalendarsSection(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionLabel("Synced calendars")
             Text(
-                "These come from accounts on your device. Turning one off only hides it in Calendula Desktop.",
+                "These come from your CalDAV account. Turning one off only hides it in Kalend; " +
+                    "editing or deleting a writable calendar updates it on the server.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MutedInk,
             )
         }
         if (syncedCalendars.isEmpty()) {
             SettingsActionRow(
-                title = "CalDAV account settings",
-                subtitle = "Sync status, account credentials, and server checks",
+                title = "Accounts & CalDAV sync",
+                subtitle = "Connect a CalDAV server to sync calendars across devices",
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
                 leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
                 onClick = onOpenCalDavSettings,
@@ -2015,6 +2222,20 @@ private fun CalendarsSection(
                             onToggleCalendar = onToggleCalendar,
                             onSetCalendarsVisible = onSetCalendarsVisible,
                             onOpenCalDavSettings = onOpenCalDavSettings,
+                            onCreateOnServer =
+                                onServerCalendarCreate?.let {
+                                    {
+                                        serverError = null
+                                        creatingServer = true
+                                    }
+                                },
+                            onEditOnServer =
+                                onServerCalendarUpdate?.let {
+                                    { calendar ->
+                                        serverError = null
+                                        editingServer = calendar
+                                    }
+                                },
                         )
                     }
                 }
@@ -2034,6 +2255,102 @@ private fun CalendarsSection(
             shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
             leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
             onClick = onOpenBackup,
+        )
+    }
+
+    val activeServerEditor = editingServer
+    if (creatingServer || activeServerEditor != null) {
+        LocalCalendarEditorDialog(
+            calendar = activeServerEditor,
+            titleOverride = if (activeServerEditor == null) "New CalDAV calendar" else "Edit CalDAV calendar",
+            busy = serverBusy,
+            errorText = serverError,
+            onDismiss = {
+                if (!serverBusy) {
+                    creatingServer = false
+                    editingServer = null
+                    serverError = null
+                }
+            },
+            onSave = { name, color, description ->
+                if (!serverBusy) {
+                    scope.launch {
+                        serverBusy = true
+                        serverError = null
+                        val result =
+                            runCatching {
+                                if (activeServerEditor == null) {
+                                    onServerCalendarCreate?.invoke(name, color, description)
+                                } else {
+                                    onServerCalendarUpdate?.invoke(activeServerEditor.id, name, color, description)
+                                }
+                            }
+                        serverBusy = false
+                        result
+                            .onSuccess {
+                                creatingServer = false
+                                editingServer = null
+                            }.onFailure { failure ->
+                                serverError = failure.message ?: "Could not update the calendar on the server."
+                            }
+                    }
+                }
+            },
+            onDelete =
+                if (activeServerEditor != null && onServerCalendarDelete != null) {
+                    {
+                        if (!serverBusy) {
+                            editingServer = null
+                            deletingServer = activeServerEditor
+                            serverError = null
+                        }
+                    }
+                } else {
+                    null
+                },
+        )
+    }
+
+    deletingServer?.let { calendar ->
+        AlertDialog(
+            onDismissRequest = { if (!serverBusy) deletingServer = null },
+            title = { Text("Delete calendar from server?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "\"${calendar.name}\" and all of its events will be permanently deleted from the " +
+                            "CalDAV server and from this computer.",
+                    )
+                    serverError?.let { error ->
+                        Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !serverBusy,
+                    onClick = {
+                        scope.launch {
+                            serverBusy = true
+                            serverError = null
+                            val result = runCatching { onServerCalendarDelete?.invoke(calendar.id) }
+                            serverBusy = false
+                            result
+                                .onSuccess { deletingServer = null }
+                                .onFailure { failure ->
+                                    serverError = failure.message ?: "Could not delete the calendar on the server."
+                                }
+                        }
+                    },
+                ) {
+                    Text(if (serverBusy) "Deleting…" else "Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !serverBusy, onClick = { deletingServer = null }) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 }
@@ -2146,6 +2463,9 @@ internal fun LocalCalendarEditorDialog(
     onDismiss: () -> Unit,
     onSave: (String, Color, String) -> Unit,
     onDelete: (() -> Unit)?,
+    titleOverride: String? = null,
+    busy: Boolean = false,
+    errorText: String? = null,
 ) {
     var name by remember(calendar?.id) { mutableStateOf(calendar?.name.orEmpty()) }
     var description by remember(calendar?.id) { mutableStateOf(calendar?.description.orEmpty()) }
@@ -2153,14 +2473,22 @@ internal fun LocalCalendarEditorDialog(
         mutableStateOf(calendar?.color ?: CalendulaCalendarPalette.all.first())
     }
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (calendar == null) "New calendar" else "Edit calendar") },
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(titleOverride ?: if (calendar == null) "New calendar" else "Edit calendar") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                errorText?.let { error ->
+                    Text(
+                        text = error,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Name") },
+                    enabled = !busy,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -2181,7 +2509,7 @@ internal fun LocalCalendarEditorDialog(
                                             .size(36.dp)
                                             .clip(CircleShape)
                                             .background(swatch)
-                                            .clickable { color = swatch },
+                                            .clickable(enabled = !busy) { color = swatch },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (selected) {
@@ -2202,6 +2530,7 @@ internal fun LocalCalendarEditorDialog(
                     onValueChange = { description = it },
                     label = { Text("Description") },
                     placeholder = { Text("Add a description") },
+                    enabled = !busy,
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -2209,20 +2538,26 @@ internal fun LocalCalendarEditorDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank(),
+                enabled = !busy && name.isNotBlank(),
                 onClick = { onSave(name.trim(), color, description.trim()) },
             ) {
-                Text(if (calendar == null) "Create" else "Save")
+                Text(
+                    when {
+                        busy -> "Saving…"
+                        calendar == null -> "Create"
+                        else -> "Save"
+                    },
+                )
             }
         },
         dismissButton = {
             Row {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) {
+                    TextButton(enabled = !busy, onClick = onDelete) {
                         Text("Delete")
                     }
                 }
-                TextButton(onClick = onDismiss) {
+                TextButton(enabled = !busy, onClick = onDismiss) {
                     Text("Cancel")
                 }
             }
@@ -2237,6 +2572,8 @@ private fun CalendarAccountGroup(
     onToggleCalendar: (String) -> Unit,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onOpenCalDavSettings: () -> Unit,
+    onCreateOnServer: (() -> Unit)? = null,
+    onEditOnServer: ((CalendarItem) -> Unit)? = null,
 ) {
     var menuExpanded by remember(owner) { mutableStateOf(false) }
     var collapsed by remember(owner) { mutableStateOf(false) }
@@ -2311,8 +2648,23 @@ private fun CalendarAccountGroup(
                             onSetCalendarsVisible(items.map { it.id }, !anyVisible)
                         },
                     )
+                    if (onCreateOnServer != null) {
+                        DropdownMenuItem(
+                            text = { Text("New calendar on server") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onCreateOnServer()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
-                        text = { Text("CalDAV account settings") },
+                        text = { Text("Manage account") },
                         leadingIcon = {
                             Icon(
                                 Icons.Outlined.Cloud,
@@ -2334,6 +2686,12 @@ private fun CalendarAccountGroup(
                         calendar = calendar,
                         shape = groupedRowShape(index + 1, items.size + 1),
                         onToggle = { onToggleCalendar(calendar.id) },
+                        onEdit =
+                            if (calendar.mutable && onEditOnServer != null) {
+                                { onEditOnServer(calendar) }
+                            } else {
+                                null
+                            },
                     )
                 }
             }

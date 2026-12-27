@@ -77,7 +77,7 @@ internal fun SpecialDatesSettingsSection(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SectionLabel("Contact files")
                 Text(
-                    "Calendula Desktop reads these vCard (.vcf) files and never writes to them. " +
+                    "Kalend reads these vCard (.vcf) files and never writes to them. " +
                         "Add one file or several; dates are merged across them.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedInk,
@@ -378,7 +378,7 @@ private fun SpecialDatesTemplateDialog(
                     "Use {name} for the contact, {label} for the date's label (or its type), " +
                         "{year} for the year (the birth year, or an anniversary's start year) and " +
                         "{age} for the age or years since. {year} and {age} are hidden when the year " +
-                        "is unknown; {age} shows in Calendula only.",
+                        "is unknown; {age} shows in Kalend only.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MutedInk,
                 )

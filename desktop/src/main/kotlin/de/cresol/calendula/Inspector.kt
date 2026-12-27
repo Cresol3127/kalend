@@ -887,7 +887,7 @@ internal fun Inspector(
                                                             style = MaterialTheme.typography.titleMedium,
                                                         )
                                                         Text(
-                                                            displayedCalendar?.owner ?: "Calendula Desktop",
+                                                            displayedCalendar?.owner ?: "Kalend",
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MutedInk,
                                                         )

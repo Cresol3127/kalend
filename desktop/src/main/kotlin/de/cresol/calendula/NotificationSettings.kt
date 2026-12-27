@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalTime
 
 internal const val RELIABLE_DELIVERY_SUMMARY =
-    "Start Calendula in the background when you sign in so reminders can arrive while the window is closed."
+    "Start Kalend in the background when you sign in so reminders can arrive while the window is closed."
 
 internal const val RELIABLE_DELIVERY_ERROR = "Could not update background start setting."
 

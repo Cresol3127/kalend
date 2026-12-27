@@ -11,11 +11,11 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-version="${1:-${VERSION:-0.1.0-dev}}"
-app_name="calendula-desktop"
+version="${1:-${VERSION:-0.2.0-dev}}"
+app_name="kalend"
 app_image="desktop/build/compose/binaries/main/app/$app_name"
 work="desktop/build/appimage"
-appdir="$work/Calendula.AppDir"
+appdir="$work/Kalend.AppDir"
 out_dir="dist"
 out_file="$out_dir/$app_name-$version-x86_64.AppImage"
 tool="${APPIMAGETOOL:-$root/.cache/appimagetool-x86_64.AppImage}"
@@ -32,8 +32,8 @@ mkdir -p "$appdir"
 cp -a "$app_image"/. "$appdir"/
 
 install -m755 scripts/AppRun "$appdir/AppRun"
-install -m644 desktop/calendula-desktop.desktop "$appdir/$app_name.desktop"
-install -m644 desktop/icons/calendula.png "$appdir/$app_name.png"
+install -m644 desktop/kalend.desktop "$appdir/$app_name.desktop"
+install -m644 desktop/icons/kalend.png "$appdir/$app_name.png"
 
 # The build runs under a restrictive umask; appimagetool refuses to package
 # files that other users cannot read.

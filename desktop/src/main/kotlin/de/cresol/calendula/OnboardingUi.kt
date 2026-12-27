@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarViewDay
 import androidx.compose.material.icons.filled.CalendarViewMonth
@@ -32,8 +33,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
@@ -74,11 +78,11 @@ import java.time.DayOfWeek
 import javax.imageio.ImageIO
 
 private val OnboardingMaxWidth = 560.dp
-private val BrandBackground = Color(0xFF5C6B7A)
+private val BrandBackground = Color(0xFF1A5A57)
 
 internal fun useSetupColumns(width: Dp): Boolean = width >= 900.dp
 
-/** The first-launch wizard, mirroring the portable steps Calendula for Android ships. */
+/** The first-launch wizard, mirroring the portable steps of v3.0.1. */
 @Composable
 internal fun OnboardingScreen(
     plan: OnboardingPlan,
@@ -86,6 +90,7 @@ internal fun OnboardingScreen(
     onPreferencesChange: (CalendulaPreferences) -> Unit,
     onCreateCalendar: (String, Color, String, (Boolean) -> Unit) -> Unit,
     onOpenCalDavSettings: () -> Unit,
+    onConnectAccount: () -> Unit = onOpenCalDavSettings,
     modifier: Modifier = Modifier,
 ) {
     val step = plan.current ?: return
@@ -121,6 +126,17 @@ internal fun OnboardingScreen(
         color = MaterialTheme.colorScheme.background,
     ) {
         when (step) {
+            OnboardingStep.SYNC_OFFER ->
+                SyncOfferStep(
+                    plan = plan,
+                    onBack = ::back,
+                    onConnect = {
+                        mark(OnboardingStep.SYNC_OFFER)
+                        onConnectAccount()
+                    },
+                    onSkip = { mark(OnboardingStep.SYNC_OFFER) },
+                )
+
             OnboardingStep.CALENDARS ->
                 CalendarsStep(
                     plan = plan,
@@ -482,7 +498,7 @@ private fun BrandHero(done: Boolean = false) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         CalendarView::class.java.classLoader
-                            .getResourceAsStream("calendula.png")
+                            .getResourceAsStream("kalend.png")
                             ?.use { ImageIO.read(it) }
                             ?.toComposeImageBitmap()
                             ?.let(::BitmapPainter)
@@ -502,14 +518,14 @@ private fun BrandHero(done: Boolean = false) {
             if (painter != null) {
                 Image(
                     painter = painter,
-                    contentDescription = "Calendula",
+                    contentDescription = "Kalend",
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 Icon(
                     imageVector = Icons.Filled.CalendarMonth,
-                    contentDescription = "Calendula",
+                    contentDescription = "Kalend",
                     tint = Color(0xFFFAF6F0),
                     modifier = Modifier.size(56.dp),
                 )
@@ -578,6 +594,46 @@ private fun PickableRow(
 }
 
 @Composable
+private fun SyncOfferStep(
+    plan: OnboardingPlan,
+    onBack: () -> Unit,
+    onConnect: () -> Unit,
+    onSkip: () -> Unit,
+) {
+    OnboardingScaffold(
+        plan = plan,
+        onBack = onBack,
+        hero = { IconHero(Icons.Filled.CloudSync) },
+        headline = "Sync with your own server?",
+        supporting =
+            "Kalend talks CalDAV — Nextcloud, Radicale, Posteo, Fastmail and anything else that speaks it.",
+        actions = {
+            PrimaryButton(text = "Connect an account", onClick = onConnect)
+            SkipButton(text = "Not now", onClick = onSkip)
+        },
+    ) {
+        Spacer(Modifier.height(32.dp))
+        BenefitRow(
+            icon = Icons.Filled.Devices,
+            title = "Every device at once",
+            body = "Change something here and it changes everywhere.",
+        )
+        Spacer(Modifier.height(16.dp))
+        BenefitRow(
+            icon = Icons.Filled.Backup,
+            title = "A copy that survives this computer",
+            body = "Your data lives on the server too, so a lost device is not lost work.",
+        )
+        Spacer(Modifier.height(16.dp))
+        BenefitRow(
+            icon = Icons.Filled.Lock,
+            title = "Yours to choose",
+            body = "Self-hosted or a provider you already pay — Kalend only stores the password.",
+        )
+    }
+}
+
+@Composable
 private fun CalendarsStep(
     plan: OnboardingPlan,
     onBack: () -> Unit,
@@ -620,7 +676,7 @@ private fun CalendarsStep(
         hero = { IconHero(Icons.Filled.CalendarMonth) },
         headline = "Somewhere to put your events",
         supporting =
-            "There is no calendar on this computer yet. Calendula keeps events in a calendar on " +
+            "There is no calendar on this computer yet. Kalend keeps events in a calendar on " +
                 "this computer or one you sync, and it needs at least one.",
         actions = {
             PrimaryButton(
@@ -642,7 +698,7 @@ private fun CalendarsStep(
         if (failed) {
             Spacer(Modifier.height(12.dp))
             Text(
-                text = "Couldn't create the calendar. Check that Calendula can write to its data folder.",
+                text = "Couldn't create the calendar. Check that Kalend can write to its data folder.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
@@ -658,7 +714,7 @@ private fun CalendarsStep(
         BenefitRow(
             icon = Icons.Filled.Cloud,
             title = "Or sync from an account",
-            body = "Calendula shows what your CalDAV account already syncs, once you add it in Settings.",
+            body = "Kalend shows what your CalDAV account already syncs, once you add it in Settings.",
         )
     }
 
@@ -699,7 +755,7 @@ private fun RemindersStep(
         hero = { IconHero(Icons.Filled.Notifications) },
         headline = "Never miss an event",
         supporting =
-            "Calendula reminds you itself — with desktop notifications and a reminder list — so you " +
+            "Kalend reminds you itself — with desktop notifications and a reminder list — so you " +
                 "don't have to remember to check.",
         actions = {
             PrimaryButton(text = "Turn on reminders", onClick = onEnable)
@@ -739,7 +795,7 @@ private fun BackupStep(
         headline = "Your events live only here",
         supporting =
             "Nothing on this computer syncs to an account, so losing it would lose your calendar. " +
-                "Calendula can write a backup for you.",
+                "Kalend can write a backup for you.",
         actions = {
             PrimaryButton(
                 text = if (busy) "Choosing folder…" else "Choose folder and back up",
@@ -790,7 +846,7 @@ private fun BackupStep(
         BenefitRow(
             icon = Icons.Filled.Schedule,
             title = "Once a day, by itself",
-            body = "Calendula exports your local calendars in the background. Change how often in Settings.",
+            body = "Kalend exports your local calendars in the background. Change how often in Settings.",
         )
     }
 }

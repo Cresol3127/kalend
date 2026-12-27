@@ -152,7 +152,7 @@ internal fun agendaRangeSpanSummary(
 @Composable
 internal fun AgendaRangePickerScreen(
     title: String = "Agenda range",
-    description: String = "Just for now — resets to your saved range when you reopen Calendula Desktop.",
+    description: String = "Just for now — resets to your saved range when you reopen Kalend.",
     selected: AgendaRange,
     weekStart: DayOfWeek,
     onSelect: (AgendaRange) -> Unit,

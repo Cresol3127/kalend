@@ -2,4 +2,4 @@
 # AppImage entry point: launch the jpackage app image that sits beside us.
 set -eu
 HERE=$(dirname "$(readlink -f "$0")")
-exec "$HERE/bin/calendula-desktop" "$@"
+exec "$HERE/bin/kalend" "$@"

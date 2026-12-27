@@ -44,7 +44,7 @@ class OpenSourceLicensesTest {
     fun `copy describes source links and adapted attributions accurately`() {
         assertTrue(OPEN_SOURCE_LICENSES_INTRO.contains("Select any entry to open its source code"))
         assertTrue(OPEN_SOURCE_LICENSES_FOOTER.contains("adapted"))
-        assertTrue(DesktopOpenSourceLicenses.all.any { "adapted" in it.name })
+        assertTrue(DesktopOpenSourceLicenses.all.any { "Calendula by Jean-Luc Makiola" in it.name })
     }
 
     @Test

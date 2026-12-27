@@ -127,6 +127,35 @@ class OnboardingTest {
     }
 
     @Test
+    fun `sync offer appears first when enabled and advances into calendars`() {
+        val plan =
+            onboardingPlan(
+                answered = emptySet(),
+                doneShown = false,
+                calendarsApplies = true,
+                backupApplies = false,
+                syncOfferApplies = true,
+            )
+        assertEquals(OnboardingStep.SYNC_OFFER, plan.steps.first())
+        assertEquals(OnboardingStep.SYNC_OFFER, plan.current)
+        assertEquals(1, plan.index)
+        assertEquals(6, plan.total)
+        assertFalse(plan.canGoBack)
+
+        val afterSync =
+            onboardingPlan(
+                answered = setOf(OnboardingStep.SYNC_OFFER),
+                doneShown = false,
+                calendarsApplies = true,
+                backupApplies = false,
+                syncOfferApplies = true,
+            )
+        assertEquals(OnboardingStep.CALENDARS, afterSync.current)
+        assertEquals(OnboardingStep.SYNC_OFFER, afterSync.previous)
+        assertTrue(afterSync.canGoBack)
+    }
+
+    @Test
     fun `onboarding answers round trip through preferences and old prefs start the wizard`() {
         val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
         try {

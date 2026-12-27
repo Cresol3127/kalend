@@ -13,7 +13,7 @@ import java.util.Locale
  * the next launch. Nothing is transmitted automatically.
  */
 internal object CrashReporter {
-    private const val APP_LABEL = "Calendula Desktop"
+    private const val APP_LABEL = "Kalend"
     private const val REPORT_FILE_NAME = "pending-crash.txt"
     private const val DISMISSED_FILE_NAME = "pending-crash.dismissed"
 

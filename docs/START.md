@@ -28,8 +28,7 @@ while the app is in pre-release.
 
 1. Back up your existing calendars first. Edits to writable calendars can
    go straight to the server.
-2. Open **Settings → Calendars → CalDAV account settings**. For a configured
-   account, look in its **⋮** menu.
+2. Open **Settings → Accounts → CalDAV account settings** (or connect directly during first-launch setup).
 3. Enter the server origin and, if needed, your HTTP Basic credentials.
    Use **HTTPS** for remote connections. OAuth sign-in isn’t available.
 4. Save, then check that the calendars you want are visible in the drawer.
@@ -100,11 +99,11 @@ calendula-desktop --sync
 - The build script downloads `appimagetool` into `.cache/` on first use.
 
 ```sh
-scripts/build-appimage.sh 0.1.0
-./dist/calendula-desktop-0.1.0-x86_64.AppImage
+scripts/build-appimage.sh 0.2.0
+./dist/kalend-0.2.0-x86_64.AppImage
 ```
 
-- On NixOS, run `appimage-run ./dist/calendula-desktop-0.1.0-x86_64.AppImage`. Other distros may need `libfuse2`.
+- On NixOS, run `appimage-run ./dist/kalend-0.2.0-x86_64.AppImage`. Other distros may need `libfuse2`.
 
 ## Local install
 

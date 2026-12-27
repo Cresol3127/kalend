@@ -1,9 +1,20 @@
 # Changelog
 
-- Notable changes to Calendula Desktop.
-- Desktop versions independently from Calendula for Android (reference parity target: Android `v2.27.0`).
+- Notable changes to **Kalend** (formerly Calendula Desktop).
+- Desktop versions independently from Calendula for Android (reference parity target: Android `v3.0.1`).
 
 ## [Unreleased]
+
+### Changed
+
+- Rebranded the desktop app to **Kalend** with a new distinct app icon (`desktop/icons/kalend.svg`, `kalend.png`) and `.desktop` entry (`kalend.desktop`).
+- Relicense from MIT to **GPL-3.0-or-later** with upstream Section 7 compliance and preserved attribution to **Calendula by Jean-Luc Makiola** in `NOTICE` and the About / Open Source Licenses screens.
+
+### Added
+
+- First-launch **Sync with your own server?** onboarding step (`SyncOfferStep`) matching Calendula `v3.0.1`, allowing users to connect a CalDAV account directly during setup.
+- Top-level **Settings → Accounts** section consolidating CalDAV sync status, manual sync, automatic sync interval, account credentials, and sync configuration diagnostics.
+- Server-side CalDAV calendar management (`MKCALENDAR`, `PROPPATCH`, `DELETE`) in **Settings → Calendars** to create, rename, recolour, and delete writable remote calendars directly from the desktop app.
 
 ## [0.1.0] - 2026-12-26
 

@@ -1,48 +1,85 @@
-Calendula Desktop is an independent desktop reimplementation inspired by
-Calendula for Android.
+Kalend
+Copyright (C) 2026 Cresol3127
 
-The upstream Android application and its source code are Copyright (c) 2022–2026
-Jean-Luc Makiola and licensed under the MIT License.
+An unofficial Linux desktop calendar based on Calendula by Jean-Luc Makiola
+(https://codeberg.org/jlmakiola/calendula).
+
+Kalend is an independent modified version for the Linux desktop with its own
+app name ("Kalend") and original app icon, distinct from Calendula.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+more details.
+
+You should have received a copy of the GNU General Public License along
+with this program in the file LICENSE. If not, see
+<https://www.gnu.org/licenses/>.
+
+
+UPSTREAM ATTRIBUTION AND ADDITIONAL TERMS (SECTION 7 OF THE GNU GPL VERSION 3)
+
+Upstream work: Calendula by Jean-Luc Makiola
+Copyright (C) 2022-2026 Jean-Luc Makiola
 https://codeberg.org/jlmakiola/calendula
-The source reference is pinned at upstream/calendula, tag v2.27.0 (MIT).
 
-The desktop implementation adapts the upstream Calendula launcher mark and
-ports the Oklch/event-tone color behavior, fallback theme tokens, Quick Add
-syntax and event template logic into its own Kotlin modules.
-Those adaptations are based on upstream files in
-`upstream/calendula` and remain covered by the upstream MIT license. The
-remaining Android application sources are included only as a read-only
-reference; the desktop app does not build or link the Android application.
+1. Attribution (section 7(b)). You must preserve the author attribution
+   "Calendula by Jean-Luc Makiola" and the copyright notices in this file,
+   both in the source code and in the app's About screen or equivalent
+   place where the app shows its legal notices.
 
-The desktop project is separately maintained and licensed under the MIT
-License; see `LICENSE`.
+2. Modified versions (section 7(c)). If you convey a modified version, you
+   must mark it in reasonable ways as different from the original and must
+   not misrepresent it as the original. At a minimum, a modified version
+   must use an app name, an app icon and an Android applicationId that
+   differ from those of Calendula.
 
-Upstream MIT License (v2.27.0)
+3. Names and logos (section 7(e)). This license does not grant any rights
+   under trademark law to use the names "Calendula", "Agendula" or
+   "floret", or their logos. This does not limit the attribution required
+   by term 1 or truthful statements of origin such as "based on Calendula".
 
-Copyright (c) 2026 Jean-Luc Makiola
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+EARLIER CONTRIBUTIONS UNDER THE MIT LICENSE
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Calendula was released under the MIT License until it moved to the GNU GPL
+in December 2026. Code contributed before that change was received under
+the MIT License, which allows it to be distributed under the GNU GPL as
+part of this work. Its copyright and permission notice is reproduced here
+as that license requires:
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+    MIT License
 
-Fonts
+    Copyright (c) 2026 Jean-Luc Makiola
 
-The Roboto font files bundled under `desktop/src/main/resources/fonts/`
-(Copyright 2015 Google Inc.) are licensed under the Apache License, Version
-2.0; see `desktop/src/main/resources/fonts/LICENSE-Roboto.txt` for the full
-license text. Roboto is bundled to match the Android application's system
-typeface.
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+FONTS
+
+Bundled fonts under `desktop/src/main/resources/fonts/` carry their own
+licenses (Apache-2.0 for Roboto; SIL Open Font License 1.1 for Atkinson
+Hyperlegible, JetBrains Mono, and Lora); see the corresponding LICENSE-*.txt
+files alongside the font files.

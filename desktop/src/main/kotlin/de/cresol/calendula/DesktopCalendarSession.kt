@@ -881,6 +881,66 @@ internal class DesktopCalendarSession(
         store.deleteLocalCalendar(calendarId)
     }
 
+    /** Creates a new calendar on the connected CalDAV server, then caches it locally. */
+    suspend fun createServerCalendar(
+        displayName: String,
+        colorHex: String? = null,
+        description: String? = null,
+    ): CalDavCalendar {
+        val client = CalDavClient(serviceUrl, credentials = credentialProvider())
+        val discovery = client.discover()
+        val created =
+            client.createCalendar(
+                calendarHomeUrl = discovery.calendarHomeUrl,
+                slug = UUID.randomUUID().toString(),
+                displayName = displayName,
+                colorHex = normalizeCalendarColor(colorHex),
+                description = description,
+            )
+        store.saveCalendar(created)
+        return created
+    }
+
+    /** Renames/recolours a writable CalDAV calendar on the server first, then updates local cache. */
+    suspend fun updateServerCalendar(
+        calendarId: String,
+        displayName: String,
+        colorHex: String? = null,
+        description: String? = null,
+    ): CalDavCalendar {
+        val existing = requireCalendar(calendarId)
+        require(!existing.isLocal) { "Use updateLocalCalendar for local calendars." }
+        require(isWritableCalendar(existing)) { "This calendar is read-only." }
+        val normalizedColor = normalizeCalendarColor(colorHex)
+        val cleanName = displayName.trim()
+        val cleanDescription = description?.trim()?.takeIf(String::isNotEmpty)
+        val client = CalDavClient(serviceUrl, credentials = credentialProvider())
+        client.updateCalendarProperties(
+            calendarUrl = existing.href,
+            displayName = cleanName,
+            colorHex = normalizedColor,
+            description = description?.trim(),
+        )
+        val updated =
+            existing.copy(
+                displayName = cleanName,
+                colorHex = normalizedColor ?: existing.colorHex,
+                description = cleanDescription,
+            )
+        store.saveCalendar(updated)
+        return updated
+    }
+
+    /** Deletes a writable CalDAV calendar on the server first, then removes its local cache. */
+    suspend fun deleteServerCalendar(calendarId: String) {
+        val existing = requireCalendar(calendarId)
+        require(!existing.isLocal) { "Use deleteLocalCalendar for local calendars." }
+        require(isWritableCalendar(existing)) { "This calendar is read-only." }
+        val client = CalDavClient(serviceUrl, credentials = credentialProvider())
+        client.deleteCalendar(existing.href)
+        store.deleteCalendar(calendarId)
+    }
+
     private fun requireCalendar(calendarId: String): CalDavCalendar =
         store.calendars().firstOrNull { it.id == calendarId }
             ?: throw IllegalStateException("The target calendar is no longer available.")

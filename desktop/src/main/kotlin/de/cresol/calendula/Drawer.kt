@@ -346,7 +346,7 @@ private fun DrawerHeader() {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         CalendarView::class.java.classLoader
-                            .getResourceAsStream("calendula.png")
+                            .getResourceAsStream("kalend.png")
                             ?.use { ImageIO.read(it) }
                             ?.toComposeImageBitmap()
                             ?.let(::BitmapPainter)
@@ -386,7 +386,7 @@ private fun DrawerHeader() {
         }
         Spacer(Modifier.width(CalendulaTokens.GroupedInset))
         Text(
-            text = "Calendula Desktop",
+            text = "Kalend",
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Normal,
             color = Ink,

@@ -165,9 +165,9 @@ private fun sampleCalendars() =
         CalendarItem("birthdays", "Birthdays", CalendulaCalendarPalette.Pink, "jane@posteo.de"),
         CalendarItem("family", "Family", CalendulaCalendarPalette.Orange, "jane@posteo.de"),
         CalendarItem("personal", "Personal", CalendulaCalendarPalette.Green, "jane@posteo.de"),
-        CalendarItem("fitness", "Fitness", CalendulaCalendarPalette.Purple, "Calendula Desktop"),
-        CalendarItem("work", "Work", CalendulaCalendarPalette.Blue, "Calendula Desktop"),
-        CalendarItem("holidays", "Holidays", CalendulaCalendarPalette.Teal, "Calendula Desktop"),
+        CalendarItem("fitness", "Fitness", CalendulaCalendarPalette.Purple, "Kalend"),
+        CalendarItem("work", "Work", CalendulaCalendarPalette.Blue, "Kalend"),
+        CalendarItem("holidays", "Holidays", CalendulaCalendarPalette.Teal, "Kalend"),
     )
 
 private fun sampleEvents(
@@ -908,7 +908,7 @@ fun main(args: Array<String>) {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             CalendarView::class.java.classLoader
-                                .getResourceAsStream("calendula.png")
+                                .getResourceAsStream("kalend.png")
                                 ?.use { ImageIO.read(it) }
                                 ?.toComposeImageBitmap()
                                 ?.let(::BitmapPainter)
@@ -928,7 +928,7 @@ fun main(args: Array<String>) {
                         shutdownCleanly()
                     }
                 },
-                title = "Calendula Desktop",
+                title = "Kalend",
                 icon = windowIcon,
                 state = windowState,
                 onKeyEvent = { previewKeyHandler.get()(it) },
@@ -1422,6 +1422,51 @@ internal fun CalendulaApp(
                 connectionStatus = failure.message ?: "Could not delete the local calendar"
             }
         }
+    }
+
+    suspend fun createServerCalendar(
+        name: String,
+        color: Color,
+        description: String,
+    ) {
+        val snapshot =
+            withContext(Dispatchers.IO) {
+                session.createServerCalendar(
+                    displayName = name,
+                    colorHex = color.toCalendarHex(),
+                    description = description,
+                )
+                session.cachedSnapshot()
+            }
+        applySnapshot(snapshot)
+    }
+
+    suspend fun updateServerCalendar(
+        calendarId: String,
+        name: String,
+        color: Color,
+        description: String,
+    ) {
+        val snapshot =
+            withContext(Dispatchers.IO) {
+                session.updateServerCalendar(
+                    calendarId = calendarId,
+                    displayName = name,
+                    colorHex = color.toCalendarHex(),
+                    description = description,
+                )
+                session.cachedSnapshot()
+            }
+        applySnapshot(snapshot)
+    }
+
+    suspend fun deleteServerCalendar(calendarId: String) {
+        val snapshot =
+            withContext(Dispatchers.IO) {
+                session.deleteServerCalendar(calendarId)
+                session.cachedSnapshot()
+            }
+        applySnapshot(snapshot)
     }
 
     val specialDatesEngine = remember(session) { SpecialDatesSyncEngine(session) }
@@ -2082,6 +2127,7 @@ internal fun CalendulaApp(
             doneShown = preferences.onboardingDoneShown,
             calendarsApplies = onboardingCalendarsApply,
             backupApplies = onboardingBackupApplies,
+            syncOfferApplies = true,
         )
     LaunchedEffect(onboarding.current) {
         if (onboarding.current == OnboardingStep.CALENDARS) {
@@ -2446,6 +2492,13 @@ internal fun CalendulaApp(
                                 onCalendarCreate = ::createLocalCalendar,
                                 onCalendarUpdate = ::updateLocalCalendar,
                                 onCalendarDelete = ::deleteLocalCalendar,
+                                onServerCalendarCreate = { name, color, description ->
+                                    createServerCalendar(name, color, description)
+                                },
+                                onServerCalendarUpdate = { id, name, color, description ->
+                                    updateServerCalendar(id, name, color, description)
+                                },
+                                onServerCalendarDelete = { id -> deleteServerCalendar(id) },
                                 writableCalendarId = writableCalendarId,
                                 onExportBackup = { exportCalendarsBackup() },
                                 onImportBackup = { events, targetCalendarId ->
@@ -2870,8 +2923,12 @@ internal fun CalendulaApp(
                 },
                 onOpenCalDavSettings = {
                     onPreferencesChange(preferences.copy(onboardingDoneShown = true))
-                    settingsInitialSection = SettingsSection.CALENDARS
+                    settingsInitialSection = SettingsSection.ACCOUNTS
                     showSettings = true
+                },
+                onConnectAccount = {
+                    autoCheckAccountOnOpen = false
+                    showAccountSettings = true
                 },
             )
         }

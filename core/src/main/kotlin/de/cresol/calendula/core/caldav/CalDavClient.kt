@@ -502,6 +502,116 @@ class CalDavClient(
         requireSuccessful(response, "DELETE", objectUrl)
     }
 
+    /** Creates a new VEVENT calendar collection on the server via RFC 4791 MKCALENDAR. */
+    suspend fun createCalendar(
+        calendarHomeUrl: HttpUrl,
+        slug: String,
+        displayName: String,
+        colorHex: String? = null,
+        description: String? = null,
+    ): CalDavCalendar {
+        val cleanName = displayName.trim()
+        require(cleanName.isNotEmpty()) { "Calendar name must not be blank." }
+        val cleanSlug = slug.trim().trim('/')
+        require(cleanSlug.isNotEmpty() && '/' !in cleanSlug) { "Calendar path segment must be a single non-empty segment." }
+        validateEndpoint(calendarHomeUrl)
+        requireSameOrigin(serviceRoot, calendarHomeUrl)
+        val homeNormalized = normalizeCollectionUrl(calendarHomeUrl)
+        val targetUrl =
+            homeNormalized
+                .newBuilder()
+                .addPathSegment(cleanSlug)
+                .addPathSegment("")
+                .build()
+        val normalizedColor = normalizeColorHex(colorHex)
+        val cleanDescription = description?.trim()?.takeIf(String::isNotEmpty)
+        val body =
+            buildString {
+                append("""<?xml version="1.0" encoding="utf-8"?>""")
+                append("""<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">""")
+                append("<d:set><d:prop>")
+                append("<d:displayname>${escapeXml(cleanName)}</d:displayname>")
+                append("""<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>""")
+                if (normalizedColor != null) {
+                    append("<a:calendar-color>${escapeXml(normalizedColor)}</a:calendar-color>")
+                }
+                if (cleanDescription != null) {
+                    append("<c:calendar-description>${escapeXml(cleanDescription)}</c:calendar-description>")
+                }
+                append("</d:prop></d:set></c:mkcalendar>")
+            }
+        val response =
+            request(
+                url = targetUrl,
+                method = "MKCALENDAR",
+                body = body,
+                allowRedirects = false,
+            )
+        requireSuccessful(response, "MKCALENDAR", targetUrl)
+        return CalDavCalendar(
+            href = targetUrl,
+            displayName = cleanName,
+            description = cleanDescription,
+            colorHex = normalizedColor,
+            writable = true,
+            isLocal = false,
+        )
+    }
+
+    /** Updates a CalDAV calendar's display name, color, and/or description via RFC 4918 PROPPATCH. */
+    suspend fun updateCalendarProperties(
+        calendarUrl: HttpUrl,
+        displayName: String,
+        colorHex: String? = null,
+        description: String? = null,
+    ) {
+        val cleanName = displayName.trim()
+        require(cleanName.isNotEmpty()) { "Calendar name must not be blank." }
+        validateEndpoint(calendarUrl)
+        requireSameOrigin(serviceRoot, calendarUrl)
+        val targetUrl = normalizeCollectionUrl(calendarUrl)
+        require(targetUrl.encodedPath != "/") { "Refusing to modify the CalDAV server root." }
+        val normalizedColor = normalizeColorHex(colorHex)
+        val cleanDescription = description?.trim()
+        val body =
+            buildString {
+                append("""<?xml version="1.0" encoding="utf-8"?>""")
+                append("""<d:propertyupdate xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">""")
+                append("<d:set><d:prop>")
+                append("<d:displayname>${escapeXml(cleanName)}</d:displayname>")
+                if (normalizedColor != null) {
+                    append("<a:calendar-color>${escapeXml(normalizedColor)}</a:calendar-color>")
+                }
+                if (cleanDescription != null) {
+                    append("<c:calendar-description>${escapeXml(cleanDescription)}</c:calendar-description>")
+                }
+                append("</d:prop></d:set></d:propertyupdate>")
+            }
+        val response =
+            request(
+                url = targetUrl,
+                method = "PROPPATCH",
+                body = body,
+                allowRedirects = false,
+            )
+        requireSuccessful(response, "PROPPATCH", targetUrl)
+    }
+
+    /** Deletes a CalDAV calendar collection on the server. */
+    suspend fun deleteCalendar(calendarUrl: HttpUrl) {
+        validateEndpoint(calendarUrl)
+        requireSameOrigin(serviceRoot, calendarUrl)
+        val targetUrl = normalizeCollectionUrl(calendarUrl)
+        require(targetUrl.encodedPath != "/") { "Refusing to delete the CalDAV server root." }
+        val response =
+            request(
+                url = targetUrl,
+                method = "DELETE",
+                allowRedirects = false,
+            )
+        requireSuccessful(response, "DELETE", targetUrl)
+    }
+
     private suspend fun propfind(
         url: HttpUrl,
         depth: String,

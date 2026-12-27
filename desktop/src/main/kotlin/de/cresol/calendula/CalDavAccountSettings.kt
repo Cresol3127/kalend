@@ -220,7 +220,7 @@ internal class SecretToolSecretStore(
         val args =
             listOf(
                 "store",
-                "--label=Calendula Desktop CalDAV credentials",
+                "--label=Kalend CalDAV credentials",
                 "application",
                 SECRET_APPLICATION,
                 "server",

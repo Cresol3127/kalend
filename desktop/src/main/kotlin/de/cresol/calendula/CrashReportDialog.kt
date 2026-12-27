@@ -68,7 +68,7 @@ internal fun CrashReportDialog(
         ) {
             Column(Modifier.padding(28.dp)) {
                 Text(
-                    "Calendula Desktop crashed",
+                    "Kalend crashed",
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Spacer(Modifier.height(20.dp))

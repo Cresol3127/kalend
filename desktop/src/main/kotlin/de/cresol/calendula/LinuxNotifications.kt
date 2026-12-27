@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 internal class LinuxNotifications(
     private val busAddress: String? = defaultSessionBusAddress(),
-    private val appName: String = "Calendula",
+    private val appName: String = "Kalend",
     private val requestTimeoutMillis: Long = 3_000L,
 ) : AutoCloseable {
     private val ioMutex = Mutex()

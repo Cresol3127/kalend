@@ -139,6 +139,18 @@ class SqliteCalendarStore(
     }
 
     @Synchronized
+    override fun deleteCalendar(calendarId: String) {
+        transaction {
+            connection
+                .prepareStatement("DELETE FROM calendars WHERE id = ?")
+                .use { statement ->
+                    statement.setString(1, calendarId)
+                    statement.executeUpdate()
+                }
+        }
+    }
+
+    @Synchronized
     override fun saveLocalResource(
         calendarId: String,
         resource: CalDavObject,

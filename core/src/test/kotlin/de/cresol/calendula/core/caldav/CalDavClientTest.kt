@@ -473,6 +473,75 @@ class CalDavClientTest {
         }
     }
 
+    @Test
+    fun `createCalendar sends MKCALENDAR with displayname, color, and description`() =
+        withServer { baseUrl, requests, respond ->
+            respond { request ->
+                assertEquals("MKCALENDAR", request.method)
+                assertEquals("/calendars/cresol/personal-projects/", request.path)
+                assertTrue(request.body.contains("<d:displayname>Personal Projects</d:displayname>"))
+                assertTrue(request.body.contains("<a:calendar-color>#226F6B</a:calendar-color>"))
+                assertTrue(request.body.contains("<c:calendar-description>Side quests</c:calendar-description>"))
+                FakeResponse(201)
+            }
+
+            val client = CalDavClient(baseUrl)
+            val home = url(baseUrl, "/calendars/cresol/")
+            val created =
+                runBlocking {
+                    client.createCalendar(
+                        calendarHomeUrl = home,
+                        slug = "personal-projects",
+                        displayName = "Personal Projects",
+                        colorHex = "#226f6b",
+                        description = "Side quests",
+                    )
+                }
+
+            assertEquals("/calendars/cresol/personal-projects/", created.href.encodedPath)
+            assertEquals("Personal Projects", created.displayName)
+            assertEquals("#226F6B", created.colorHex)
+            assertEquals("Side quests", created.description)
+            assertTrue(created.writable)
+            assertEquals(1, requests.size)
+        }
+
+    @Test
+    fun `updateCalendarProperties sends PROPPATCH and deleteCalendar sends DELETE`() =
+        withServer { baseUrl, requests, respond ->
+            respond { request ->
+                when (request.method) {
+                    "PROPPATCH" -> {
+                        assertEquals("/calendars/cresol/work/", request.path)
+                        assertTrue(request.body.contains("<d:displayname>Work Renamed</d:displayname>"))
+                        assertTrue(request.body.contains("<a:calendar-color>#D97706</a:calendar-color>"))
+                        FakeResponse(207, """<d:multistatus xmlns:d="DAV:"/>""")
+                    }
+
+                    "DELETE" -> {
+                        assertEquals("/calendars/cresol/work/", request.path)
+                        FakeResponse(204)
+                    }
+
+                    else -> FakeResponse(405)
+                }
+            }
+
+            val client = CalDavClient(baseUrl)
+            val calUrl = url(baseUrl, "/calendars/cresol/work/")
+            runBlocking {
+                client.updateCalendarProperties(
+                    calendarUrl = calUrl,
+                    displayName = "Work Renamed",
+                    colorHex = "#D97706",
+                    description = "Updated",
+                )
+                client.deleteCalendar(calUrl)
+            }
+
+            assertEquals(listOf("PROPPATCH", "DELETE"), requests.map { it.method })
+        }
+
     private fun testWritableClient(
         baseUrl: HttpUrl,
         collectionUrl: HttpUrl,

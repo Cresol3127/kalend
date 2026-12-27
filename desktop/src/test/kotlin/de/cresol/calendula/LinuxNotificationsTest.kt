@@ -86,7 +86,7 @@ class LinuxNotificationsTest {
         assertTrue(matchRule.contains("sender='org.freedesktop.Notifications'"))
         assertTrue(matchRule.contains("interface='org.freedesktop.Notifications'"))
         val call = server.notifyCalls.single()
-        assertEquals("Calendula", call.appName)
+        assertEquals("Kalend", call.appName)
         assertEquals(alert.title, call.summary)
         assertEquals(alert.body.replace("\u0000", ""), call.body)
         assertEquals(

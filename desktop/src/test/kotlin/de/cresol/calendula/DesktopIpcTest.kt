@@ -86,12 +86,12 @@ class DesktopIpcTest {
                     .of("")
                     .toAbsolutePath(),
             ) { it.parent }
-                .map { dir -> dir.resolve("desktop/calendula-desktop.desktop") }
+                .map { dir -> dir.resolve("desktop/kalend.desktop") }
                 .filter {
                     java.nio.file.Files
                         .isRegularFile(it)
                 }.firstOrNull()
-                ?: error("desktop/calendula-desktop.desktop not found")
+                ?: error("desktop/kalend.desktop not found")
         val content =
             java.nio.file.Files
                 .readString(entry)

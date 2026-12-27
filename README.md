@@ -51,9 +51,9 @@ cd calendula-desktop
 
 ---
 
-<img src="desktop/icons/calendula.png" alt="Calendula’s calendar and flower mark" width="48" align="left">
+<img src="desktop/icons/kalend.png" alt="Kalend app icon" width="48" align="left">
 
-The calendar and flower mark comes from [**Calendula for Android**](https://codeberg.org/jlmakiola/calendula) by **Jean-Luc Makiola** (reference parity target: Android `v2.27.0`). Thanks, Jean-Luc, for the original design and color system.
+**Kalend** is an independent Linux desktop calendar based on [**Calendula for Android**](https://codeberg.org/jlmakiola/calendula) by **Jean-Luc Makiola** (reference parity target: Android `v3.0.1`). Kalend uses its own name and icon in compliance with upstream Section 7 terms.
 
 Independent Linux app by [Cresol](https://github.com/Cresol3127) ·
-[MIT](LICENSE) · [Credits](NOTICE) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+[GPL-3.0-or-later](LICENSE) · [Credits & Notice](NOTICE) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)

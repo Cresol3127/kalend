@@ -20,7 +20,7 @@ cd "$root"
 
 dest="${CALENDULA_INSTALL_DIR:-$HOME/.local/opt/calendula-desktop}"
 launcher="${CALENDULA_LAUNCHER:-$HOME/.local/bin/calendula-desktop}"
-app_src="desktop/build/compose/binaries/main/app/calendula-desktop"
+app_src="desktop/build/compose/binaries/main/app/kalend"
 build=1
 for arg in "$@"; do
     case "$arg" in
@@ -122,7 +122,7 @@ if grep -qiE 'bad magic|mismatch|not compatible' "$tmp/verify.log"; then
 fi
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
-install -Dm644 desktop/icons/calendula.png "$data_home/icons/hicolor/256x256/apps/calendula-desktop.png"
+install -Dm644 desktop/icons/kalend.png "$data_home/icons/hicolor/256x256/apps/kalend.png"
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q -t "$data_home/icons/hicolor" >/dev/null 2>&1 || true
 fi

@@ -21,6 +21,9 @@ interface CalendarStore : AutoCloseable {
     /** Removes an app-owned local calendar and its resources/events. */
     fun deleteLocalCalendar(calendarId: String)
 
+    /** Removes a calendar (local or synced) and its cached resources/events. */
+    fun deleteCalendar(calendarId: String)
+
     /** Stores a resource written by the app itself, without using the remote outbox. */
     fun saveLocalResource(
         calendarId: String,

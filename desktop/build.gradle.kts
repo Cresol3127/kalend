@@ -51,12 +51,12 @@ compose.desktop {
             modules("java.sql")
             // No jpackage installers. The portable artifact is a single-file
             // AppImage produced by scripts/build-appimage.sh.
-            packageName = "calendula-desktop"
+            packageName = "kalend"
             packageVersion = project.version.toString()
-            description = "A Material 3 Expressive calendar for the Linux desktop"
+            description = "Kalend — an unofficial Material 3 Expressive calendar for the Linux desktop, based on Calendula"
             vendor = "Cresol3127"
             linux {
-                iconFile.set(project.file("icons/calendula.png"))
+                iconFile.set(project.file("icons/kalend.png"))
                 menuGroup = "Office"
             }
         }

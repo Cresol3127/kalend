@@ -144,23 +144,23 @@ internal object DesktopOpenSourceLicenses {
                 licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
             ),
             DesktopAttribution(
-                name = "Calendula for Android (adapted mark and calendar styling)",
+                name = "Calendula by Jean-Luc Makiola (upstream Android calendar)",
                 copyright = "2022–2026 Jean-Luc Makiola",
-                license = "MIT",
+                license = "GPL-3.0-or-later (v3.0+) / MIT (≤ v2.27.0)",
                 sourceUrl = "https://codeberg.org/jlmakiola/calendula",
-                licenseUrl = "https://opensource.org/license/mit",
+                licenseUrl = "https://www.gnu.org/licenses/gpl-3.0.html",
             ),
         )
 }
 
 internal const val OPEN_SOURCE_LICENSES_INTRO =
-    "Calendula Desktop includes or adapts the work below. Select any entry to open its source code."
+    "Kalend is an unofficial Linux desktop calendar based on Calendula by Jean-Luc Makiola. Select any entry to open its source code."
 internal const val OPEN_SOURCE_LICENSES_FOOTER =
     "Every project here is included under the license shown; entries marked as adapted are noted above."
 private const val OPEN_SOURCE_LICENSES_DESKTOP_NOTE =
-    "The desktop application is independently maintained and licensed under MIT. " +
-        "The full MIT and bundled Roboto license texts are included with the project; see LICENSE, NOTICE, " +
-        "and desktop/src/main/resources/fonts/LICENSE-Roboto.txt."
+    "Kalend is independently maintained and licensed under the GNU General Public License v3.0 or later " +
+        "with upstream Section 7 attribution and naming terms. See LICENSE, NOTICE, " +
+        "and desktop/src/main/resources/fonts/LICENSE-*.txt for full license texts."
 
 internal fun DesktopAttribution.subtitle(): String = "© $copyright · $license"
 
