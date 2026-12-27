@@ -1,12 +1,20 @@
-<h1 align="center">
-  <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/artwork/compact-dark.png">
-    <source media="(max-width: 600px)" srcset="docs/artwork/compact-light.png">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/artwork/calendula-dark.png">
-    <img src="docs/artwork/calendula-light.png" width="100%" alt="Calendula Desktop — A Linux calendar for local events and CalDAV">
-  </picture>
-</h1>
+<p align="center">
+  <img src="desktop/icons/kalend.png" alt="Kalend icon" width="88">
+</p>
 
+<h1 align="center">Kalend</h1>
+
+<p align="center">
+  An unofficial Linux desktop port of <a href="https://codeberg.org/jlmakiola/calendula"><strong>Calendula for Android</strong></a> by Jean-Luc Makiola.
+</p>
+
+<p align="center">
+  <strong><a href="#try-it">Try it</a></strong> &nbsp; · &nbsp;
+  <a href="GALLERY.md">UI Gallery</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Cresol3127/kalend/releases">Releases</a> &nbsp; · &nbsp;
+  <a href="docs/README.md">Guides</a> &nbsp; · &nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 <p align="center">
   <strong><a href="#try-it">Try it</a></strong> &nbsp; · &nbsp;
   <a href="GALLERY.md">UI Gallery</a> &nbsp; · &nbsp;
