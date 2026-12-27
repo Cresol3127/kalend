@@ -1,11 +1,22 @@
 package de.cresol.calendula
 
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardWatchEventKinds
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
 internal enum class AppearanceMode(
@@ -85,6 +96,9 @@ internal object GtkThemeDetector {
                             ?: normalizeSettingValue(
                                 runCatching { settingReader(DCONF_GTK_THEME) }.getOrNull(),
                             )
+                            ?: parsePortalString(
+                                runCatching { settingReader(PORTAL_GTK_THEME) }.getOrNull(),
+                            )
                 }
                 return cachedDesktopTheme
             }
@@ -94,8 +108,14 @@ internal object GtkThemeDetector {
                     ?: settingsIni.darkPreference.takeIf { settingsIni.themeName != null }
                     ?: parseColorScheme(runCatching { settingReader(PORTAL_COLOR_SCHEME) }.getOrNull())
                     ?: parseColorScheme(runCatching { settingReader(GNOME_COLOR_SCHEME) }.getOrNull())
+                    ?: parseColorScheme(runCatching { settingReader(DCONF_COLOR_SCHEME) }.getOrNull())
                     ?: parseThemeVariant(desktopGtkTheme())
                     ?: settingsIni.darkPreference
+
+            val portalAccent =
+                parsePortalAccentColor(
+                    runCatching { settingReader(PORTAL_ACCENT_COLOR) }.getOrNull(),
+                )
 
             val tokens =
                 resolveThemeCssTokens(
@@ -116,7 +136,11 @@ internal object GtkThemeDetector {
                 if (tokens.isEmpty()) {
                     null
                 } else {
-                    mapTokensToPalette(tokens = tokens, dark = prefersDark)
+                    mapTokensToPalette(
+                        tokens = tokens,
+                        dark = prefersDark,
+                        portalAccent = portalAccent,
+                    )
                 }
 
             SystemThemeSnapshot(
@@ -155,7 +179,96 @@ internal object GtkThemeDetector {
         }
     }
 
+    /**
+     * Emits a fresh [SystemThemeSnapshot] whenever GTK config files change on disk
+     * (e.g. clicking Apply in nwg-look) and also polls periodically as a fallback
+     * for D-Bus portal / dconf-only changes.
+     */
+    fun watchThemeChanges(
+        environment: Map<String, String> = System.getenv(),
+        configHome: Path = configHome(environment),
+        pollIntervalMillis: Long = 5_000L,
+    ): Flow<SystemThemeSnapshot> =
+        channelFlow {
+            val pollJob =
+                launch(Dispatchers.IO) {
+                    while (isActive) {
+                        delay(pollIntervalMillis)
+                        trySend(detect(environment = environment, configHome = configHome))
+                    }
+                }
+            val watchJob =
+                launch(Dispatchers.IO) {
+                    runCatching {
+                        FileSystems.getDefault().newWatchService().use { watchService ->
+                            val dirsToWatch =
+                                listOf(
+                                    configHome,
+                                    configHome.resolve("gtk-4.0"),
+                                    configHome.resolve("gtk-3.0"),
+                                ).filter { Files.isDirectory(it) }
+                            if (dirsToWatch.isEmpty()) return@use
+                            for (dir in dirsToWatch) {
+                                runCatching {
+                                    dir.register(
+                                        watchService,
+                                        StandardWatchEventKinds.ENTRY_CREATE,
+                                        StandardWatchEventKinds.ENTRY_MODIFY,
+                                        StandardWatchEventKinds.ENTRY_DELETE,
+                                    )
+                                }
+                            }
+                            while (isActive) {
+                                val key = watchService.poll(500L, TimeUnit.MILLISECONDS) ?: continue
+                                var relevant = false
+                                for (event in key.pollEvents()) {
+                                    val changedName = event.context()?.toString().orEmpty()
+                                    if (
+                                        changedName == "settings.ini" ||
+                                        changedName == "gtk.css" ||
+                                        changedName == "gtk-dark.css" ||
+                                        changedName == "gtk-4.0" ||
+                                        changedName == "gtk-3.0"
+                                    ) {
+                                        relevant = true
+                                    }
+                                }
+                                key.reset()
+                                if (relevant) {
+                                    delay(150L)
+                                    trySend(detect(environment = environment, configHome = configHome))
+                                }
+                            }
+                        }
+                    }
+                }
+            pollJob.join()
+            watchJob.join()
+        }
+
+    internal fun parsePortalString(value: String?): String? {
+        val trimmed = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val quoted = PORTAL_QUOTED_STRING_REGEX.find(trimmed)?.groupValues?.get(1)
+        return normalizeSettingValue(quoted ?: trimmed)
+    }
+
+    internal fun parsePortalAccentColor(value: String?): Color? {
+        val trimmed = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+        val match = PORTAL_ACCENT_TUPLE_REGEX.find(trimmed) ?: return null
+        val r = match.groupValues[1].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        val g = match.groupValues[2].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        val b = match.groupValues[3].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        if (r !in 0f..1f || g !in 0f..1f || b !in 0f..1f) return null
+        return Color(red = r, green = g, blue = b, alpha = 1f)
+    }
+
     internal fun parseDefineColors(css: String): Map<String, Color> {
+        val rawDefinitions = extractRawDefineColors(css)
+        if (rawDefinitions.isEmpty()) return emptyMap()
+        return resolveDefineColors(rawDefinitions)
+    }
+
+    private fun extractRawDefineColors(css: String): LinkedHashMap<String, String> {
         val strippedCss = CSS_COMMENT_REGEX.replace(css, " ")
         val rawDefinitions = LinkedHashMap<String, String>()
         for (match in DEFINE_COLOR_REGEX.findAll(strippedCss)) {
@@ -165,6 +278,10 @@ internal object GtkThemeDetector {
                 rawDefinitions[name] = rawValue
             }
         }
+        return rawDefinitions
+    }
+
+    private fun resolveDefineColors(rawDefinitions: Map<String, String>): Map<String, Color> {
         if (rawDefinitions.isEmpty()) return emptyMap()
 
         val resolvedCache = HashMap<String, Color?>()
@@ -176,16 +293,7 @@ internal object GtkThemeDetector {
             if (!visiting.add(name)) return null
             val color =
                 try {
-                    if (rawValue.startsWith("@")) {
-                        val target = rawValue.substring(1).trim()
-                        if (target.isEmpty() || target.any(Char::isWhitespace)) {
-                            null
-                        } else {
-                            resolveToken(target)
-                        }
-                    } else {
-                        parseCssColor(rawValue)
-                    }
+                    parseCssColorExpression(rawValue, ::resolveToken)
                 } finally {
                     visiting.remove(name)
                 }
@@ -200,25 +308,156 @@ internal object GtkThemeDetector {
         return result
     }
 
-    internal fun parseCssColor(raw: String): Color? {
+    internal fun parseCssColor(raw: String): Color? = parseCssColorExpression(raw, tokenResolver = null)
+
+    private fun parseCssColorExpression(
+        raw: String,
+        tokenResolver: ((String) -> Color?)?,
+    ): Color? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
-        if (trimmed.equals("transparent", ignoreCase = true)) {
-            return Color.Transparent
+        if (trimmed.startsWith("@")) {
+            val target = trimmed.substring(1).trim()
+            if (target.isEmpty() || target.any(Char::isWhitespace)) return null
+            return tokenResolver?.invoke(target)
+        }
+        val lower = trimmed.lowercase(Locale.ROOT)
+        when (lower) {
+            "transparent" -> return Color.Transparent
+            "black" -> return Color.Black
+            "white" -> return Color.White
         }
         if (trimmed.startsWith("#")) {
             return parseHexColor(trimmed.substring(1))
         }
-        val lower = trimmed.lowercase(Locale.ROOT)
-        return when {
-            lower.startsWith("rgb(") && trimmed.endsWith(")") ->
-                parseRgbFunction(trimmed.substring(4, trimmed.length - 1), hasAlpha = false)
-
-            lower.startsWith("rgba(") && trimmed.endsWith(")") ->
-                parseRgbFunction(trimmed.substring(5, trimmed.length - 1), hasAlpha = true)
-
-            else -> null
+        val openParen = trimmed.indexOf('(')
+        if (openParen > 0 && trimmed.endsWith(")")) {
+            val fn = lower.substring(0, openParen).trim()
+            val argsText = trimmed.substring(openParen + 1, trimmed.length - 1)
+            return when (fn) {
+                "rgb" -> parseRgbFunction(argsText, hasAlpha = false)
+                "rgba" -> parseRgbFunction(argsText, hasAlpha = true)
+                "alpha" -> parseAlphaFunction(argsText, tokenResolver)
+                "shade" -> parseShadeFunction(argsText, tokenResolver)
+                "mix" -> parseMixFunction(argsText, tokenResolver)
+                "lighter" ->
+                    parseCssColorExpression(argsText, tokenResolver)?.let { shadeColor(it, 1.3f) }
+                "darker" ->
+                    parseCssColorExpression(argsText, tokenResolver)?.let { shadeColor(it, 0.7f) }
+                else -> null
+            }
         }
+        return null
+    }
+
+    private fun splitTopLevelArgs(argsText: String): List<String> {
+        val args = mutableListOf<String>()
+        var depth = 0
+        var start = 0
+        for (index in argsText.indices) {
+            when (argsText[index]) {
+                '(' -> depth++
+                ')' -> depth--
+                ',' ->
+                    if (depth == 0) {
+                        args.add(argsText.substring(start, index).trim())
+                        start = index + 1
+                    }
+            }
+        }
+        if (depth != 0) return emptyList()
+        args.add(argsText.substring(start).trim())
+        return args
+    }
+
+    private fun parseAlphaFunction(
+        argsText: String,
+        tokenResolver: ((String) -> Color?)?,
+    ): Color? {
+        val args = splitTopLevelArgs(argsText)
+        if (args.size != 2) return null
+        val base = parseCssColorExpression(args[0], tokenResolver) ?: return null
+        val factor = args[1].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        return base.copy(alpha = (base.alpha * factor).coerceIn(0f, 1f))
+    }
+
+    private fun parseShadeFunction(
+        argsText: String,
+        tokenResolver: ((String) -> Color?)?,
+    ): Color? {
+        val args = splitTopLevelArgs(argsText)
+        if (args.size != 2) return null
+        val base = parseCssColorExpression(args[0], tokenResolver) ?: return null
+        val factor = args[1].toFloatOrNull()?.takeIf(Float::isFinite) ?: return null
+        return shadeColor(base, factor)
+    }
+
+    private fun parseMixFunction(
+        argsText: String,
+        tokenResolver: ((String) -> Color?)?,
+    ): Color? {
+        val args = splitTopLevelArgs(argsText)
+        if (args.size != 3) return null
+        val first = parseCssColorExpression(args[0], tokenResolver) ?: return null
+        val second = parseCssColorExpression(args[1], tokenResolver) ?: return null
+        val factor = args[2].toFloatOrNull()?.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: return null
+        val inv = 1f - factor
+        return Color(
+            red = (first.red * inv + second.red * factor).coerceIn(0f, 1f),
+            green = (first.green * inv + second.green * factor).coerceIn(0f, 1f),
+            blue = (first.blue * inv + second.blue * factor).coerceIn(0f, 1f),
+            alpha = (first.alpha * inv + second.alpha * factor).coerceIn(0f, 1f),
+        )
+    }
+
+    private fun shadeColor(
+        color: Color,
+        factor: Float,
+    ): Color {
+        val r = color.red.coerceIn(0f, 1f)
+        val g = color.green.coerceIn(0f, 1f)
+        val b = color.blue.coerceIn(0f, 1f)
+        val maxChannel = max(r, max(g, b))
+        val minChannel = min(r, min(g, b))
+        val delta = maxChannel - minChannel
+        val lightness = ((maxChannel + minChannel) / 2f * factor).coerceIn(0f, 1f)
+        if (delta < 1e-5f) {
+            return Color(red = lightness, green = lightness, blue = lightness, alpha = color.alpha)
+        }
+        val origLightness = (maxChannel + minChannel) / 2f
+        val saturation =
+            (
+                if (origLightness > 0.5f) {
+                    delta / (2f - maxChannel - minChannel)
+                } else {
+                    delta / (maxChannel + minChannel)
+                } * factor
+            ).coerceIn(0f, 1f)
+        val hue =
+            when (maxChannel) {
+                r -> ((g - b) / delta + if (g < b) 6f else 0f) * 60f
+                g -> ((b - r) / delta + 2f) * 60f
+                else -> ((r - g) / delta + 4f) * 60f
+            }
+        val h = ((hue % 360f) + 360f) % 360f
+        val c = (1f - abs(2f * lightness - 1f)) * saturation
+        val x = c * (1f - abs((h / 60f) % 2f - 1f))
+        val m = lightness - c / 2f
+        val (r1, g1, b1) =
+            when ((h / 60f).toInt()) {
+                0 -> Triple(c, x, 0f)
+                1 -> Triple(x, c, 0f)
+                2 -> Triple(0f, c, x)
+                3 -> Triple(0f, x, c)
+                4 -> Triple(x, 0f, c)
+                else -> Triple(c, 0f, x)
+            }
+        return Color(
+            red = (r1 + m).coerceIn(0f, 1f),
+            green = (g1 + m).coerceIn(0f, 1f),
+            blue = (b1 + m).coerceIn(0f, 1f),
+            alpha = color.alpha,
+        )
     }
 
     private fun parseHexColor(hex: String): Color? {
@@ -300,6 +539,7 @@ internal object GtkThemeDetector {
     private fun mapTokensToPalette(
         tokens: Map<String, Color>,
         dark: Boolean,
+        portalAccent: Color? = null,
     ): GtkThemePalette {
         val windowBg =
             tokens.firstOf(
@@ -335,7 +575,7 @@ internal object GtkThemeDetector {
                 "accent_bg_color",
                 "accent_color",
                 "theme_selected_bg_color",
-            ) ?: DEFAULT_ACCENT
+            ) ?: portalAccent ?: DEFAULT_ACCENT
 
         val accentFg =
             tokens.firstOf(
@@ -425,8 +665,19 @@ internal object GtkThemeDetector {
                 listOf("gtk.css")
             }
 
+        fun hasCorePaletteTokens(tokens: Map<String, Color>): Boolean =
+            tokens.firstOf(
+                "window_bg_color",
+                "theme_bg_color",
+                "theme_base_color",
+                "view_bg_color",
+                "accent_bg_color",
+                "accent_color",
+                "theme_selected_bg_color",
+            ) != null
+
         fun matchesPolarity(tokens: Map<String, Color>): Boolean {
-            if (tokens.isEmpty()) return false
+            if (!hasCorePaletteTokens(tokens)) return false
             if (explicitDark == null) return true
             val inferred = inferDarkFromTokens(tokens)
             return inferred == null || inferred == explicitDark
@@ -556,33 +807,39 @@ internal object GtkThemeDetector {
         return roots.distinct()
     }
 
-    private fun readCssTokens(
+    private fun readCssTokens(cssFile: Path): Map<String, Color> {
+        val rawDefinitions = collectRawDefineColors(cssFile)
+        if (rawDefinitions.isEmpty()) return emptyMap()
+        return resolveDefineColors(rawDefinitions)
+    }
+
+    private fun collectRawDefineColors(
         cssFile: Path,
         visited: MutableSet<Path> = HashSet(),
         depth: Int = 0,
-    ): Map<String, Color> =
+    ): LinkedHashMap<String, String> =
         runCatching {
-            if (depth > MAX_CSS_IMPORT_DEPTH) return@runCatching emptyMap()
+            if (depth > MAX_CSS_IMPORT_DEPTH) return@runCatching LinkedHashMap()
             val normalized = cssFile.toAbsolutePath().normalize()
-            if (!visited.add(normalized)) return@runCatching emptyMap()
-            if (!Files.isRegularFile(normalized)) return@runCatching emptyMap()
+            if (!visited.add(normalized)) return@runCatching LinkedHashMap()
+            if (!Files.isRegularFile(normalized)) return@runCatching LinkedHashMap()
             val size = Files.size(normalized)
-            if (size <= 0L || size > MAX_CSS_BYTES) return@runCatching emptyMap()
+            if (size <= 0L || size > MAX_CSS_BYTES) return@runCatching LinkedHashMap()
             val rawCss = Files.readString(normalized)
             val stripped = CSS_COMMENT_REGEX.replace(rawCss, " ")
-            val merged = LinkedHashMap<String, Color>()
+            val merged = LinkedHashMap<String, String>()
             val parent = normalized.parent
             if (parent != null) {
                 for (match in CSS_IMPORT_REGEX.findAll(stripped)) {
                     val target = (match.groupValues[1].ifEmpty { match.groupValues[2] }).trim()
                     if (target.isEmpty() || "://" in target || target.startsWith("resource:")) continue
                     val imported = runCatching { parent.resolve(target).normalize() }.getOrNull() ?: continue
-                    merged.putAll(readCssTokens(imported, visited, depth + 1))
+                    merged.putAll(collectRawDefineColors(imported, visited, depth + 1))
                 }
             }
-            merged.putAll(parseDefineColors(rawCss))
+            merged.putAll(extractRawDefineColors(rawCss))
             merged
-        }.getOrDefault(emptyMap())
+        }.getOrDefault(LinkedHashMap())
 
     private fun resolveHomeDirectory(environment: Map<String, String>): Path? =
         runCatching {
@@ -627,63 +884,90 @@ internal object GtkThemeDetector {
     )
 
     private fun readGtkSettingsInfo(configHome: Path): GtkSettingsIni {
-        var darkPreference: Boolean? = null
-        var themeName: String? = null
-        var latestModifiedMillis = 0L
         val orderedFiles =
             TOOLKIT_VERSIONS
                 .map { configHome.resolve(it).resolve("settings.ini") }
                 .sortedByDescending { fileLastModifiedMillis(it) }
-        for (settingsFile in orderedFiles) {
-            runCatching {
-                if (!Files.isRegularFile(settingsFile) || Files.size(settingsFile) > MAX_SETTINGS_BYTES) {
-                    return@runCatching
-                }
-                val modified = fileLastModifiedMillis(settingsFile)
-                if (modified > latestModifiedMillis) latestModifiedMillis = modified
-                var inSettings = false
-                for (line in Files.readAllLines(settingsFile)) {
-                    val trimmed = line.trim()
-                    when {
-                        trimmed.startsWith("[") && trimmed.endsWith("]") -> {
-                            inSettings = trimmed == "[Settings]"
-                        }
+        val parsedEntries =
+            orderedFiles.mapNotNull { settingsFile ->
+                readSingleGtkSettingsIni(settingsFile)
+            }
+        if (parsedEntries.isEmpty()) return GtkSettingsIni()
 
-                        inSettings && '=' in trimmed -> {
-                            val key = trimmed.substringBefore('=').trim()
-                            val value = trimmed.substringAfter('=').trim()
-                            when (key) {
-                                "gtk-application-prefer-dark-theme" -> {
-                                    if (darkPreference == null) {
-                                        darkPreference =
-                                            when {
-                                                value.equals("true", ignoreCase = true) -> true
-                                                value.equals("false", ignoreCase = true) -> false
-                                                else -> value.toIntOrNull()?.let { it != 0 }
-                                            }
-                                    }
-                                }
+        val primary = parsedEntries.first()
+        var themeName = primary.themeName
+        var darkPreference = primary.darkPreference
+        val latestModifiedMillis = parsedEntries.maxOf { it.lastModifiedMillis }
 
-                                "gtk-theme-name" -> {
-                                    if (themeName == null) {
-                                        themeName = normalizeSettingValue(value)
-                                    }
-                                    if (darkPreference == null) {
-                                        darkPreference = parseThemeVariant(value)
-                                    }
-                                }
-                            }
-                        }
-                    }
+        for (entry in parsedEntries.drop(1)) {
+            if (themeName == null && entry.themeName != null) {
+                themeName = entry.themeName
+                if (darkPreference == null) {
+                    darkPreference = entry.darkPreference
                 }
+            } else if (
+                darkPreference == null &&
+                (themeName == null || entry.themeName == null || entry.themeName == themeName)
+            ) {
+                darkPreference = entry.darkPreference
             }
         }
+
         return GtkSettingsIni(
             darkPreference = darkPreference,
             themeName = themeName,
             lastModifiedMillis = latestModifiedMillis,
         )
     }
+
+    private fun readSingleGtkSettingsIni(settingsFile: Path): GtkSettingsIni? =
+        runCatching {
+            if (!Files.isRegularFile(settingsFile) || Files.size(settingsFile) > MAX_SETTINGS_BYTES) {
+                return@runCatching null
+            }
+            var darkPreference: Boolean? = null
+            var themeName: String? = null
+            var inSettings = false
+            for (line in Files.readAllLines(settingsFile)) {
+                val trimmed = line.trim()
+                when {
+                    trimmed.startsWith("[") && trimmed.endsWith("]") -> {
+                        inSettings = trimmed == "[Settings]"
+                    }
+
+                    inSettings && '=' in trimmed -> {
+                        val key = trimmed.substringBefore('=').trim()
+                        val value = trimmed.substringAfter('=').trim()
+                        when (key) {
+                            "gtk-application-prefer-dark-theme" -> {
+                                darkPreference =
+                                    when {
+                                        value.equals("true", ignoreCase = true) -> true
+                                        value.equals("false", ignoreCase = true) -> false
+                                        else -> value.toIntOrNull()?.let { it != 0 }
+                                    }
+                            }
+
+                            "gtk-theme-name" -> {
+                                themeName = normalizeSettingValue(value)
+                                if (darkPreference == null) {
+                                    darkPreference = parseThemeVariant(value)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (themeName == null && darkPreference == null) {
+                null
+            } else {
+                GtkSettingsIni(
+                    darkPreference = darkPreference,
+                    themeName = themeName,
+                    lastModifiedMillis = fileLastModifiedMillis(settingsFile),
+                )
+            }
+        }.getOrNull()
 
     private fun readDesktopSetting(setting: String): String? =
         when (setting) {
@@ -713,12 +997,59 @@ internal object GtkThemeDetector {
                     "color-scheme",
                 )
 
+            PORTAL_ACCENT_COLOR ->
+                runCommand(
+                    "busctl",
+                    "--user",
+                    "call",
+                    "org.freedesktop.portal.Desktop",
+                    "/org/freedesktop/portal/desktop",
+                    "org.freedesktop.portal.Settings",
+                    "Read",
+                    "ss",
+                    "org.freedesktop.appearance",
+                    "accent-color",
+                ) ?: runCommand(
+                    "gdbus",
+                    "call",
+                    "--session",
+                    "--dest",
+                    "org.freedesktop.portal.Desktop",
+                    "--object-path",
+                    "/org/freedesktop/portal/desktop",
+                    "--method",
+                    "org.freedesktop.portal.Settings.Read",
+                    "org.freedesktop.appearance",
+                    "accent-color",
+                )
+
+            PORTAL_GTK_THEME ->
+                runCommand(
+                    "busctl",
+                    "--user",
+                    "call",
+                    "org.freedesktop.portal.Desktop",
+                    "/org/freedesktop/portal/desktop",
+                    "org.freedesktop.portal.Settings",
+                    "Read",
+                    "ss",
+                    "org.gnome.desktop.interface",
+                    "gtk-theme",
+                )
+
             GNOME_COLOR_SCHEME ->
                 runCommand(
                     "gsettings",
                     "get",
                     "org.gnome.desktop.interface",
                     "color-scheme",
+                )
+
+            DCONF_COLOR_SCHEME ->
+                runCommand(
+                    "dconf",
+                    "read",
+                    "/org/gnome/desktop/interface/color-scheme",
                 )
 
             GTK_THEME ->
@@ -763,12 +1094,18 @@ internal object GtkThemeDetector {
 
     private val TOOLKIT_VERSIONS = listOf("gtk-4.0", "gtk-3.0")
     private const val PORTAL_COLOR_SCHEME = "portal-color-scheme"
+    private const val PORTAL_ACCENT_COLOR = "portal-accent-color"
+    private const val PORTAL_GTK_THEME = "portal-gtk-theme"
     private const val GNOME_COLOR_SCHEME = "gnome-color-scheme"
+    private const val DCONF_COLOR_SCHEME = "dconf-color-scheme"
     private const val GTK_THEME = "gtk-theme"
     private const val DCONF_GTK_THEME = "dconf-gtk-theme"
     private const val PORTAL_DARK = 1
     private const val PORTAL_LIGHT = 2
     private val COLOR_SCHEME_VALUE = Regex("""(?<![a-z0-9])([012])(?![0-9])""")
+    private val PORTAL_QUOTED_STRING_REGEX = Regex(""""([^"]+)"""")
+    private val PORTAL_ACCENT_TUPLE_REGEX =
+        Regex("""(\d+(?:\.\d+)?)\s*,?\s+(\d+(?:\.\d+)?)\s*,?\s+(\d+(?:\.\d+)?)""")
     private val THEME_VARIANT_SUFFIX = Regex(""":(dark|light)$""", RegexOption.IGNORE_CASE)
     private val CSS_COMMENT_REGEX = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
     private val CSS_IMPORT_REGEX = Regex("""@import\s+(?:url\(\s*['"]?([^'"\)]+)['"]?\s*\)|['"]([^'"]+)['"])\s*;""")

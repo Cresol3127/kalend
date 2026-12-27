@@ -1033,9 +1033,8 @@ private fun CalendulaWindowContent(
     var accountConfiguration by remember { mutableStateOf(preload.accountConfiguration) }
     val systemTheme by
         produceState(initialValue = preload.systemTheme) {
-            while (true) {
-                delay(5_000)
-                value = withContext(Dispatchers.IO) { GtkThemeDetector.detect() }
+            GtkThemeDetector.watchThemeChanges().collect { snapshot ->
+                value = snapshot
             }
         }
     val pureBlack = preferences.appearanceMode == AppearanceMode.BLACK

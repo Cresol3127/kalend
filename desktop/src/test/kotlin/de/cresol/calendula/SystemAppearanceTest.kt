@@ -433,6 +433,98 @@ class SystemAppearanceTest {
     }
 
     @Test
+    fun `cross-file import alias and dconf color-scheme and portal accent work together`() {
+        val homeDir = Files.createDirectories(tempDirectory.resolve("home"))
+        val configDir = Files.createDirectories(tempDirectory.resolve("config"))
+        val themeDir = Files.createDirectories(homeDir.resolve(".themes/ImportTheme/gtk-4.0"))
+        Files.writeString(
+            themeDir.resolve("colors.css"),
+            """
+            @define-color palette_bg #1D2021;
+            @define-color palette_fg #FBF1C7;
+            """.trimIndent(),
+        )
+        Files.writeString(
+            themeDir.resolve("gtk-dark.css"),
+            """
+            @import url("colors.css");
+            @define-color window_bg_color @palette_bg;
+            @define-color window_fg_color @palette_fg;
+            @define-color borders alpha(@palette_fg, 0.15);
+            """.trimIndent(),
+        )
+
+        val snapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    when (key) {
+                        "dconf-gtk-theme" -> "'ImportTheme'"
+                        "dconf-color-scheme" -> "'prefer-dark'"
+                        "portal-accent-color" -> "v (ddd) 0.5 0.75 0.25"
+                        else -> null
+                    }
+                },
+            )
+
+        assertTrue(snapshot.prefersDark)
+        assertEquals(Color(0xFF1D2021), snapshot.palette?.windowBg)
+        assertEquals(Color(0xFFFBF1C7), snapshot.palette?.windowFg)
+        assertEquals(Color(0.5f, 0.75f, 0.25f, 1f), snapshot.palette?.accent)
+        assertEquals(Color(0xFFFBF1C7).copy(alpha = 0.15f), snapshot.palette?.border)
+    }
+
+    @Test
+    fun `newer gtk-4_0 settings ini does not inherit stale dark preference from older gtk-3_0 settings ini`() {
+        val homeDir = Files.createDirectories(tempDirectory.resolve("home"))
+        val configDir = Files.createDirectories(tempDirectory.resolve("config"))
+
+        val gtk3Dir = Files.createDirectories(configDir.resolve("gtk-3.0"))
+        val gtk3File = gtk3Dir.resolve("settings.ini")
+        Files.writeString(
+            gtk3File,
+            """
+            [Settings]
+            gtk-theme-name=Gruvbox-Dark
+            gtk-application-prefer-dark-theme=true
+            """.trimIndent(),
+        )
+        Files.setLastModifiedTime(
+            gtk3File,
+            java.nio.file.attribute.FileTime
+                .fromMillis(1_000_000L),
+        )
+
+        val gtk4Dir = Files.createDirectories(configDir.resolve("gtk-4.0"))
+        val gtk4File = gtk4Dir.resolve("settings.ini")
+        Files.writeString(
+            gtk4File,
+            """
+            [Settings]
+            gtk-theme-name=Adwaita
+            """.trimIndent(),
+        )
+        Files.setLastModifiedTime(
+            gtk4File,
+            java.nio.file.attribute.FileTime
+                .fromMillis(2_000_000L),
+        )
+
+        val snapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    if (key == "dconf-color-scheme") "'prefer-light'" else null
+                },
+            )
+
+        assertFalse(snapshot.prefersDark)
+        assertEquals(Color(0xFFFAFAFA), snapshot.palette?.windowBg)
+    }
+
+    @Test
     fun `appearance mode preference is persisted`() {
         val preferences =
             Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")

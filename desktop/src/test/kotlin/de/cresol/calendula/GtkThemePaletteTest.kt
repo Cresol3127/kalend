@@ -26,19 +26,25 @@ class GtkThemePaletteTest {
             GtkThemeDetector.parseCssColor("rgba(29, 32, 33, 0.87)"),
         )
         assertEquals(Color.Transparent, GtkThemeDetector.parseCssColor("transparent"))
+        assertEquals(Color.Black, GtkThemeDetector.parseCssColor("black"))
+        assertEquals(Color.White, GtkThemeDetector.parseCssColor("white"))
+        assertEquals(Color(0.5f, 0.5f, 0.5f, 1f), GtkThemeDetector.parseCssColor("mix(#fff, #000, 0.5)"))
+        assertEquals(Color(1f, 1f, 1f, 0.5f), GtkThemeDetector.parseCssColor("alpha(#ffffff, 0.5)"))
+        assertNotNull(GtkThemeDetector.parseCssColor("shade(#7daea3, 1.1)"))
+        assertNotNull(GtkThemeDetector.parseCssColor("lighter(#7daea3)"))
+        assertNotNull(GtkThemeDetector.parseCssColor("darker(#7daea3)"))
 
         assertNull(GtkThemeDetector.parseCssColor(""))
         assertNull(GtkThemeDetector.parseCssColor("#12345"))
         assertNull(GtkThemeDetector.parseCssColor("#GGGGGG"))
         assertNull(GtkThemeDetector.parseCssColor("rgb(1, 2)"))
         assertNull(GtkThemeDetector.parseCssColor("alpha(@window_fg_color, 0.5)"))
-        assertNull(GtkThemeDetector.parseCssColor("mix(#fff, #000, 0.5)"))
         assertNull(GtkThemeDetector.parseCssColor("linear-gradient(#000, #fff)"))
         assertNull(GtkThemeDetector.parseCssColor("@some_alias"))
     }
 
     @Test
-    fun `parseDefineColors resolves aliases and ignores cycles and unsupported expressions`() {
+    fun `parseDefineColors resolves aliases functions and ignores cycles and unsupported expressions`() {
         val css =
             """
             /* @define-color ignored_comment #000000; */
@@ -49,6 +55,8 @@ class GtkThemePaletteTest {
             @define-color cycle_b @cycle_a;
             @define-color mixed mix(#ffffff, #000000, 0.5);
             @define-color alpha_expr alpha(@base_bg, 0.5);
+            @define-color shaded_expr shade(@base_bg, 1.2);
+            @define-color unsupported linear-gradient(#000, #fff);
             @define-color accent_color rgba(125, 174, 163, 1.0);
             """.trimIndent()
 
@@ -58,11 +66,13 @@ class GtkThemePaletteTest {
         assertEquals(Color(0xFF1D2021), tokens["window_bg_color"])
         assertEquals(Color(0xFF1D2021), tokens["alias_chain"])
         assertEquals(Color(0xFF7DAEA3), tokens["accent_color"])
+        assertEquals(Color(0.5f, 0.5f, 0.5f, 1f), tokens["mixed"])
+        assertEquals(Color(0xFF1D2021).copy(alpha = 0.5f), tokens["alpha_expr"])
+        assertNotNull(tokens["shaded_expr"])
         assertNull(tokens["ignored_comment"])
         assertNull(tokens["cycle_a"])
         assertNull(tokens["cycle_b"])
-        assertNull(tokens["mixed"])
-        assertNull(tokens["alpha_expr"])
+        assertNull(tokens["unsupported"])
     }
 
     @Test

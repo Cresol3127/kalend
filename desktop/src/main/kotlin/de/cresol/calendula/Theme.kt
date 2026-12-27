@@ -20,7 +20,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-// Calendula 2.23's static schemes override only these Material roles.
+// Calendula's static schemes override Material surface & container roles cleanly so
+// Compose's default baseline purple never leaks into chips or grouped settings cards.
 internal val LightCalendulaScheme =
     lightColorScheme(
         primary = Color(0xFF3B5364),
@@ -29,10 +30,27 @@ internal val LightCalendulaScheme =
         onPrimaryContainer = Color(0xFF001E2E),
         secondary = Color(0xFF526070),
         onSecondary = Color(0xFFFFFFFF),
+        secondaryContainer = Color(0xFFD6E4F0),
+        onSecondaryContainer = Color(0xFF101D2A),
+        tertiary = Color(0xFF635A70),
+        onTertiary = Color(0xFFFFFFFF),
+        tertiaryContainer = Color(0xFFE9DFF8),
+        onTertiaryContainer = Color(0xFF1F182B),
         background = Color(0xFFFBFCFE),
         onBackground = Color(0xFF191C1F),
         surface = Color(0xFFFBFCFE),
         onSurface = Color(0xFF191C1F),
+        surfaceVariant = Color(0xFFDEE3EA),
+        onSurfaceVariant = Color(0xFF42474E),
+        outline = Color(0xFF72787F),
+        outlineVariant = Color(0xFFC2C7CE),
+        surfaceDim = Color(0xFFDBDDE0),
+        surfaceBright = Color(0xFFFBFCFE),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = Color(0xFFF4F6F9),
+        surfaceContainer = Color(0xFFEEF1F4),
+        surfaceContainerHigh = Color(0xFFE8EBEF),
+        surfaceContainerHighest = Color(0xFFE2E5E9),
     )
 
 internal val DarkCalendulaScheme =
@@ -43,10 +61,27 @@ internal val DarkCalendulaScheme =
         onPrimaryContainer = Color(0xFFCBE6FA),
         secondary = Color(0xFFB9C8DA),
         onSecondary = Color(0xFF243240),
+        secondaryContainer = Color(0xFF344555),
+        onSecondaryContainer = Color(0xFFD6E4F0),
+        tertiary = Color(0xFFCDC2DB),
+        onTertiary = Color(0xFF342C41),
+        tertiaryContainer = Color(0xFF4B4258),
+        onTertiaryContainer = Color(0xFFE9DFF8),
         background = Color(0xFF101316),
         onBackground = Color(0xFFE1E3E6),
         surface = Color(0xFF101316),
         onSurface = Color(0xFFE1E3E6),
+        surfaceVariant = Color(0xFF41474D),
+        onSurfaceVariant = Color(0xFFC1C7CE),
+        outline = Color(0xFF8B9198),
+        outlineVariant = Color(0xFF41474D),
+        surfaceDim = Color(0xFF101316),
+        surfaceBright = Color(0xFF36393C),
+        surfaceContainerLowest = Color(0xFF0B0E11),
+        surfaceContainerLow = Color(0xFF171B1E),
+        surfaceContainer = Color(0xFF1B2024),
+        surfaceContainerHigh = Color(0xFF252A2F),
+        surfaceContainerHighest = Color(0xFF30353B),
     )
 
 internal val PureBlackCalendulaScheme =
