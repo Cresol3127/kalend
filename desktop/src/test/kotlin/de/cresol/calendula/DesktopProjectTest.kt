@@ -11,7 +11,7 @@ class DesktopProjectTest {
         listOf(DesktopProject.SOURCE, DesktopProject.LICENSE, DesktopProject.CONTRIBUTE).forEach {
             openExternalUrl(it, destinations::add)
         }
-        val root = "https://github.com/Cresol3127/calendula-desktop"
+        val root = "https://github.com/Cresol3127/kalend"
         assertEquals(
             listOf(root, "$root/blob/HEAD/LICENSE", "$root/blob/HEAD/CONTRIBUTING.md"),
             destinations.map(URI::toString),
@@ -23,7 +23,7 @@ class DesktopProjectTest {
         val opened = mutableListOf<URI>()
         openExternalUrl(DesktopProject.REPORT, opened::add)
         assertEquals(
-            URI("https://github.com/Cresol3127/calendula-desktop/issues/new?template=bug.yml"),
+            URI("https://github.com/Cresol3127/kalend/issues/new?template=bug.yml"),
             opened.single(),
         )
     }

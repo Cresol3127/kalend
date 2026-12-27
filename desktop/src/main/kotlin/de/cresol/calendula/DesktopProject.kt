@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 internal object DesktopProject {
     const val APP_NAME = "Kalend"
     const val ATTRIBUTION = "Based on Calendula by Jean-Luc Makiola"
-    const val SOURCE = "https://github.com/Cresol3127/calendula-desktop"
+    const val SOURCE = "https://github.com/Cresol3127/kalend"
     const val LICENSE = "$SOURCE/blob/HEAD/LICENSE"
     const val CONTRIBUTE = "$SOURCE/blob/HEAD/CONTRIBUTING.md"
     const val REPORT = "$SOURCE/issues/new?template=bug.yml"

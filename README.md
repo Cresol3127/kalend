@@ -10,7 +10,7 @@
 <p align="center">
   <strong><a href="#try-it">Try it</a></strong> &nbsp; · &nbsp;
   <a href="GALLERY.md">UI Gallery</a> &nbsp; · &nbsp;
-  <a href="https://github.com/Cresol3127/calendula-desktop/releases">Releases</a> &nbsp; · &nbsp;
+  <a href="https://github.com/Cresol3127/kalend/releases">Releases</a> &nbsp; · &nbsp;
   <a href="docs/README.md">Guides</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
@@ -30,12 +30,12 @@
 
 ## Try it
 
-- **Pre-release AppImage (x86-64 Linux):** Download the latest build from [**GitHub Releases**](https://github.com/Cresol3127/calendula-desktop/releases).
+- **Pre-release AppImage (x86-64 Linux):** Download the latest build from [**GitHub Releases**](https://github.com/Cresol3127/kalend/releases).
 - **Run from source:** Requires Linux with a graphical session and **JDK 21** (including `javac`).
 
 ```sh
-git clone https://github.com/Cresol3127/calendula-desktop.git
-cd calendula-desktop
+git clone https://github.com/Cresol3127/kalend.git
+cd kalend
 ./gradlew :desktop:run
 ```
 

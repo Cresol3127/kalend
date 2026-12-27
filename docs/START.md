@@ -11,8 +11,8 @@ wrapper downloads Gradle and dependencies on the first run. The Android
 submodule is optional.
 
 ```sh
-git clone https://github.com/Cresol3127/calendula-desktop.git
-cd calendula-desktop
+git clone https://github.com/Cresol3127/kalend.git
+cd kalend
 ./gradlew :desktop:run
 ```
 
@@ -95,7 +95,7 @@ calendula-desktop --sync
 
 ## AppImage
 
-- Download a prebuilt x86-64 Linux AppImage from [GitHub Releases](https://github.com/Cresol3127/calendula-desktop/releases), or build one from source below.
+- Download a prebuilt x86-64 Linux AppImage from [GitHub Releases](https://github.com/Cresol3127/kalend/releases), or build one from source below.
 - The build script downloads `appimagetool` into `.cache/` on first use.
 
 ```sh
