@@ -109,4 +109,12 @@ class MonthTest {
             ),
         )
     }
+
+    @Test
+    fun `right day panel scales up on wide windows while keeping grid room`() {
+        assertEquals(460.89f, rightMonthDayPanelWidth(1707.dp, 380f).value, 0.5f)
+        assertEquals(380.dp, rightMonthDayPanelWidth(1280.dp, 380f))
+        assertEquals(380.dp, rightMonthDayPanelWidth(1120.dp, 380f))
+        assertEquals(480.dp, rightMonthDayPanelWidth(2200.dp, 380f))
+    }
 }

@@ -420,7 +420,7 @@ internal data class CalendulaPreferences(
     val defaultFormFields: Set<MoreFieldKind> = emptySet(),
     val agendaRange: AgendaRange = AgendaRange.Month,
     val autoSyncInterval: AutoSyncInterval = AutoSyncInterval.THIRTY_SECONDS,
-    val monthDayPanelWidthDp: Float = 320f,
+    val monthDayPanelWidthDp: Float = 380f,
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null,
     val autoBackupIntervalMinutes: Long = DEFAULT_AUTO_BACKUP_INTERVAL_MINUTES,

@@ -3054,8 +3054,19 @@ internal fun CalendulaApp(
                         }
                     autoCheckAccountOnOpen = false
                     onAccountConfigurationChange(updated)
-                    connectionStatus = "Connecting to Radicale…"
+                    connectionStatus = "Connecting to CalDAV server…"
                     accountSyncNonce++
+                    if (onboarding.current != null) {
+                        onboardingCalendarsLatched = false
+                        onPreferencesChange(
+                            preferences.copy(
+                                onboardingAnswers =
+                                    preferences.onboardingAnswers +
+                                        OnboardingStep.SYNC_OFFER +
+                                        OnboardingStep.CALENDARS,
+                            ),
+                        )
+                    }
                 },
             )
         }
@@ -3078,9 +3089,8 @@ internal fun CalendulaApp(
                     createLocalCalendarWithResult(name, color, description, onResult)
                 },
                 onOpenCalDavSettings = {
-                    onPreferencesChange(preferences.copy(onboardingDoneShown = true))
-                    settingsInitialSection = SettingsSection.ACCOUNTS
-                    showSettings = true
+                    autoCheckAccountOnOpen = false
+                    showAccountSettings = true
                 },
                 onConnectAccount = {
                     autoCheckAccountOnOpen = false

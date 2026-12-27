@@ -99,7 +99,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 internal const val MONTH_MIN_PILL_TEXT_FIT_RATIO = 0.35f
-private val MonthPanelHandleThickness = 32.dp
+private val MonthPanelHandleThickness = 24.dp
 private val MonthNarrowHandleHeight = 24.dp
 private val SplitWeekHeight = 48.dp
 private val MonthCellGap = 4.dp
@@ -167,6 +167,16 @@ internal fun monthPanelPlacement(
         availableWidth >= MonthDayPanelMinWidth && heightBelowGrid >= MonthDayPanelMinHeight -> MonthPanelPlacement.BELOW
         else -> MonthPanelPlacement.HIDDEN
     }
+
+internal fun rightMonthDayPanelWidth(
+    availableWidth: Dp,
+    preferredWidthDp: Float,
+): Dp {
+    val responsiveWidth = availableWidth * 0.27f
+    val base = maxOf(preferredWidthDp.dp, responsiveWidth)
+    val maxAllowed = (availableWidth - 740.dp).coerceAtLeast(340.dp)
+    return base.coerceIn(340.dp, minOf(480.dp, maxAllowed))
+}
 
 internal fun portraitMonthDayPanelHeight(
     availableHeight: Dp,
@@ -442,6 +452,7 @@ internal fun MonthSchedule(
                     }
                 }
             } else if (placement == MonthPanelPlacement.RIGHT) {
+                val resolvedPanelWidth = rightMonthDayPanelWidth(maxWidth, panelWidthDp)
                 Row(Modifier.fillMaxSize()) {
                     MonthGridPane(
                         month = month,
@@ -496,7 +507,7 @@ internal fun MonthSchedule(
                                 slideOutHorizontally(animationSpec = panelSlideSpec) { it / 3 } +
                                 fadeOut(animationSpec = panelFadeSpec),
                     ) {
-                        Box(Modifier.width(panelWidthDp.dp).fillMaxHeight()) {
+                        Box(Modifier.width(resolvedPanelWidth).fillMaxHeight()) {
                             MonthDayPanel(
                                 date = date,
                                 today = today,
@@ -514,7 +525,7 @@ internal fun MonthSchedule(
                                 onDeleteEvent = onDeleteEvent,
                                 canMutateCalendar = canMutateCalendar,
                                 canDuplicate = canDuplicate,
-                                modifier = Modifier.fillMaxSize().padding(start = 8.dp),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }

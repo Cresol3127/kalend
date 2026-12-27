@@ -130,10 +130,7 @@ internal fun OnboardingScreen(
                 SyncOfferStep(
                     plan = plan,
                     onBack = ::back,
-                    onConnect = {
-                        mark(OnboardingStep.SYNC_OFFER)
-                        onConnectAccount()
-                    },
+                    onConnect = onConnectAccount,
                     onSkip = { mark(OnboardingStep.SYNC_OFFER) },
                 )
 
