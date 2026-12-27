@@ -49,6 +49,18 @@ internal val DarkCalendulaScheme =
         onSurface = Color(0xFFE1E3E6),
     )
 
+internal val PureBlackCalendulaScheme =
+    DarkCalendulaScheme.copy(
+        background = Color.Black,
+        surface = Color.Black,
+        surfaceDim = Color.Black,
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xFF0C0E10),
+        surfaceContainer = Color(0xFF121518),
+        surfaceContainerHigh = Color(0xFF191D21),
+        surfaceContainerHighest = Color(0xFF22272C),
+    )
+
 internal fun gtkColorScheme(
     darkTheme: Boolean,
     palette: GtkThemePalette,
@@ -61,17 +73,17 @@ internal fun gtkColorScheme(
     val popoverBg = palette.popoverBg.toOpaqueOver(windowBg)
     val primary = palette.accent.toOpaqueOver(windowBg)
     val onPrimary = palette.accentFg.toOpaqueOver(primary)
-    val primaryContainer = lerp(windowBg, primary, 0.24f)
+    val primaryContainer = lerp(windowBg, primary, if (paletteIsDark) 0.26f else 0.18f)
     val onPrimaryContainer = bestContrastOn(primaryContainer, listOf(windowFg, windowBg))
 
     val secondary = deriveSecondary(primary, paletteIsDark)
     val onSecondary = bestContrastOn(secondary, listOf(onPrimary, windowFg, windowBg))
-    val secondaryContainer = lerp(windowBg, secondary, 0.22f)
+    val secondaryContainer = lerp(windowBg, secondary, if (paletteIsDark) 0.25f else 0.16f)
     val onSecondaryContainer = bestContrastOn(secondaryContainer, listOf(windowFg, windowBg))
 
     val tertiary = deriveTertiary(primary, paletteIsDark)
     val onTertiary = bestContrastOn(tertiary, listOf(onPrimary, windowFg, windowBg))
-    val tertiaryContainer = lerp(windowBg, tertiary, 0.22f)
+    val tertiaryContainer = lerp(windowBg, tertiary, if (paletteIsDark) 0.24f else 0.16f)
     val onTertiaryContainer = bestContrastOn(tertiaryContainer, listOf(windowFg, windowBg))
 
     val error = palette.error.toOpaqueOver(windowBg)
@@ -89,18 +101,46 @@ internal fun gtkColorScheme(
         }
     val outlineVariant = windowFg.copy(alpha = 0.18f).compositeOver(windowBg)
 
+    // Material 3 Expressive tonal surface ladder grounded in the GTK theme's windowBg
+    // so warm palettes like Gruvbox maintain cohesive, distinct elevation steps.
+    val windowLum = relativeLuminance(windowBg)
+    val cardLum = relativeLuminance(cardBg)
+
     val surfaceContainerLowest =
         if (paletteIsDark) {
-            lerp(windowBg, Color.Black, 0.28f)
+            lerp(windowBg, Color.Black, 0.14f)
         } else {
-            lerp(windowBg, Color.White, 0.65f)
+            lerp(windowBg, Color.White, 0.72f)
         }
-    val surfaceContainerLow = lerp(windowBg, cardBg, 0.5f)
-    val surfaceContainer = cardBg
-    val surfaceContainerHigh = popoverBg
-    val surfaceContainerHighest = lerp(cardBg, windowFg, 0.06f)
+    val elevatedBase =
+        if (paletteIsDark) {
+            if (cardLum > windowLum + 0.004f) cardBg else lerp(windowBg, windowFg, 0.055f)
+        } else {
+            if (abs(cardLum - windowLum) > 0.01f) cardBg else lerp(windowBg, Color.Black, 0.045f)
+        }
+    val surfaceContainerLow =
+        if (paletteIsDark) {
+            lerp(windowBg, elevatedBase, 0.52f)
+        } else {
+            lerp(windowBg, elevatedBase, 0.45f)
+        }
+    val surfaceContainer = elevatedBase
+    val surfaceContainerHigh =
+        if (popoverBg != cardBg) {
+            popoverBg
+        } else if (paletteIsDark) {
+            lerp(elevatedBase, windowFg, 0.048f)
+        } else {
+            lerp(elevatedBase, Color.Black, 0.038f)
+        }
+    val surfaceContainerHighest =
+        if (paletteIsDark) {
+            lerp(surfaceContainerHigh, windowFg, 0.06f)
+        } else {
+            lerp(surfaceContainerHigh, Color.Black, 0.045f)
+        }
 
-    val surfaceDim = lerp(windowBg, Color.Black, if (paletteIsDark) 0.24f else 0.12f)
+    val surfaceDim = lerp(windowBg, Color.Black, if (paletteIsDark) 0.18f else 0.10f)
     val surfaceBright =
         lerp(
             windowBg,
@@ -356,6 +396,7 @@ internal val isDarkPalette: Boolean
 @Composable
 internal fun CalendulaTheme(
     darkTheme: Boolean,
+    pureBlack: Boolean = false,
     uiScale: Float? = null,
     gtkPalette: GtkThemePalette? = null,
     headingFont: AppFont = AppFont.SYSTEM,
@@ -395,6 +436,7 @@ internal fun CalendulaTheme(
     val colorScheme =
         when {
             gtkPalette != null -> gtkColorScheme(darkTheme, gtkPalette)
+            pureBlack -> PureBlackCalendulaScheme
             darkTheme -> DarkCalendulaScheme
             else -> LightCalendulaScheme
         }
@@ -403,7 +445,7 @@ internal fun CalendulaTheme(
             val backdrop = if (darkTheme) Color(0xFF1D2021) else Color(0xFFFAFAFA)
             relativeLuminance(gtkPalette.windowBg.toOpaqueOver(backdrop)) < 0.5f
         } else {
-            darkTheme
+            darkTheme || pureBlack
         }
     CompositionLocalProvider(
         LocalCalendulaDarkTheme provides effectiveDarkTheme,

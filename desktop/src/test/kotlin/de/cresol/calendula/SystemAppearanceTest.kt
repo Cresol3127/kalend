@@ -311,6 +311,77 @@ class SystemAppearanceTest {
     }
 
     @Test
+    fun `settings ini theme name from nwg-look overrides stale configHome gtk css and dconf`() {
+        val homeDir = Files.createDirectories(tempDirectory.resolve("home"))
+        val configDir = Files.createDirectories(tempDirectory.resolve("config"))
+
+        // Stale ~/.config/gtk-4.0/gtk.css from a previous theme
+        val staleGtk4Dir = Files.createDirectories(configDir.resolve("gtk-4.0"))
+        Files.writeString(
+            staleGtk4Dir.resolve("gtk.css"),
+            "@define-color window_bg_color #1D2021;\n@define-color accent_bg_color #7DAEA3;",
+        )
+
+        // nwg-look writes the newly selected theme to gtk-3.0/settings.ini
+        val gtk3ConfigDir = Files.createDirectories(configDir.resolve("gtk-3.0"))
+        Files.writeString(
+            gtk3ConfigDir.resolve("settings.ini"),
+            """
+            [Settings]
+            gtk-theme-name=Catppuccin-Mocha
+            gtk-application-prefer-dark-theme=true
+            """.trimIndent(),
+        )
+
+        // Installed theme CSS
+        val catppuccinDir = Files.createDirectories(homeDir.resolve(".themes/Catppuccin-Mocha/gtk-3.0"))
+        Files.writeString(
+            catppuccinDir.resolve("gtk.css"),
+            """
+            @define-color theme_bg_color #1E1E2E;
+            @define-color theme_fg_color #CDD6F4;
+            @define-color theme_selected_bg_color #CBA6F7;
+            """.trimIndent(),
+        )
+
+        val snapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { key ->
+                    if (key == "dconf-gtk-theme") "'Adwaita-dark'" else null
+                },
+            )
+
+        assertTrue(snapshot.prefersDark)
+        assertEquals(Color(0xFF1E1E2E), snapshot.palette?.windowBg)
+        assertEquals(Color(0xFFCBA6F7), snapshot.palette?.accent)
+    }
+
+    @Test
+    fun `gtkColorScheme builds distinct MD3E tonal surface steps for Gruvbox palette`() {
+        val gruvboxPalette =
+            GtkThemePalette(
+                windowBg = Color(0xFF1D2021),
+                windowFg = Color(0xFFFBF1C7),
+                viewBg = Color(0xFF282524),
+                cardBg = Color(0xFF282524),
+                popoverBg = Color(0xFF282524),
+                accent = Color(0xFF7DAEA3),
+                accentFg = Color(0xFFFBF1C7),
+                error = Color(0xFFC14A4A),
+            )
+
+        val scheme = gtkColorScheme(darkTheme = true, palette = gruvboxPalette)
+
+        assertEquals(Color(0xFF1D2021), scheme.background)
+        assertTrue(scheme.surfaceContainerLow != scheme.background)
+        assertTrue(scheme.surfaceContainer != scheme.surfaceContainerLow)
+        assertTrue(scheme.surfaceContainerHigh != scheme.surfaceContainer)
+        assertTrue(scheme.surfaceContainerHighest != scheme.surfaceContainerHigh)
+    }
+
+    @Test
     fun `appearance mode preference is persisted`() {
         val preferences =
             Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
@@ -319,8 +390,9 @@ class SystemAppearanceTest {
 
             assertEquals(AppearanceMode.SYSTEM, settings.load())
             settings.save(AppearanceMode.DARK)
-
             assertEquals(AppearanceMode.DARK, settings.load())
+            settings.save(AppearanceMode.BLACK)
+            assertEquals(AppearanceMode.BLACK, settings.load())
         } finally {
             preferences.removeNode()
             preferences.flush()

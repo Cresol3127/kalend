@@ -14,6 +14,7 @@ internal enum class AppearanceMode(
     SYSTEM("System (GTK)"),
     LIGHT("Light"),
     DARK("Dark"),
+    BLACK("Black"),
 }
 
 internal class AppearanceModeSettings(
@@ -90,6 +91,7 @@ internal object GtkThemeDetector {
 
             val explicitDark =
                 parseThemeVariant(envGtkTheme)
+                    ?: settingsIni.darkPreference.takeIf { settingsIni.themeName != null }
                     ?: parseColorScheme(runCatching { settingReader(PORTAL_COLOR_SCHEME) }.getOrNull())
                     ?: parseColorScheme(runCatching { settingReader(GNOME_COLOR_SCHEME) }.getOrNull())
                     ?: parseThemeVariant(desktopGtkTheme())
@@ -428,67 +430,65 @@ internal object GtkThemeDetector {
             return inferred == null || inferred == explicitDark
         }
 
-        val envCandidates = mutableListOf<Path>()
+        val themeRoots = buildThemeRoots(environment, homeDir)
 
-        val envThemeName = stripThemeVariantSuffix(normalizeSettingValue(environment["GTK_THEME"]))
-        if (envThemeName != null && homeDir != null) {
-            val dataHome =
-                environment["XDG_DATA_HOME"]
-                    ?.trim()
-                    ?.takeIf(String::isNotEmpty)
-                    ?.let(Path::of)
-                    ?: homeDir.resolve(".local").resolve("share")
-            val envThemeDirs =
-                listOf(
-                    homeDir.resolve(".themes").resolve(envThemeName),
-                    dataHome.resolve("themes").resolve(envThemeName),
-                )
-            for (toolkit in TOOLKIT_VERSIONS) {
-                for (themeDir in envThemeDirs) {
-                    for (sheet in stylesheetNames) {
-                        envCandidates.add(themeDir.resolve(toolkit).resolve(sheet))
+        fun resolveNamedThemes(names: List<String>): Map<String, Color> {
+            if (names.isEmpty()) return emptyMap()
+            val candidates = mutableListOf<Path>()
+            for (themeName in names) {
+                for (toolkit in TOOLKIT_VERSIONS) {
+                    for (root in themeRoots) {
+                        for (sheet in stylesheetNames) {
+                            candidates.add(root.resolve(themeName).resolve(toolkit).resolve(sheet))
+                        }
                     }
                 }
             }
+            for (cssPath in candidates.distinct()) {
+                val tokens = readCssTokens(cssPath)
+                if (matchesPolarity(tokens)) {
+                    return tokens
+                }
+            }
+            return emptyMap()
         }
 
+        // 1. Explicit GTK_THEME env var takes highest priority.
+        val envThemeName = stripThemeVariantSuffix(normalizeSettingValue(environment["GTK_THEME"]))
+        if (envThemeName != null) {
+            val envTokens = resolveNamedThemes(listOf(envThemeName))
+            if (envTokens.isNotEmpty()) return envTokens
+        }
+
+        // 2. Named theme in GTK settings.ini (written by nwg-look, lxappearance, etc.)
+        //    takes precedence over static ~/.config/gtk-4.0/gtk.css and stale dconf entries.
+        val iniThemeName = stripThemeVariantSuffix(settingsIniThemeName)
+        if (iniThemeName != null) {
+            val iniTokens = resolveNamedThemes(listOf(iniThemeName))
+            if (iniTokens.isNotEmpty()) return iniTokens
+        }
+
+        // 3. Direct user overrides in ~/.config/gtk-4.0/gtk.css or gtk-3.0/gtk.css.
+        val configCssCandidates = mutableListOf<Path>()
         for (toolkit in TOOLKIT_VERSIONS) {
             for (sheet in stylesheetNames) {
-                envCandidates.add(configHome.resolve(toolkit).resolve(sheet))
+                configCssCandidates.add(configHome.resolve(toolkit).resolve(sheet))
             }
         }
-
-        for (cssPath in envCandidates.distinct()) {
+        for (cssPath in configCssCandidates.distinct()) {
             val tokens = readCssTokens(cssPath)
             if (matchesPolarity(tokens)) {
                 return tokens
             }
         }
 
-        val resolvedNames =
-            listOfNotNull(
-                desktopGtkThemeProvider()?.let(::stripThemeVariantSuffix),
-                settingsIniThemeName?.let(::stripThemeVariantSuffix),
-            ).distinct()
-        if (resolvedNames.isNotEmpty()) {
-            val themeRoots = buildThemeRoots(environment, homeDir)
-            val fallbackCandidates = mutableListOf<Path>()
-            for (themeName in resolvedNames) {
-                for (toolkit in TOOLKIT_VERSIONS) {
-                    for (root in themeRoots) {
-                        for (sheet in stylesheetNames) {
-                            fallbackCandidates.add(root.resolve(themeName).resolve(toolkit).resolve(sheet))
-                        }
-                    }
-                }
-            }
-            for (cssPath in fallbackCandidates.distinct()) {
-                val tokens = readCssTokens(cssPath)
-                if (matchesPolarity(tokens)) {
-                    return tokens
-                }
-            }
+        // 4. Desktop gsettings / dconf gtk-theme fallback.
+        val desktopThemeName = desktopGtkThemeProvider()?.let(::stripThemeVariantSuffix)
+        if (desktopThemeName != null && desktopThemeName != iniThemeName) {
+            val desktopTokens = resolveNamedThemes(listOf(desktopThemeName))
+            if (desktopTokens.isNotEmpty()) return desktopTokens
         }
+
         return emptyMap()
     }
 
@@ -730,7 +730,7 @@ internal object GtkThemeDetector {
     private const val MAX_SETTINGS_BYTES = 64 * 1024L
     private const val MAX_CSS_BYTES = 4 * 1024 * 1024L
     private const val MAX_COMMAND_OUTPUT_CHARS = 256
-    private const val COMMAND_TIMEOUT_MILLIS = 1000L
+    private const val COMMAND_TIMEOUT_MILLIS = 300L
 
     private val DEFAULT_DARK_WINDOW_BG = Color(0xFF1D2021)
     private val DEFAULT_LIGHT_WINDOW_BG = Color(0xFFFAFAFA)

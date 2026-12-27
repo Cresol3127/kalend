@@ -28,9 +28,11 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +78,10 @@ internal fun CalendarDrawer(
     calendarGroups: List<CalendarGroup>,
     onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onManageGroups: () -> Unit,
+    canSync: Boolean = false,
+    syncing: Boolean = false,
+    syncStatus: String? = null,
+    onSync: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val preferences = LocalCalendulaPreferences.current
@@ -113,7 +119,7 @@ internal fun CalendarDrawer(
             Spacer(Modifier.size(CalendulaTokens.GroupedInset))
             DrawerNavigationRow(
                 onClick = { showDatePicker = true },
-                shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+                shape = if (canSync) groupedRowShape(0, 2) else RoundedCornerShape(CalendulaTokens.GroupedCorner),
                 icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                 label = {
                     Text(
@@ -123,6 +129,41 @@ internal fun CalendarDrawer(
                     )
                 },
             )
+            if (canSync) {
+                Spacer(Modifier.size(CalendulaTokens.GroupedGap))
+                DrawerNavigationRow(
+                    onClick = { if (!syncing) onSync() },
+                    shape = groupedRowShape(1, 2),
+                    icon = {
+                        if (syncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Icon(Icons.Default.Sync, contentDescription = null)
+                        }
+                    },
+                    label = {
+                        Column {
+                            Text(
+                                "Sync now",
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Normal,
+                            )
+                            val subtitle = if (syncing) "Syncing…" else syncStatus?.takeIf(String::isNotBlank)
+                            if (subtitle != null) {
+                                Text(
+                                    subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MutedInk,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
 
             Spacer(Modifier.size(CalendulaTokens.GroupedInset))
             DrawerSectionHeader("Calendars")

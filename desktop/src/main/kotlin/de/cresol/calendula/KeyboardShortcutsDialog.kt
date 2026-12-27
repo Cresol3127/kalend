@@ -44,7 +44,7 @@ internal val kalendShortcutGroups: List<ShortcutGroup> =
                     ShortcutItem(listOf("Ctrl", "N"), "Create a new event"),
                     ShortcutItem(listOf("Ctrl", "F"), "Search events"),
                     ShortcutItem(listOf("Ctrl", ","), "Open Settings"),
-                    ShortcutItem(listOf("Ctrl", "R"), "Sync calendars now"),
+                    ShortcutItem(listOf("Ctrl", "S"), "Sync calendars now"),
                     ShortcutItem(listOf("Esc"), "Close dialog, search, drawer, or settings"),
                 ),
         ),

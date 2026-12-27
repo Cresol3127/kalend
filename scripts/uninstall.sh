@@ -11,6 +11,8 @@ BIN_DIR="${KALEND_BIN_DIR:-$HOME/.local/bin}"
 LAUNCHER="$BIN_DIR/kalend"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+JAVA_PREFS_DIR="$HOME/.java/.userPrefs/de/cresol/calendula"
 DESKTOP_FILE="$DATA_HOME/applications/kalend.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/256x256/apps/kalend.png"
 AUTOSTART_FILE="$CONFIG_HOME/autostart/calendula-desktop-reminders.desktop"
@@ -21,7 +23,7 @@ for arg in "$@"; do
         --purge) PURGE=1 ;;
         -h|--help)
             echo "Usage: uninstall.sh [--purge]"
-            echo "  --purge   Also delete local SQLite calendar cache and crash reports"
+            echo "  --purge   Also delete local SQLite calendar cache, settings, onboarding state, and crash reports"
             exit 0
             ;;
         *)
@@ -39,8 +41,15 @@ fi
 rm -rf "$INSTALL_DIR" "$LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE" "$AUTOSTART_FILE"
 
 if [ "$PURGE" -eq 1 ]; then
-    rm -rf "$DATA_HOME/calendula-desktop" "$DATA_HOME/kalend"
-    echo "Removed Kalend and purged local app data."
+    rm -rf \
+        "$DATA_HOME/calendula-desktop" \
+        "$DATA_HOME/kalend" \
+        "$CONFIG_HOME/calendula-desktop" \
+        "$CONFIG_HOME/kalend" \
+        "$CACHE_HOME/calendula-desktop" \
+        "$CACHE_HOME/kalend" \
+        "$JAVA_PREFS_DIR"
+    echo "Removed Kalend and purged all local app data, settings, and onboarding state."
 else
     echo "Removed Kalend (local calendars and settings were kept; pass --purge to remove them)."
 fi

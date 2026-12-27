@@ -76,7 +76,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -422,12 +421,17 @@ private fun WideSettingsLayout(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val railWidth = (maxWidth * 0.28f).coerceIn(336.dp, 408.dp)
-        val detailHorizontalPadding = (maxWidth * 0.035f).coerceIn(28.dp, 56.dp)
+        val railWidth = (maxWidth * 0.34f).coerceIn(360.dp, 460.dp)
+        val detailHorizontalPadding = (maxWidth * 0.03f).coerceIn(24.dp, 48.dp)
 
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
             Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.width(railWidth).fillMaxHeight(),
             ) {
                 Column(Modifier.fillMaxSize()) {
@@ -435,8 +439,8 @@ private fun WideSettingsLayout(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(64.dp)
-                                .padding(start = 8.dp, end = 16.dp),
+                                .height(72.dp)
+                                .padding(start = 12.dp, end = 20.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -449,7 +453,7 @@ private fun WideSettingsLayout(
                         }
                         Text(
                             "Settings",
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -461,7 +465,7 @@ private fun WideSettingsLayout(
                                 Modifier
                                     .fillMaxSize()
                                     .verticalScroll(railScrollState)
-                                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                                    .padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             SettingsHubContent(
@@ -475,79 +479,83 @@ private fun WideSettingsLayout(
                 }
             }
 
-            VerticalDivider(
-                modifier = Modifier.fillMaxHeight(),
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-            )
-
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(detailScrollState)
-                            .padding(
-                                start = detailHorizontalPadding,
-                                end = detailHorizontalPadding,
-                                top = 8.dp,
-                                bottom = 32.dp,
-                            ),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
-                        AnimatedContent(
-                            targetState = activeSection,
-                            transitionSpec = {
-                                (
-                                    fadeIn(effectsSpec) +
-                                        slideInVertically(animationSpec = slideSpec) { (it / 28).coerceAtLeast(1) }
-                                ) togetherWith fadeOut(effectsSpec)
-                            },
-                            label = "settings-wide-section",
-                        ) { section ->
-                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                SettingsCollapsingTitle(
-                                    title = section.title,
-                                    subtitle = section.subtitle,
-                                    scrollState = detailScrollState,
-                                )
-                                SettingsSectionContent(
-                                    section = section,
-                                    preferences = preferences,
-                                    onPreferencesChange = onPreferencesChange,
-                                    calendars = calendars,
-                                    connectionStatus = connectionStatus,
-                                    syncing = syncing,
-                                    onSync = onSync,
-                                    onOpenAccountSettings = onOpenAccountSettings,
-                                    onCheckSyncConfig = onCheckSyncConfig,
-                                    onToggleCalendar = onToggleCalendar,
-                                    onSetCalendarsVisible = onSetCalendarsVisible,
-                                    onCalendarCreate = onCalendarCreate,
-                                    onCalendarUpdate = onCalendarUpdate,
-                                    onCalendarDelete = onCalendarDelete,
-                                    onServerCalendarCreate = onServerCalendarCreate,
-                                    onServerCalendarUpdate = onServerCalendarUpdate,
-                                    onServerCalendarDelete = onServerCalendarDelete,
-                                    writableCalendarId = writableCalendarId,
-                                    onExportBackup = onExportBackup,
-                                    onImportBackup = onImportBackup,
-                                    onCopyEvents = onCopyEvents,
-                                    onOpenBackup = onOpenBackup,
-                                    onOpenAgendaRangePicker = onOpenAgendaRangePicker,
-                                    onOpenMonthStylePicker = onOpenMonthStylePicker,
-                                    onOpenCalDavSettings = onOpenCalDavSettings,
-                                    onShowPicker = onShowPicker,
-                                    detectedUiScale = detectedUiScale,
-                                    onSyncSpecialDates = onSyncSpecialDates,
-                                    onSpecialDateRemindersChange = onSpecialDateRemindersChange,
-                                )
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(28.dp),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(start = 4.dp, top = 16.dp, end = 16.dp, bottom = 16.dp),
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(detailScrollState)
+                                .padding(
+                                    start = detailHorizontalPadding,
+                                    end = detailHorizontalPadding,
+                                    top = 12.dp,
+                                    bottom = 32.dp,
+                                ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
+                            AnimatedContent(
+                                targetState = activeSection,
+                                transitionSpec = {
+                                    (
+                                        fadeIn(effectsSpec) +
+                                            slideInVertically(animationSpec = slideSpec) { (it / 28).coerceAtLeast(1) }
+                                    ) togetherWith fadeOut(effectsSpec)
+                                },
+                                label = "settings-wide-section",
+                            ) { section ->
+                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    SettingsCollapsingTitle(
+                                        title = section.title,
+                                        subtitle = section.subtitle,
+                                        scrollState = detailScrollState,
+                                    )
+                                    SettingsSectionContent(
+                                        section = section,
+                                        preferences = preferences,
+                                        onPreferencesChange = onPreferencesChange,
+                                        calendars = calendars,
+                                        connectionStatus = connectionStatus,
+                                        syncing = syncing,
+                                        onSync = onSync,
+                                        onOpenAccountSettings = onOpenAccountSettings,
+                                        onCheckSyncConfig = onCheckSyncConfig,
+                                        onToggleCalendar = onToggleCalendar,
+                                        onSetCalendarsVisible = onSetCalendarsVisible,
+                                        onCalendarCreate = onCalendarCreate,
+                                        onCalendarUpdate = onCalendarUpdate,
+                                        onCalendarDelete = onCalendarDelete,
+                                        onServerCalendarCreate = onServerCalendarCreate,
+                                        onServerCalendarUpdate = onServerCalendarUpdate,
+                                        onServerCalendarDelete = onServerCalendarDelete,
+                                        writableCalendarId = writableCalendarId,
+                                        onExportBackup = onExportBackup,
+                                        onImportBackup = onImportBackup,
+                                        onCopyEvents = onCopyEvents,
+                                        onOpenBackup = onOpenBackup,
+                                        onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                                        onOpenMonthStylePicker = onOpenMonthStylePicker,
+                                        onOpenCalDavSettings = onOpenCalDavSettings,
+                                        onShowPicker = onShowPicker,
+                                        detectedUiScale = detectedUiScale,
+                                        onSyncSpecialDates = onSyncSpecialDates,
+                                        onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                                    )
+                                }
                             }
                         }
                     }
+                    WideSettingsScrollbar(detailScrollState)
                 }
-                WideSettingsScrollbar(detailScrollState)
             }
         }
     }
@@ -979,11 +987,12 @@ private fun SettingsHubRow(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val effectiveShape = if (selected) RoundedCornerShape(24.dp) else shape
     val containerColor =
         if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            MaterialTheme.colorScheme.surfaceContainer
         }
     val titleColor =
         if (selected) {
@@ -993,7 +1002,7 @@ private fun SettingsHubRow(
         }
     val subtitleColor =
         if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f)
         } else {
             MutedInk
         }
@@ -1009,7 +1018,7 @@ private fun SettingsHubRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedInset),
         ) {
-            CategoryIcon(icon = icon, accent = accent)
+            CategoryIcon(icon = icon, accent = accent, selected = selected)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
@@ -1035,13 +1044,13 @@ private fun SettingsHubRow(
     if (onClick != null && enabled) {
         MorphPressSurface(
             onClick = onClick,
-            shape = shape,
+            shape = effectiveShape,
             containerColor = containerColor,
             pressedContainerColor =
                 if (selected) {
                     containerColor
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 },
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1049,7 +1058,7 @@ private fun SettingsHubRow(
         }
     } else {
         Surface(
-            shape = shape,
+            shape = effectiveShape,
             color = containerColor,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -1062,14 +1071,19 @@ private fun SettingsHubRow(
 private fun CategoryIcon(
     icon: ImageVector,
     accent: ChipAccent,
+    selected: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val (background, iconColor) =
-        when (accent) {
-            ChipAccent.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
-            ChipAccent.Primary -> scheme.primaryContainer to scheme.onPrimaryContainer
-            ChipAccent.Secondary -> scheme.secondaryContainer to scheme.onSecondaryContainer
-            ChipAccent.Tertiary -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        if (selected) {
+            scheme.primary to scheme.onPrimary
+        } else {
+            when (accent) {
+                ChipAccent.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+                ChipAccent.Primary -> scheme.primaryContainer to scheme.onPrimaryContainer
+                ChipAccent.Secondary -> scheme.secondaryContainer to scheme.onSecondaryContainer
+                ChipAccent.Tertiary -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+            }
         }
     Box(
         modifier =

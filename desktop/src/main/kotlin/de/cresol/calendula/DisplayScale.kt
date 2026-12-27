@@ -53,25 +53,42 @@ internal object DisplayScaleDetector {
         parseEnvScale(environment)?.let { return it }
 
         if (!environment["HYPRLAND_INSTANCE_SIGNATURE"].isNullOrBlank()) {
-            commandRunner(listOf("hyprctl", "monitors", "-j"))
-                ?.let(::parseHyprlandMonitorScale)
-                ?.let { return it }
+            val hyprJson = commandRunner(listOf("hyprctl", "monitors", "-j"))
+            if (hyprJson != null && hyprMonitorBlockRegex.containsMatchIn(hyprJson)) {
+                return parseHyprlandMonitorScale(hyprJson)
+            }
         }
 
         if (!environment["SWAYSOCK"].isNullOrBlank()) {
-            commandRunner(listOf("swaymsg", "-t", "get_outputs"))
-                ?.let(::parseSwayOutputScale)
+            val swayJson = commandRunner(listOf("swaymsg", "-t", "get_outputs"))
+            if (swayJson != null && swayOutputBlockRegex.containsMatchIn(swayJson)) {
+                return parseSwayOutputScale(swayJson)
+            }
+        }
+
+        if (!environment["DISPLAY"].isNullOrBlank()) {
+            commandRunner(listOf("xrdb", "-query"))
+                ?.let(::parseXftDpiScale)
                 ?.let { return it }
         }
 
-        commandRunner(listOf("xrdb", "-query"))
-            ?.let(::parseXftDpiScale)
-            ?.let { return it }
-
-        val gnomeScaling = commandRunner(listOf("gsettings", "get", "org.gnome.desktop.interface", "scaling-factor"))
-        val gnomeTextScaling =
-            commandRunner(listOf("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor"))
-        parseGnomeScale(gnomeScaling, gnomeTextScaling)?.let { return it }
+        val desktopEnv =
+            (environment["XDG_CURRENT_DESKTOP"].orEmpty() + " " + environment["DESKTOP_SESSION"].orEmpty())
+                .lowercase()
+        val isGnomeLike =
+            desktopEnv.isBlank() ||
+                "gnome" in desktopEnv ||
+                "cinnamon" in desktopEnv ||
+                "mate" in desktopEnv ||
+                "budgie" in desktopEnv ||
+                "pantheon" in desktopEnv ||
+                "unity" in desktopEnv
+        if (isGnomeLike) {
+            val gnomeScaling = commandRunner(listOf("gsettings", "get", "org.gnome.desktop.interface", "scaling-factor"))
+            val gnomeTextScaling =
+                commandRunner(listOf("gsettings", "get", "org.gnome.desktop.interface", "text-scaling-factor"))
+            parseGnomeScale(gnomeScaling, gnomeTextScaling)?.let { return it }
+        }
 
         val configHome =
             environment["XDG_CONFIG_HOME"]
@@ -201,7 +218,7 @@ internal object DisplayScaleDetector {
                 ProcessBuilder(command)
                     .redirectErrorStream(false)
                     .start()
-            val finished = process.waitFor(800, TimeUnit.MILLISECONDS)
+            val finished = process.waitFor(250, TimeUnit.MILLISECONDS)
             if (!finished) {
                 process.destroyForcibly()
                 return null

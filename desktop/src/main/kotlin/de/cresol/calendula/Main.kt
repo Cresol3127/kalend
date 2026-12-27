@@ -791,35 +791,50 @@ fun main(args: Array<String>) {
         }.getOrNull()
     val preloadFuture =
         CompletableFuture.supplyAsync {
-            val preferencesStore = DesktopPreferencesStore()
-            val preferences = preferencesStore.load()
-            val systemTheme = runCatching { GtkThemeDetector.detect() }.getOrNull()
-            val detectedUiScale =
-                runCatching {
-                    DisplayScaleDetector.detect(
-                        awtDensity = initialAwtDensity,
-                        screenWidthPx = initialScreenMetrics?.first,
-                        screenHeightPx = initialScreenMetrics?.second,
-                        screenDpi = initialScreenMetrics?.third,
-                    )
-                }.getOrNull()
-            val accountSettings = CalDavAccountSettings()
-            val accountConfiguration = accountSettings.load()
-            val session =
-                DesktopCalendarSession(
-                    account = accountConfiguration,
-                    credentialProvider = { accountSettings.credentials(accountConfiguration) },
-                )
-            val cachedSnapshot = runCatching { session.cachedSnapshot() }.getOrNull()
+            val preferencesFuture =
+                CompletableFuture.supplyAsync {
+                    val store = DesktopPreferencesStore()
+                    store to store.load()
+                }
+            val themeFuture =
+                CompletableFuture.supplyAsync {
+                    runCatching { GtkThemeDetector.detect() }.getOrNull()
+                }
+            val scaleFuture =
+                CompletableFuture.supplyAsync {
+                    runCatching {
+                        DisplayScaleDetector.detect(
+                            awtDensity = initialAwtDensity,
+                            screenWidthPx = initialScreenMetrics?.first,
+                            screenHeightPx = initialScreenMetrics?.second,
+                            screenDpi = initialScreenMetrics?.third,
+                        )
+                    }.getOrNull()
+                }
+            val sessionFuture =
+                CompletableFuture.supplyAsync {
+                    val accountSettings = CalDavAccountSettings()
+                    val accountConfiguration = accountSettings.load()
+                    val session =
+                        DesktopCalendarSession(
+                            account = accountConfiguration,
+                            credentialProvider = { accountSettings.credentials(accountConfiguration) },
+                        )
+                    val cachedSnapshot = runCatching { session.cachedSnapshot() }.getOrNull()
+                    Triple(accountSettings, accountConfiguration, session to cachedSnapshot)
+                }
+
+            val (preferencesStore, preferences) = preferencesFuture.join()
+            val (accountSettings, accountConfiguration, sessionAndSnapshot) = sessionFuture.join()
             StartupPreload(
                 preferencesStore = preferencesStore,
                 preferences = preferences,
-                systemTheme = systemTheme,
-                detectedUiScale = detectedUiScale,
+                systemTheme = themeFuture.join(),
+                detectedUiScale = scaleFuture.join(),
                 accountSettings = accountSettings,
                 accountConfiguration = accountConfiguration,
-                session = session,
-                cachedSnapshot = cachedSnapshot,
+                session = sessionAndSnapshot.first,
+                cachedSnapshot = sessionAndSnapshot.second,
             )
         }
     val requestedUiScale =
@@ -1016,19 +1031,18 @@ private fun CalendulaWindowContent(
     val systemTheme by
         produceState(initialValue = preload.systemTheme) {
             while (true) {
+                delay(5_000)
                 value = withContext(Dispatchers.IO) { GtkThemeDetector.detect() }
-                // Each detect spawns gsettings/dconf; a slower poll keeps live
-                // theme switching while avoiding constant process churn.
-                delay(10_000)
             }
         }
+    val pureBlack = preferences.appearanceMode == AppearanceMode.BLACK
     val darkTheme =
         when (preferences.appearanceMode) {
             AppearanceMode.SYSTEM ->
                 systemTheme?.prefersDark
                     ?: (preload.preferences.appearanceMode == AppearanceMode.DARK)
             AppearanceMode.LIGHT -> false
-            AppearanceMode.DARK -> true
+            AppearanceMode.DARK, AppearanceMode.BLACK -> true
         }
     val activeGtkPalette =
         if (preferences.appearanceMode == AppearanceMode.SYSTEM && preferences.followGtkPalette) {
@@ -1045,6 +1059,7 @@ private fun CalendulaWindowContent(
         )
     CalendulaTheme(
         darkTheme = darkTheme,
+        pureBlack = pureBlack,
         uiScale = effectiveUiScale,
         gtkPalette = activeGtkPalette,
         headingFont = preferences.headingFont,
@@ -2311,7 +2326,7 @@ internal fun CalendulaApp(
                                         selectedDate = LocalDate.now()
                                         true
                                     }
-                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.R -> {
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.S -> {
                                         syncNow()
                                         true
                                     }
@@ -2407,6 +2422,10 @@ internal fun CalendulaApp(
                                 settingsInitialSection = SettingsSection.CALENDARS
                                 showSettings = true
                             },
+                            canSync = hasRemoteCalendars || accountConfiguration.hasSavedPassword,
+                            syncing = syncing,
+                            syncStatus = connectionStatus,
+                            onSync = { syncNow() },
                         )
                     }
                 },
