@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -135,17 +135,14 @@ internal fun CalendarDrawer(
                     onClick = { if (!syncing) onSync() },
                     shape = groupedRowShape(1, 2),
                     icon = {
-                        if (syncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Icon(Icons.Default.Sync, contentDescription = null)
-                        }
+                        Icon(
+                            Icons.Default.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.alpha(if (syncing) 0.45f else 1f),
+                        )
                     },
                     label = {
-                        Column {
+                        Column(modifier = Modifier.alpha(if (syncing) 0.55f else 1f)) {
                             Text(
                                 "Sync now",
                                 style = MaterialTheme.typography.bodyLarge,
@@ -162,6 +159,17 @@ internal fun CalendarDrawer(
                             }
                         }
                     },
+                    trailing =
+                        if (syncing) {
+                            {
+                                ExpressiveLoadingIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                 )
             }
 
@@ -222,9 +230,10 @@ internal fun CalendarDrawer(
             calendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                 Text(
                     owner,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
                 )
                 items.forEachIndexed { index, calendar ->
                     if (index > 0) Spacer(Modifier.size(CalendulaTokens.GroupedGap))
@@ -236,8 +245,7 @@ internal fun CalendarDrawer(
                 }
             }
 
-            Spacer(Modifier.size(16.dp))
-            DrawerSectionHeader("Month view")
+            Spacer(Modifier.size(12.dp))
             DrawerNavigationRow(
                 onClick = { showMonthCalendarPicker = true },
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
@@ -250,7 +258,7 @@ internal fun CalendarDrawer(
                             fontWeight = FontWeight.Normal,
                         )
                         Text(
-                            "Leave calendars out of Month view only",
+                            "Leave calendars out of the “Month” view only",
                             style = MaterialTheme.typography.bodySmall,
                             color = MutedInk,
                         )
@@ -258,7 +266,7 @@ internal fun CalendarDrawer(
                 },
             )
 
-            Spacer(Modifier.size(16.dp))
+            Spacer(Modifier.size(12.dp))
             DrawerNavigationRow(
                 onClick = onOpenSettings,
                 shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
@@ -338,8 +346,9 @@ internal fun CalendarDrawer(
 private fun DrawerSectionHeader(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = CalendulaTokens.GroupedInset, bottom = 8.dp),
     )
 }
@@ -352,6 +361,7 @@ private fun DrawerNavigationRow(
     selected: Boolean = false,
     icon: @Composable () -> Unit,
     label: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val container = if (selected) scheme.secondaryContainer else scheme.surfaceContainerHigh
@@ -375,6 +385,9 @@ private fun DrawerNavigationRow(
                 ) { icon() }
             }
             Box(Modifier.weight(1f)) { label() }
+            if (trailing != null) {
+                trailing()
+            }
         }
     }
 }

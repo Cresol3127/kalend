@@ -92,21 +92,35 @@ class DisplayScaleAndScrollTest {
 
     @Test
     fun `smooth trackpad scroll accumulates to threshold and resets on direction reversal`() {
-        val (acc1, dir1) = accumulateScrollPage(0f, 0.6f)
+        val (acc1, dir1) = accumulateScrollPage(0f, 0.5f)
         assertEquals(0, dir1)
-        assertEquals(0.6f, acc1)
+        assertEquals(0.5f, acc1)
 
-        val (acc2, dir2) = accumulateScrollPage(acc1, 0.6f)
+        val (acc2, dir2) = accumulateScrollPage(acc1, 0.5f)
         assertEquals(0, dir2)
-        assertEquals(1.2f, acc2, 0.001f)
+        assertEquals(1.0f, acc2, 0.001f)
 
         val (acc3, dir3) = accumulateScrollPage(acc2, 0.4f)
         assertEquals(1, dir3)
         assertEquals(0f, acc3)
 
-        val (accRev, dirRev) = accumulateScrollPage(1.1f, -0.5f)
+        val (accRev, dirRev) = accumulateScrollPage(0.9f, -0.5f)
         assertEquals(0, dirRev)
         assertEquals(-0.5f, accRev, 0.001f)
+    }
+
+    @Test
+    fun `resolveGridScrollDelta honors horizontal gestures without hijacking vertical scrolling`() {
+        // Horizontal-only grid (day / week / 3-day timeline): vertical scroll is ignored, horizontal pages
+        assertNull(resolveGridScrollDelta(scrollX = 0f, scrollY = 1.5f, shiftPressed = false, allowVerticalScroll = false))
+        assertNull(resolveGridScrollDelta(scrollX = 0.4f, scrollY = 1.2f, shiftPressed = false, allowVerticalScroll = false))
+        assertEquals(1.4f, resolveGridScrollDelta(scrollX = 1.4f, scrollY = 0.2f, shiftPressed = false, allowVerticalScroll = false))
+        assertEquals(-1.2f, resolveGridScrollDelta(scrollX = -1.2f, scrollY = 0.5f, shiftPressed = false, allowVerticalScroll = false))
+        assertEquals(1.0f, resolveGridScrollDelta(scrollX = 0f, scrollY = 1.0f, shiftPressed = true, allowVerticalScroll = false))
+
+        // Month grid (allowVerticalScroll = true): both vertical and horizontal navigate
+        assertEquals(1.0f, resolveGridScrollDelta(scrollX = 0f, scrollY = 1.0f, shiftPressed = false, allowVerticalScroll = true))
+        assertEquals(-1.3f, resolveGridScrollDelta(scrollX = -1.3f, scrollY = 0.2f, shiftPressed = false, allowVerticalScroll = true))
     }
 
     @Test

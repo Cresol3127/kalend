@@ -688,7 +688,10 @@ private fun CalendarSessionSnapshot.toExpandedEntries(
     }
 }
 
-private fun CalendarSessionSnapshot.toCalendarItems(previous: List<CalendarItem> = emptyList()): List<CalendarItem> =
+private fun CalendarSessionSnapshot.toCalendarItems(
+    previous: List<CalendarItem> = emptyList(),
+    calDavOwner: String = "CalDAV",
+): List<CalendarItem> =
     calendars.mapIndexed { index, calendar ->
         val old = previous.firstOrNull { it.id == calendar.id }
         val serverColor = parseRadicaleColor(calendar.colorHex)
@@ -699,7 +702,7 @@ private fun CalendarSessionSnapshot.toCalendarItems(previous: List<CalendarItem>
                     ?: calendar.href.encodedPathSegments.lastOrNull(String::isNotBlank)
                     ?: "Calendar ${index + 1}",
             color = serverColor ?: old?.color ?: CalendulaCalendarPalette.all[index % CalendulaCalendarPalette.all.size],
-            owner = if (calendar.isLocal) "Local" else "Radicale",
+            owner = if (calendar.isLocal) "Local" else calDavOwner,
             mutable = calendar.id in writableCalendarIds,
             visible = old?.visible ?: true,
             description = calendar.description.orEmpty(),
@@ -1161,9 +1164,10 @@ internal fun CalendulaApp(
             }
         }
     val hasCachedCalendars = cachedSnapshot?.calendars?.isNotEmpty() == true
+    val calDavOwner = formatCalDavOwner(accountConfiguration)
     val initialCalendars =
         if (hasCachedCalendars) {
-            cachedSnapshot.toCalendarItems()
+            cachedSnapshot.toCalendarItems(calDavOwner = calDavOwner)
         } else {
             sampleCalendars()
         }
@@ -1219,6 +1223,8 @@ internal fun CalendulaApp(
     var icsImportBusy by remember { mutableStateOf(false) }
     var accountSyncNonce by remember { mutableStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
+    var lastSyncMillis by remember { mutableStateOf(0L) }
+    var changeBackupNonce by remember { mutableStateOf(0) }
     var connectionStatus by remember {
         mutableStateOf(
             when {
@@ -1376,13 +1382,20 @@ internal fun CalendulaApp(
 
     fun applySnapshot(snapshot: CalendarSessionSnapshot) {
         val previousCalendars = calendars.toList()
-        val newCalendars = snapshot.toCalendarItems(previousCalendars)
+        val newCalendars =
+            snapshot.toCalendarItems(
+                previous = previousCalendars,
+                calDavOwner = formatCalDavOwner(accountConfiguration),
+            )
         val newEvents = snapshot.toExpandedEntries(selectedDate, today)
         latestSnapshot = snapshot
         calendars.clear()
         calendars.addAll(newCalendars)
         events.clear()
         events.addAll(newEvents)
+        if (preferences.autoBackupEnabled && preferences.autoBackupAfterChanges) {
+            changeBackupNonce++
+        }
         hasRemoteCalendars = snapshot.calendars.isNotEmpty()
         writableCalendarId = snapshot.writableCalendarId
         writableCalendarIds = snapshot.writableCalendarIds
@@ -1544,6 +1557,7 @@ internal fun CalendulaApp(
             try {
                 val result = withContext(Dispatchers.IO) { session.refreshAndSync() }
                 applySnapshot(result.snapshot)
+                lastSyncMillis = System.currentTimeMillis()
                 val report = result.syncReport
                 connectionStatus =
                     when {
@@ -2094,9 +2108,17 @@ internal fun CalendulaApp(
                 runCatching {
                     withContext(Dispatchers.IO) {
                         val snapshot = session.cachedSnapshot()
-                        CalendarBackup.writeBackup(
-                            Path.of(folder).resolve(AUTO_BACKUP_FILE_NAME),
-                            snapshot.events,
+                        val currentPrefs = latestPreferences
+                        CalendarBackup.writeAutomaticBackup(
+                            folder = Path.of(folder),
+                            events = snapshot.events,
+                            calendarNamesById =
+                                snapshot.calendars.associate { cal ->
+                                    cal.id to (cal.displayName?.takeIf(String::isNotBlank) ?: cal.id)
+                                },
+                            selectedCalendarIds = currentPrefs.autoBackupCalendarIds,
+                            singleFile = currentPrefs.autoBackupSingleFile,
+                            keepCount = currentPrefs.autoBackupKeepCount,
                         )
                     }
                 }
@@ -2116,6 +2138,48 @@ internal fun CalendulaApp(
                 ),
             )
         }
+    }
+
+    LaunchedEffect(
+        session,
+        changeBackupNonce,
+        preferences.autoBackupEnabled,
+        preferences.autoBackupAfterChanges,
+        preferences.autoBackupFolder,
+    ) {
+        val folder = preferences.autoBackupFolder?.takeIf(String::isNotBlank)
+        if (changeBackupNonce <= 0 || !preferences.autoBackupEnabled || !preferences.autoBackupAfterChanges || folder == null) {
+            return@LaunchedEffect
+        }
+        delay(5_000L)
+        val result =
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val snapshot = session.cachedSnapshot()
+                    val currentPrefs = latestPreferences
+                    CalendarBackup.writeAutomaticBackup(
+                        folder = Path.of(folder),
+                        events = snapshot.events,
+                        calendarNamesById =
+                            snapshot.calendars.associate { cal ->
+                                cal.id to (cal.displayName?.takeIf(String::isNotBlank) ?: cal.id)
+                            },
+                        selectedCalendarIds = currentPrefs.autoBackupCalendarIds,
+                        singleFile = currentPrefs.autoBackupSingleFile,
+                        keepCount = currentPrefs.autoBackupKeepCount,
+                    )
+                }
+            }
+        val finishedAt = System.currentTimeMillis()
+        val current = latestPreferences
+        latestOnPreferencesChange(
+            current.copy(
+                autoBackupLastRunMillis = finishedAt,
+                autoBackupLastSuccess = result.isSuccess,
+                autoBackupConsecutiveFailures =
+                    if (result.isSuccess) 0 else current.autoBackupConsecutiveFailures + 1,
+            ),
+        )
     }
 
     fun applyLaunchCommand(command: CalendulaLaunchCommand) {
@@ -2598,6 +2662,8 @@ internal fun CalendulaApp(
                                 },
                                 initialSection = settingsInitialSection,
                                 detectedUiScale = detectedUiScale,
+                                accountConfiguration = accountConfiguration,
+                                lastSyncMillis = lastSyncMillis,
                                 onOpenShortcuts = { showShortcuts = true },
                                 onSyncSpecialDates = ::syncSpecialDates,
                                 onSpecialDateRemindersChange = ::applySpecialDateReminders,

@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditCalendar
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -52,8 +51,8 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Sync
@@ -64,7 +63,6 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -210,6 +208,8 @@ internal fun SettingsScreen(
     onOpenShortcuts: () -> Unit = {},
     onSyncSpecialDates: (CalendulaPreferences) -> Unit = {},
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit = { _, _ -> },
+    accountConfiguration: CalDavAccountConfiguration = CalDavAccountConfiguration("", "", false),
+    lastSyncMillis: Long = 0L,
 ) {
     var selectedSection by remember(initialSection) { mutableStateOf<SettingsSection?>(initialSection) }
     var showAgendaRangePicker by remember { mutableStateOf(false) }
@@ -329,6 +329,8 @@ internal fun SettingsScreen(
                             onOpenShortcuts = onOpenShortcuts,
                             onSyncSpecialDates = onSyncSpecialDates,
                             onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                            accountConfiguration = accountConfiguration,
+                            lastSyncMillis = lastSyncMillis,
                         )
                     } else {
                         val activeSection = selectedSection ?: SettingsSection.APPEARANCE
@@ -367,6 +369,8 @@ internal fun SettingsScreen(
                             onOpenShortcuts = onOpenShortcuts,
                             onSyncSpecialDates = onSyncSpecialDates,
                             onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                            accountConfiguration = accountConfiguration,
+                            lastSyncMillis = lastSyncMillis,
                         )
                     }
                 }
@@ -411,6 +415,8 @@ private fun WideSettingsLayout(
     onOpenShortcuts: () -> Unit,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
+    accountConfiguration: CalDavAccountConfiguration,
+    lastSyncMillis: Long,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -549,6 +555,8 @@ private fun WideSettingsLayout(
                                         detectedUiScale = detectedUiScale,
                                         onSyncSpecialDates = onSyncSpecialDates,
                                         onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                                        accountConfiguration = accountConfiguration,
+                                        lastSyncMillis = lastSyncMillis,
                                     )
                                 }
                             }
@@ -597,6 +605,8 @@ private fun NarrowSettingsLayout(
     onOpenShortcuts: () -> Unit,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
+    accountConfiguration: CalDavAccountConfiguration,
+    lastSyncMillis: Long,
 ) {
     val effectsSpec = rememberCalendarFadeSpec()
     val slideSpec = rememberCalendarSlideSpec()
@@ -660,6 +670,8 @@ private fun NarrowSettingsLayout(
                     detectedUiScale = detectedUiScale,
                     onSyncSpecialDates = onSyncSpecialDates,
                     onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                    accountConfiguration = accountConfiguration,
+                    lastSyncMillis = lastSyncMillis,
                 )
             }
         }
@@ -701,17 +713,7 @@ private fun SettingsHubContent(
     if (showPrivacy) DesktopPrivacyDialog { showPrivacy = false }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            SettingsAppCard(shape = groupedRowShape(0, 2))
-            SettingsHubRow(
-                title = "Support development",
-                subtitle = "Contribute on GitHub",
-                icon = Icons.Default.Favorite,
-                accent = ChipAccent.Primary,
-                shape = groupedRowShape(1, 2),
-                onClick = { openExternalUrl(DesktopProject.CONTRIBUTE) },
-            )
-        }
+        SettingsAppCard(shape = groupedRowShape(0, 1))
 
         SettingsHubGroup(label = "Look & behaviour", topPadding = 16.dp) {
             SettingsHubSectionRow(
@@ -742,16 +744,16 @@ private fun SettingsHubContent(
 
         SettingsHubGroup(label = "Data") {
             SettingsHubSectionRow(
-                section = SettingsSection.ACCOUNTS,
-                selected = selectedSection == SettingsSection.ACCOUNTS,
-                shape = groupedRowShape(0, 4),
-                onClick = { onSelectSection(SettingsSection.ACCOUNTS) },
-            )
-            SettingsHubSectionRow(
                 section = SettingsSection.CALENDARS,
                 selected = selectedSection == SettingsSection.CALENDARS,
-                shape = groupedRowShape(1, 4),
+                shape = groupedRowShape(0, 4),
                 onClick = { onSelectSection(SettingsSection.CALENDARS) },
+            )
+            SettingsHubSectionRow(
+                section = SettingsSection.ACCOUNTS,
+                selected = selectedSection == SettingsSection.ACCOUNTS,
+                shape = groupedRowShape(1, 4),
+                onClick = { onSelectSection(SettingsSection.ACCOUNTS) },
             )
             SettingsHubSectionRow(
                 section = SettingsSection.SPECIAL_DATES,
@@ -833,7 +835,6 @@ private fun SettingsHubContent(
         SettingsHubGroup(label = "About") {
             SettingsHubRow(
                 title = "Source",
-                subtitle = "Kalend on GitHub",
                 icon = Icons.Default.Code,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(0, 4),
@@ -841,7 +842,8 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "License",
-                subtitle = "GPL-3.0-or-later",
+                subtitle = "Free software under the GPL-3.0-or-later, with no warranty",
+                subtitleMaxLines = 3,
                 icon = Icons.Default.Gavel,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(1, 4),
@@ -855,7 +857,7 @@ private fun SettingsHubContent(
             )
             SettingsHubRow(
                 title = "Privacy policy",
-                icon = Icons.Default.Security,
+                icon = Icons.Default.PrivacyTip,
                 accent = ChipAccent.Neutral,
                 shape = groupedRowShape(3, 4),
                 onClick = { showPrivacy = true },
@@ -1133,6 +1135,8 @@ private fun SettingsSectionContent(
     detectedUiScale: Float?,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
+    accountConfiguration: CalDavAccountConfiguration,
+    lastSyncMillis: Long,
 ) {
     when (section) {
         SettingsSection.APPEARANCE ->
@@ -1169,6 +1173,8 @@ private fun SettingsSectionContent(
             AccountsSettingsSection(
                 preferences = preferences,
                 onPreferencesChange = onPreferencesChange,
+                accountConfiguration = accountConfiguration,
+                lastSyncMillis = lastSyncMillis,
                 connectionStatus = connectionStatus,
                 syncing = syncing,
                 onSync = onSync,
@@ -1759,14 +1765,14 @@ private fun EventFormSection(
     var editingTemplateId by remember { mutableStateOf<String?>(null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 "Fields shown by default — everything else sits behind \"More fields\"",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MutedInk,
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                MoreFieldKind.entries.sortedBy { it == MoreFieldKind.STATUS }.forEachIndexed { index, field ->
+                MoreFieldKind.entries.forEachIndexed { index, field ->
                     SettingsSwitchRow(
                         title = field.title,
                         checked =
@@ -1795,21 +1801,97 @@ private fun EventFormSection(
                     )
                 }
             }
-            SettingsSwitchRow(
-                title = "Focus title on new event",
-                subtitle = "When you start a new event, place the cursor in the title field and open the keyboard right away.",
-                checked = preferences.autofocusEventTitle,
-                shape = groupedRowShape(0, 1),
-                leading = { SettingsRowIcon(Icons.Default.EditCalendar) },
-                onCheckedChange = { enabled ->
-                    onPreferencesChange(preferences.copy(autofocusEventTitle = enabled))
+        }
+
+        SettingsDropdownRow(
+            title = "Default calendar",
+            subtitle = selectedCalendar?.name ?: "Automatic",
+            selectedLabel = selectedCalendar?.name ?: "Automatic",
+            shape = groupedRowShape(0, 1),
+            leading = {
+                if (selectedCalendar != null) {
+                    CalendarColorChip(
+                        color = selectedCalendar.color,
+                        size = 24.dp,
+                        glyphSize = 14.dp,
+                    )
+                } else {
+                    SettingsRowIcon(Icons.Default.CalendarMonth)
+                }
+            },
+        ) { dismiss ->
+            SettingsDropdownItem(
+                label = "Automatic",
+                selected = selectedCalendar == null,
+                onClick = {
+                    dismiss()
+                    onPreferencesChange(preferences.copy(defaultCalendarId = null))
                 },
             )
+            writableCalendars.forEach { calendar ->
+                DropdownMenuItem(
+                    leadingIcon = {
+                        CalendarColorChip(
+                            color = calendar.color,
+                            size = 24.dp,
+                            glyphSize = 14.dp,
+                        )
+                    },
+                    text = {
+                        Column {
+                            Text(
+                                calendar.name,
+                                style = MaterialTheme.typography.pickerOption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                calendar.owner,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    trailingIcon =
+                        if (calendar.id == selectedCalendar?.id) {
+                            {
+                                Icon(
+                                    Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                    onClick = {
+                        dismiss()
+                        onPreferencesChange(
+                            preferences.copy(defaultCalendarId = calendar.id),
+                        )
+                    },
+                )
+            }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+        SettingsSwitchRow(
+            title = "Focus title on new event",
+            subtitle = "When you start a new event, place the cursor in the title field and open the keyboard right away.",
+            checked = preferences.autofocusEventTitle,
+            shape = groupedRowShape(0, 1),
+            leading = { SettingsRowIcon(Icons.Default.Keyboard) },
+            onCheckedChange = { enabled ->
+                onPreferencesChange(preferences.copy(autofocusEventTitle = enabled))
+            },
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Templates",
                 style = MaterialTheme.typography.titleMedium,
+                color = Ink,
             )
             Text(
                 "Save a template from the event editor's template button. Applying one to a new event starts it over with the template's fields; on an existing event it replaces only those fields.",
@@ -1827,11 +1909,18 @@ private fun EventFormSection(
                 leading = { SettingsRowIcon(TemplateIcon) },
             )
             if (preferences.eventTemplates.isEmpty()) {
-                Text(
-                    "No templates yet",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedInk,
-                )
+                Surface(
+                    shape = groupedRowShape(0, 1),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        "No templates yet",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedInk,
+                        modifier = Modifier.padding(horizontal = CalendulaTokens.GroupedInset, vertical = 16.dp),
+                    )
+                }
             } else {
                 val pinnedCount = preferences.eventTemplates.count { it.pinned }
                 if (preferences.templatePickerOnNewEvent) {
@@ -1901,122 +1990,72 @@ private fun EventFormSection(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                SettingsDropdownRow(
-                    title = "Default duration",
-                    subtitle = "How long a new event lasts until you change its end time. All-day events aren't affected.",
-                    selectedLabel = formatDurationLabel(preferences.defaultEventDurationMinutes),
-                    shape = groupedRowShape(0, 2),
-                    leading = { SettingsRowIcon(Icons.Default.Schedule) },
-                ) { dismiss ->
-                    eventDurationOptions.forEach { minutes ->
-                        SettingsDropdownItem(
-                            label = formatDurationLabel(minutes),
-                            selected = minutes == preferences.defaultEventDurationMinutes,
-                            onClick = {
-                                dismiss()
-                                onPreferencesChange(
-                                    preferences.copy(defaultEventDurationMinutes = minutes),
-                                )
-                            },
-                        )
-                    }
-                }
-                SettingsDropdownRow(
-                    title = "Default calendar",
-                    subtitle = "Calendar pre-selected when creating events",
-                    selectedLabel = selectedCalendar?.name ?: "Automatic",
-                    shape = groupedRowShape(1, 2),
-                    leading = {
-                        if (selectedCalendar != null) {
-                            CalendarColorChip(
-                                color = selectedCalendar.color,
-                                size = 24.dp,
-                                glyphSize = 14.dp,
-                            )
-                        } else {
-                            SettingsRowIcon(Icons.Default.CalendarMonth)
-                        }
-                    },
-                ) { dismiss ->
+        var perCalendarExpanded by remember { mutableStateOf(false) }
+        val bottomRowCount = 3 + if (perCalendarExpanded) writableCalendars.size else 0
+        var bottomRow = 0
+        Column(verticalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedGap)) {
+            SettingsDropdownRow(
+                title = "Default duration",
+                subtitle = formatDurationLabel(preferences.defaultEventDurationMinutes),
+                selectedLabel = formatDurationLabel(preferences.defaultEventDurationMinutes),
+                shape = groupedRowShape(bottomRow++, bottomRowCount),
+                leading = { SettingsRowIcon(Icons.Default.Schedule) },
+            ) { dismiss ->
+                eventDurationOptions.forEach { minutes ->
                     SettingsDropdownItem(
-                        label = "Automatic",
-                        selected = selectedCalendar == null,
+                        label = formatDurationLabel(minutes),
+                        selected = minutes == preferences.defaultEventDurationMinutes,
                         onClick = {
                             dismiss()
-                            onPreferencesChange(preferences.copy(defaultCalendarId = null))
+                            onPreferencesChange(
+                                preferences.copy(defaultEventDurationMinutes = minutes),
+                            )
                         },
                     )
-                    writableCalendars.forEach { calendar ->
-                        DropdownMenuItem(
-                            leadingIcon = {
-                                CalendarColorChip(
-                                    color = calendar.color,
-                                    size = 24.dp,
-                                    glyphSize = 14.dp,
-                                )
-                            },
-                            text = {
-                                Column {
-                                    Text(
-                                        calendar.name,
-                                        style = MaterialTheme.typography.pickerOption,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        calendar.owner,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MutedInk,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            },
-                            trailingIcon =
-                                if (calendar.id == selectedCalendar?.id) {
-                                    {
-                                        Icon(
-                                            Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                            onClick = {
-                                dismiss()
-                                onPreferencesChange(
-                                    preferences.copy(defaultCalendarId = calendar.id),
-                                )
-                            },
-                        )
-                    }
                 }
             }
-        }
-
-        var expanded by remember { mutableStateOf(false) }
-        Column(verticalArrangement = Arrangement.spacedBy(CalendulaTokens.GroupedGap)) {
-            val rows = if (expanded) writableCalendars.size + 1 else 1
-            SettingsActionRow(
-                title = "Per-calendar duration",
-                subtitle = "Give a calendar its own default length — e.g. 8 hours for work shifts.",
-                shape = groupedRowShape(0, rows),
+            MorphPressSurface(
+                onClick = { if (writableCalendars.isNotEmpty()) perCalendarExpanded = !perCalendarExpanded },
                 enabled = writableCalendars.isNotEmpty(),
-                onClick = { expanded = !expanded },
-            )
-            if (expanded) {
-                writableCalendars.forEachIndexed { index, calendar ->
+                shape = groupedRowShape(bottomRow++, bottomRowCount),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                            .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 12.dp)
+                            .alpha(if (writableCalendars.isNotEmpty()) 1f else 0.5f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "Per-calendar duration",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Ink,
+                        )
+                        Text(
+                            "Give a calendar its own default length — e.g. 8 hours for work shifts.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MutedInk,
+                        )
+                    }
+                    NotificationPickerExpandTrailing(perCalendarExpanded)
+                }
+            }
+            if (perCalendarExpanded) {
+                writableCalendars.forEach { calendar ->
                     val duration = preferences.perCalendarEventDuration[calendar.id]
                     val fallback = "Default (${formatDurationLabel(preferences.defaultEventDurationMinutes)})"
                     SettingsDropdownRow(
                         title = calendar.name,
                         subtitle = calendar.owner,
                         selectedLabel = duration?.let(::formatDurationLabel) ?: fallback,
-                        shape = groupedRowShape(index + 1, rows),
+                        shape = groupedRowShape(bottomRow++, bottomRowCount),
                         leading = { CalendarColorChip(color = calendar.color) },
                     ) { dismiss ->
                         (listOf(null) + eventDurationOptions).forEach { minutes ->
@@ -2047,6 +2086,17 @@ private fun EventFormSection(
                     }
                 }
             }
+            SettingsSwitchRow(
+                title = "Allow colors on unsupported calendars",
+                subtitle =
+                    "Some calendars (e.g. certain CalDAV) publish no color set; a custom event color may be dropped " +
+                        "or overwritten on their next sync. That's a limitation of those calendars, not something Kalend can fix.",
+                checked = preferences.allowColorOnUnsupportedCalendars,
+                shape = groupedRowShape(bottomRow++, bottomRowCount),
+                onCheckedChange = { enabled ->
+                    onPreferencesChange(preferences.copy(allowColorOnUnsupportedCalendars = enabled))
+                },
+            )
         }
     }
 
@@ -2085,82 +2135,108 @@ private fun EventFormSection(
 private fun AccountsSettingsSection(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
+    accountConfiguration: CalDavAccountConfiguration,
+    lastSyncMillis: Long,
     connectionStatus: String,
     syncing: Boolean,
     onSync: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onCheckSyncConfig: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            "Connect a CalDAV server (Nextcloud, Radicale, Baïkal, Posteo, Fastmail, or self-hosted) " +
-                "to keep your calendars in step across devices. Nothing syncs until an account is added.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MutedInk,
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Surface(
-                shape = groupedRowShape(0, 4),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    val hasAccount = accountConfiguration.username.isNotBlank() || accountConfiguration.hasSavedPassword
+    val accountHost = formatCalDavHost(accountConfiguration.serviceUrl)
+    val syncSubtitle =
+        when {
+            syncing -> "Syncing…"
+            lastSyncMillis > 0L -> formatRelativeTimeShort(lastSyncMillis)
+            else -> connectionStatus
+        }
+    val accountSubtitle =
+        if (accountConfiguration.username.isNotBlank()) {
+            "${accountConfiguration.username} · $syncSubtitle"
+        } else {
+            syncSubtitle
+        }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (hasAccount) {
+            MorphPressSurface(
+                onClick = onOpenAccountSettings,
+                shape = groupedRowShape(0, 1),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .heightIn(min = 68.dp)
+                            .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    SettingsRowIcon(Icons.Outlined.Cloud)
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.CloudSync,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            "CalDAV sync",
-                            style = MaterialTheme.typography.bodyLarge,
+                            accountHost,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            connectionStatus,
-                            style = MaterialTheme.typography.bodySmall,
+                            accountSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MutedInk,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    FilledTonalButton(
+                    IconButton(
                         onClick = onSync,
                         enabled = !syncing,
-                        shape = MaterialTheme.shapes.large,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     ) {
                         if (syncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
+                            ExpressiveLoadingIndicator(
+                                modifier = Modifier.size(26.dp),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Syncing…")
                         } else {
                             Icon(
                                 Icons.Default.Sync,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                contentDescription = "Sync now",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Sync now")
                         }
                     }
                 }
             }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             SettingsDropdownRow(
                 title = "Sync automatically",
-                subtitle = "How often Kalend syncs in the background",
+                subtitle = preferences.autoSyncInterval.label,
                 selectedLabel = preferences.autoSyncInterval.label,
-                shape = groupedRowShape(1, 4),
-                leading = { SettingsRowIcon(Icons.Default.Autorenew) },
+                shape = groupedRowShape(0, 2),
             ) { dismiss ->
                 AutoSyncInterval.entries.forEach { interval ->
                     SettingsDropdownItem(
@@ -2174,21 +2250,90 @@ private fun AccountsSettingsSection(
                 }
             }
             SettingsActionRow(
-                title = "CalDAV account",
-                subtitle = "Server URL, username, and keyring password",
-                shape = groupedRowShape(2, 4),
-                leading = { SettingsRowIcon(Icons.Default.Settings) },
-                onClick = onOpenAccountSettings,
-            )
-            SettingsActionRow(
                 title = "Check sync config",
                 subtitle = "Verify server discovery, credentials, and calendars",
                 enabled = !syncing,
-                shape = groupedRowShape(3, 4),
-                leading = { SettingsRowIcon(Icons.AutoMirrored.Filled.FactCheck) },
+                shape = groupedRowShape(1, 2),
                 onClick = onCheckSyncConfig,
             )
         }
+
+        MorphPressSurface(
+            onClick = onOpenAccountSettings,
+            shape = groupedRowShape(0, 1),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                        .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    if (hasAccount) "Add an account" else "Add a CalDAV account",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Ink,
+                )
+            }
+        }
+    }
+}
+
+internal fun formatCalDavHost(serviceUrl: String): String =
+    runCatching {
+        val uri = java.net.URI(serviceUrl.trim())
+        uri.host?.takeIf(String::isNotBlank)
+    }.getOrNull() ?: serviceUrl.trim().ifBlank { "CalDAV" }
+
+internal fun formatCalDavOwner(configuration: CalDavAccountConfiguration): String {
+    val uri = runCatching { java.net.URI(configuration.serviceUrl.trim()) }.getOrNull()
+    val host = uri?.host?.takeIf(String::isNotBlank)
+    val port = uri?.port ?: -1
+    val defaultPort =
+        when (uri?.scheme?.lowercase()) {
+            "https" -> 443
+            "http" -> 80
+            else -> -1
+        }
+    val hostWithPort =
+        when {
+            host == null -> null
+            port > 0 && port != defaultPort -> "$host:$port"
+            else -> host
+        }
+    val user = configuration.username.trim().takeIf(String::isNotEmpty)
+    return when {
+        user != null && hostWithPort != null -> "$user@$hostWithPort"
+        hostWithPort != null -> hostWithPort
+        user != null -> user
+        else -> "CalDAV"
+    }
+}
+
+private fun formatRelativeTimeShort(
+    timestampMillis: Long,
+    nowMillis: Long = System.currentTimeMillis(),
+): String {
+    val elapsed = (nowMillis - timestampMillis).coerceAtLeast(0L)
+    val minutes = elapsed / 60_000L
+    val hours = minutes / 60L
+    val days = hours / 24L
+    return when {
+        minutes < 1L -> "just now"
+        minutes < 60L -> "$minutes minute${if (minutes == 1L) "" else "s"} ago"
+        hours < 24L -> "$hours hour${if (hours == 1L) "" else "s"} ago"
+        else -> "$days day${if (days == 1L) "" else "s"} ago"
     }
 }
 
@@ -2251,9 +2396,9 @@ private fun CalDavSettingsPage(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             ) {
                                 if (syncing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(16.dp),
-                                        strokeWidth = 2.dp,
+                                    ExpressiveLoadingIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text("Syncing…")
@@ -2333,12 +2478,6 @@ private fun CalendarsSection(
     var serverBusy by remember { mutableStateOf(false) }
     var serverError by remember { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            "Turn a calendar off to hide it on this computer. Nothing is deleted, no other device is affected, " +
-                "and you can turn it back on here anytime.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MutedInk,
-        )
         CalendarGroupsSection(
             groups = preferences.calendarGroups,
             calendars = calendars,
@@ -2355,12 +2494,26 @@ private fun CalendarsSection(
                 )
             },
         )
+        Text(
+            "Turn a calendar off to hide it on this computer. Nothing is deleted, no other device is affected, " +
+                "and you can turn it back on here anytime.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MutedInk,
+        )
         LocalCalendarsSection(
             calendars = localCalendars,
             onToggleCalendar = onToggleCalendar,
+            onSetCalendarsVisible = onSetCalendarsVisible,
             onCalendarCreate = onCalendarCreate,
             onCalendarUpdate = onCalendarUpdate,
             onCalendarDelete = onCalendarDelete,
+        )
+        SettingsActionRow(
+            title = "Backup & restore",
+            subtitle = "Export, import, automatic backup",
+            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+            leading = { SettingsRowIcon(Icons.Outlined.CloudUpload) },
+            onClick = onOpenBackup,
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionLabel("Synced calendars")
@@ -2380,7 +2533,7 @@ private fun CalendarsSection(
                 onClick = onOpenCalDavSettings,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 syncedCalendars.groupBy(CalendarItem::owner).forEach { (owner, items) ->
                     key(owner) {
                         CalendarAccountGroup(
@@ -2406,23 +2559,8 @@ private fun CalendarsSection(
                         )
                     }
                 }
-                if (syncedCalendars.any { !it.mutable }) {
-                    Text(
-                        "Calendars with a lock icon are read-only.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedInk,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
             }
         }
-        SettingsActionRow(
-            title = "Backup & restore",
-            subtitle = "Export, import, automatic backup",
-            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-            leading = { CategoryIcon(Icons.Outlined.Cloud, ChipAccent.Neutral) },
-            onClick = onOpenBackup,
-        )
     }
 
     val activeServerEditor = editingServer
@@ -2526,6 +2664,7 @@ private fun CalendarsSection(
 private fun LocalCalendarsSection(
     calendars: List<CalendarItem>,
     onToggleCalendar: (String) -> Unit,
+    onSetCalendarsVisible: (Collection<String>, Boolean) -> Unit,
     onCalendarCreate: (String, Color, String) -> Unit,
     onCalendarUpdate: (String, String, Color, String) -> Unit,
     onCalendarDelete: (String) -> Unit,
@@ -2533,42 +2672,110 @@ private fun LocalCalendarsSection(
     var creating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CalendarItem?>(null) }
     var deleting by remember { mutableStateOf<CalendarItem?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("Your calendars")
-            Text(
-                "Local calendars stay on this device. They are not synced with a CalDAV account.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedInk,
-            )
-        }
-        if (calendars.isEmpty()) {
-            GroupedCard {
-                Text(
-                    "No local calendars yet. Create one to keep events on this device only.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedInk,
-                )
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                calendars.forEachIndexed { index, calendar ->
-                    SettingsCalendarSwitchRow(
-                        calendar = calendar,
-                        shape = groupedRowShape(index, calendars.size),
-                        onToggle = { onToggleCalendar(calendar.id) },
-                        onEdit = { editing = calendar },
+    var menuExpanded by remember { mutableStateOf(false) }
+    val anyVisible = calendars.any { it.visible }
+    val totalRows = 1 + calendars.size.coerceAtLeast(1)
+
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.fillMaxWidth()) {
+            Surface(
+                shape = groupedRowShape(0, totalRows),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Your calendars",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Ink,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Manage local calendars",
+                    )
+                }
+                CalendulaDropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("New calendar") },
+                        leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            creating = true
+                        },
+                    )
+                    if (calendars.isNotEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(if (anyVisible) "Hide all" else "Show all") },
+                            leadingIcon = {
+                                Icon(
+                                    if (anyVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onSetCalendarsVisible(calendars.map { it.id }, !anyVisible)
+                            },
+                        )
+                    }
+                }
+            }
         }
-        SettingsActionRow(
-            title = "New calendar",
-            subtitle = "Keep events on this device only",
-            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-            leading = { CategoryIcon(Icons.Default.Add, ChipAccent.Tertiary) },
-            onClick = { creating = true },
-        )
+        if (calendars.isEmpty()) {
+            MorphPressSurface(
+                onClick = { creating = true },
+                shape = groupedRowShape(1, totalRows),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        "New local calendar",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Ink,
+                    )
+                }
+            }
+        } else {
+            calendars.forEachIndexed { index, calendar ->
+                SettingsCalendarSwitchRow(
+                    calendar = calendar,
+                    shape = groupedRowShape(index + 1, totalRows),
+                    onToggle = { onToggleCalendar(calendar.id) },
+                    onEdit = { editing = calendar },
+                )
+            }
+        }
     }
 
     val activeEditor = editing
@@ -2775,15 +2982,15 @@ private fun CalendarAccountGroup(
                     CategoryIcon(icon = Icons.Outlined.Cloud, accent = ChipAccent.Neutral)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            "$owner · CalDAV",
-                            style = MaterialTheme.typography.bodyLarge,
+                            owner,
+                            style = MaterialTheme.typography.titleSmall,
                             color = Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             summary,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MutedInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -2894,14 +3101,23 @@ private fun SettingsCalendarSwitchRow(
                 size = CalendulaTokens.CalendarChipSize,
                 glyphSize = CalendulaTokens.CalendarGlyphSize,
             )
-            Text(
-                calendar.name,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    calendar.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!calendar.mutable) {
+                    Text(
+                        "Read-only",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedInk,
+                        maxLines = 1,
+                    )
+                }
+            }
             if (!calendar.mutable) {
                 Icon(
                     Icons.Outlined.Lock,

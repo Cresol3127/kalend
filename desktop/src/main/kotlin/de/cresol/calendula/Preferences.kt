@@ -97,6 +97,8 @@ internal enum class AppFont(
 internal const val MIN_AUTO_BACKUP_INTERVAL_MINUTES = 30L
 internal const val DEFAULT_AUTO_BACKUP_INTERVAL_MINUTES = 1_440L
 internal const val MAX_AUTO_BACKUP_INTERVAL_MINUTES = 525_600L
+internal const val DEFAULT_AUTO_BACKUP_KEEP_COUNT = 5
+internal val AUTO_BACKUP_KEEP_OPTIONS = listOf(1, 3, 5, 10, 20, 0)
 internal const val MIN_EVENT_DURATION_MINUTES = 15
 internal const val MAX_EVENT_DURATION_MINUTES = 480
 internal const val DEFAULT_ALL_DAY_REMINDER_TIME_MINUTES = 540
@@ -422,6 +424,10 @@ internal data class CalendulaPreferences(
     val autoBackupEnabled: Boolean = false,
     val autoBackupFolder: String? = null,
     val autoBackupIntervalMinutes: Long = DEFAULT_AUTO_BACKUP_INTERVAL_MINUTES,
+    val autoBackupAfterChanges: Boolean = false,
+    val autoBackupCalendarIds: Set<String> = emptySet(),
+    val autoBackupSingleFile: Boolean = true,
+    val autoBackupKeepCount: Int = DEFAULT_AUTO_BACKUP_KEEP_COUNT,
     val autoBackupLastRunMillis: Long = 0L,
     val autoBackupLastSuccess: Boolean = false,
     val autoBackupConsecutiveFailures: Int = 0,
@@ -664,6 +670,27 @@ internal class DesktopPreferencesStore(
                         MIN_AUTO_BACKUP_INTERVAL_MINUTES,
                         MAX_AUTO_BACKUP_INTERVAL_MINUTES,
                     ),
+            autoBackupAfterChanges =
+                preferences.getBoolean(
+                    KEY_AUTO_BACKUP_AFTER_CHANGES,
+                    defaults.autoBackupAfterChanges,
+                ),
+            autoBackupCalendarIds =
+                preferences
+                    .get(KEY_AUTO_BACKUP_CALENDAR_IDS, "")
+                    .lineSequence()
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                    .toSet(),
+            autoBackupSingleFile =
+                preferences.getBoolean(
+                    KEY_AUTO_BACKUP_SINGLE_FILE,
+                    defaults.autoBackupSingleFile,
+                ),
+            autoBackupKeepCount =
+                preferences
+                    .getInt(KEY_AUTO_BACKUP_KEEP_COUNT, defaults.autoBackupKeepCount)
+                    .coerceAtLeast(0),
             autoBackupLastRunMillis =
                 preferences
                     .getLong(
@@ -848,6 +875,15 @@ internal class DesktopPreferencesStore(
                     MAX_AUTO_BACKUP_INTERVAL_MINUTES,
                 ),
             )
+            preferences.putBoolean(KEY_AUTO_BACKUP_AFTER_CHANGES, value.autoBackupAfterChanges)
+            val encodedAutoBackupIds = value.autoBackupCalendarIds.sorted().joinToString("\n")
+            if (encodedAutoBackupIds.isEmpty()) {
+                preferences.remove(KEY_AUTO_BACKUP_CALENDAR_IDS)
+            } else {
+                preferences.put(KEY_AUTO_BACKUP_CALENDAR_IDS, encodedAutoBackupIds)
+            }
+            preferences.putBoolean(KEY_AUTO_BACKUP_SINGLE_FILE, value.autoBackupSingleFile)
+            preferences.putInt(KEY_AUTO_BACKUP_KEEP_COUNT, value.autoBackupKeepCount.coerceAtLeast(0))
             preferences.putLong(
                 KEY_AUTO_BACKUP_LAST_RUN_MILLIS,
                 value.autoBackupLastRunMillis.coerceAtLeast(0L),
@@ -996,6 +1032,10 @@ internal class DesktopPreferencesStore(
         const val KEY_AUTO_BACKUP_ENABLED = "auto-backup-enabled"
         const val KEY_AUTO_BACKUP_FOLDER = "auto-backup-folder"
         const val KEY_AUTO_BACKUP_INTERVAL_MINUTES = "auto-backup-interval-minutes"
+        const val KEY_AUTO_BACKUP_AFTER_CHANGES = "auto-backup-after-changes"
+        const val KEY_AUTO_BACKUP_CALENDAR_IDS = "auto-backup-calendar-ids"
+        const val KEY_AUTO_BACKUP_SINGLE_FILE = "auto-backup-single-file"
+        const val KEY_AUTO_BACKUP_KEEP_COUNT = "auto-backup-keep-count"
         const val KEY_AUTO_BACKUP_LAST_RUN_MILLIS = "auto-backup-last-run-millis"
         const val KEY_AUTO_BACKUP_LAST_SUCCESS = "auto-backup-last-success"
         const val KEY_AUTO_BACKUP_CONSECUTIVE_FAILURES = "auto-backup-consecutive-failures"

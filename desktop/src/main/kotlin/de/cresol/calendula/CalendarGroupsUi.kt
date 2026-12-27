@@ -42,23 +42,7 @@ internal fun CalendarGroupsSection(
     var editorGroup by remember { mutableStateOf<CalendarGroup?>(null) }
     var creating by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionLabel("Calendar groups")
-            Text(
-                "Show or hide a set of calendars together from the drawer.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MutedInk,
-            )
-        }
-        if (groups.isEmpty()) {
-            GroupedCard {
-                Text(
-                    "No calendar groups yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MutedInk,
-                )
-            }
-        } else {
+        if (groups.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 groups.forEachIndexed { index, group ->
                     val count = group.resolve(calendars).size
@@ -70,20 +54,45 @@ internal fun CalendarGroupsSection(
                                 1 -> "1 calendar"
                                 else -> "$count calendars"
                             },
-                        shape = groupedRowShape(index, groups.size),
+                        shape = groupedRowShape(index, groups.size + 1),
                         leading = { SettingsGroupIcon(Icons.Default.Layers) },
                         onClick = { editorGroup = group },
                     )
                 }
+                SettingsActionRow(
+                    title = "New group",
+                    subtitle = "Name a set of calendars shown or hidden together",
+                    shape = groupedRowShape(groups.size, groups.size + 1),
+                    leading = { SettingsGroupIcon(Icons.Default.Add) },
+                    onClick = { creating = true },
+                )
+            }
+        } else {
+            MorphPressSurface(
+                onClick = { creating = true },
+                shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                pressedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = CalendulaTokens.ListRowMinHeight)
+                            .padding(horizontal = CalendulaTokens.GroupedInset, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    SettingsGroupIcon(Icons.Default.Add)
+                    Text(
+                        "New group",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Ink,
+                    )
+                }
             }
         }
-        SettingsActionRow(
-            title = "New group",
-            subtitle = "Name a set of calendars shown or hidden together",
-            shape = RoundedCornerShape(CalendulaTokens.GroupedCorner),
-            leading = { SettingsGroupIcon(Icons.Default.Add) },
-            onClick = { creating = true },
-        )
     }
 
     if (creating || editorGroup != null) {

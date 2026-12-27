@@ -13,7 +13,7 @@ if [[ -z "$version" ]]; then
     exit 1
 fi
 
-./gradlew :desktop:createDistributable -Pversion="$version"
+./gradlew :desktop:createDistributable -PappVersion="$version" -Pversion="$version"
 
 app_src="desktop/build/compose/binaries/main/app/kalend"
 if [[ ! -d "$app_src" ]]; then

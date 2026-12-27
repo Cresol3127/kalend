@@ -359,6 +359,57 @@ class SystemAppearanceTest {
     }
 
     @Test
+    fun `built-in Adwaita-dark and Adwaita in settings ini override stale Gruvbox gtk-4 css`() {
+        val homeDir = Files.createDirectories(tempDirectory.resolve("home"))
+        val configDir = Files.createDirectories(tempDirectory.resolve("config"))
+
+        val staleGtk4Dir = Files.createDirectories(configDir.resolve("gtk-4.0"))
+        Files.writeString(
+            staleGtk4Dir.resolve("gtk.css"),
+            "@define-color window_bg_color #1D2021;\n@define-color accent_bg_color #7DAEA3;",
+        )
+
+        val gtk3ConfigDir = Files.createDirectories(configDir.resolve("gtk-3.0"))
+        Files.writeString(
+            gtk3ConfigDir.resolve("settings.ini"),
+            """
+            [Settings]
+            gtk-theme-name=Adwaita-dark
+            gtk-application-prefer-dark-theme=true
+            """.trimIndent(),
+        )
+
+        val darkSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { null },
+            )
+        assertTrue(darkSnapshot.prefersDark)
+        assertEquals(Color(0xFF242424), darkSnapshot.palette?.windowBg)
+        assertEquals(Color(0xFF3584E4), darkSnapshot.palette?.accent)
+
+        Files.writeString(
+            gtk3ConfigDir.resolve("settings.ini"),
+            """
+            [Settings]
+            gtk-theme-name=Adwaita
+            gtk-application-prefer-dark-theme=false
+            """.trimIndent(),
+        )
+
+        val lightSnapshot =
+            GtkThemeDetector.detect(
+                environment = mapOf("HOME" to homeDir.toString()),
+                configHome = configDir,
+                settingReader = { null },
+            )
+        assertFalse(lightSnapshot.prefersDark)
+        assertEquals(Color(0xFFFAFAFA), lightSnapshot.palette?.windowBg)
+        assertEquals(Color(0xFF3584E4), lightSnapshot.palette?.accent)
+    }
+
+    @Test
     fun `gtkColorScheme builds distinct MD3E tonal surface steps for Gruvbox palette`() {
         val gruvboxPalette =
             GtkThemePalette(

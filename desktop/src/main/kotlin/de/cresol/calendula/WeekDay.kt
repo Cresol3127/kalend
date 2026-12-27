@@ -109,6 +109,7 @@ internal fun Modifier.gridPaging(
                 awaitPointerEventScope {
                     var accumulated = 0f
                     var lastPageAt = 0L
+                    var lastScrollAt = 0L
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type != PointerEventType.Scroll) continue
@@ -118,13 +119,17 @@ internal fun Modifier.gridPaging(
                         val scrollY =
                             event.changes.sumOf { change -> change.scrollDelta.y.toDouble() }.toFloat()
                         val delta =
-                            when {
-                                abs(scrollX) > 0.001f && abs(scrollX) >= abs(scrollY) * 0.5f -> scrollX
-                                event.keyboardModifiers.isShiftPressed && abs(scrollY) > 0.001f -> scrollY
-                                allowVerticalScroll && abs(scrollY) > 0.001f -> scrollY
-                                else -> continue
-                            }
+                            resolveGridScrollDelta(
+                                scrollX = scrollX,
+                                scrollY = scrollY,
+                                shiftPressed = event.keyboardModifiers.isShiftPressed,
+                                allowVerticalScroll = allowVerticalScroll,
+                            ) ?: continue
                         val now = System.currentTimeMillis()
+                        if (now - lastScrollAt > SCROLL_IDLE_RESET_MS) {
+                            accumulated = 0f
+                        }
+                        lastScrollAt = now
                         if (now - lastPageAt < SCROLL_PAGE_COOLDOWN_MS) {
                             accumulated = 0f
                             event.changes.forEach { it.consume() }

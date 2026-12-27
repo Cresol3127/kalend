@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +82,8 @@ internal fun BackupSettingsSection(
     var busy by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showIntervalDialog by remember { mutableStateOf(false) }
+    var showBackupCalendarsDialog by remember { mutableStateOf(false) }
+    var showKeepCountDialog by remember { mutableStateOf(false) }
     var pendingRestore by remember { mutableStateOf<ParsedIcsImport?>(null) }
     var selectedTargetId by remember { mutableStateOf<String?>(null) }
     var showCopyEvents by remember { mutableStateOf(false) }
@@ -139,7 +142,7 @@ internal fun BackupSettingsSection(
 
         val autoEnabled = preferences.autoBackupEnabled
         val canCopy = copySources(allCalendars).isNotEmpty()
-        val totalRows = 3 + (if (canCopy) 1 else 0) + (if (autoEnabled) 2 else 0)
+        val totalRows = 3 + (if (canCopy) 1 else 0) + (if (autoEnabled) 6 else 0)
         var nextRow = 0
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             BackupRow(
@@ -295,6 +298,73 @@ internal fun BackupSettingsSection(
                     enabled = !busy,
                     onClick = { if (!busy) showIntervalDialog = true },
                 )
+                BackupRow(
+                    title = "Also back up after changes",
+                    subtitle = "Back up automatically a moment after you add, edit, or delete an event",
+                    shape = groupedRowShape(nextRow++, totalRows),
+                    enabled = !busy,
+                    trailing = {
+                        Switch(
+                            checked = preferences.autoBackupAfterChanges,
+                            onCheckedChange = { checked ->
+                                onPreferencesChange(preferences.copy(autoBackupAfterChanges = checked))
+                            },
+                            enabled = !busy,
+                        )
+                    },
+                    onClick = {
+                        if (!busy) {
+                            onPreferencesChange(
+                                preferences.copy(autoBackupAfterChanges = !preferences.autoBackupAfterChanges),
+                            )
+                        }
+                    },
+                )
+                val selectedBackupCalendars =
+                    allCalendars.filter { it.id in preferences.autoBackupCalendarIds }
+                val backupCalendarsSummary =
+                    when {
+                        preferences.autoBackupCalendarIds.isEmpty() ||
+                            selectedBackupCalendars.size == allCalendars.size -> "All calendars"
+                        selectedBackupCalendars.size == 1 -> selectedBackupCalendars.first().name
+                        else -> "${selectedBackupCalendars.size} of ${allCalendars.size} calendars"
+                    }
+                BackupRow(
+                    title = "Calendars",
+                    subtitle = backupCalendarsSummary,
+                    shape = groupedRowShape(nextRow++, totalRows),
+                    enabled = !busy && allCalendars.isNotEmpty(),
+                    onClick = { if (!busy) showBackupCalendarsDialog = true },
+                )
+                BackupRow(
+                    title = "Single file",
+                    subtitle = "Export all selected calendars into one .ics file instead of one per calendar",
+                    shape = groupedRowShape(nextRow++, totalRows),
+                    enabled = !busy,
+                    trailing = {
+                        Switch(
+                            checked = preferences.autoBackupSingleFile,
+                            onCheckedChange = { checked ->
+                                onPreferencesChange(preferences.copy(autoBackupSingleFile = checked))
+                            },
+                            enabled = !busy,
+                        )
+                    },
+                    onClick = {
+                        if (!busy) {
+                            onPreferencesChange(
+                                preferences.copy(autoBackupSingleFile = !preferences.autoBackupSingleFile),
+                            )
+                        }
+                    },
+                )
+                BackupRow(
+                    title = "Backups to keep",
+                    subtitle = autoBackupKeepLabel(preferences.autoBackupKeepCount),
+                    shape = groupedRowShape(nextRow++, totalRows),
+                    enabled = !busy,
+                    onClick = { if (!busy) showKeepCountDialog = true },
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (folder.isNullOrBlank()) {
@@ -312,6 +382,85 @@ internal fun BackupSettingsSection(
                 )
             }
         }
+
+        Spacer(Modifier.height(24.dp))
+        SectionLabel("Settings")
+        Text(
+            "Back up your preferences, calendar groups, and event templates as a .json file. Account passwords are not included.",
+            modifier = Modifier.padding(horizontal = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MutedInk,
+        )
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BackupRow(
+                title = "Export settings",
+                subtitle = "Save app preferences to a .json file",
+                shape = groupedRowShape(0, 2),
+                enabled = !busy,
+                leading = { BackupIcon(Icons.Default.FileDownload) },
+                onClick = {
+                    if (busy) return@BackupRow
+                    scope.launch {
+                        busy = true
+                        val result =
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val path =
+                                        XdgFilePortal.saveFile(
+                                            title = "Export settings (.json)",
+                                            suggestedFileName = settingsBackupFileName(),
+                                            initialDirectory = Path.of(System.getProperty("user.home")),
+                                        ) ?: return@withContext null
+                                    SettingsBackup.writeToFile(path, preferences)
+                                    "Saved settings to ${path.fileName ?: path}."
+                                }
+                            }
+                        busy = false
+                        result
+                            .onSuccess { message -> if (message != null) notify(message) }
+                            .onFailure { failure ->
+                                notify(failure.message?.take(120) ?: "Couldn't export settings.")
+                            }
+                    }
+                },
+            )
+            BackupRow(
+                title = "Import settings",
+                subtitle = "Restore preferences from a .json file",
+                shape = groupedRowShape(1, 2),
+                enabled = !busy,
+                leading = { BackupIcon(Icons.Default.FileUpload) },
+                onClick = {
+                    if (busy) return@BackupRow
+                    scope.launch {
+                        busy = true
+                        val result =
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    val path =
+                                        XdgFilePortal.openFile(
+                                            title = "Import settings (.json)",
+                                            initialDirectory = Path.of(System.getProperty("user.home")),
+                                        ) ?: return@withContext null
+                                    val imported = SettingsBackup.readFromFile(path, preferences)
+                                    imported to (path.fileName?.toString() ?: "settings.json")
+                                }
+                            }
+                        busy = false
+                        result
+                            .onSuccess { pair ->
+                                if (pair != null) {
+                                    onPreferencesChange(pair.first)
+                                    notify("Imported settings from ${pair.second}.")
+                                }
+                            }.onFailure { failure ->
+                                notify(failure.message?.take(120) ?: "Couldn't read that settings file.")
+                            }
+                    }
+                },
+            )
+        }
     }
 
     if (showIntervalDialog) {
@@ -321,6 +470,29 @@ internal fun BackupSettingsSection(
                 onPreferencesChange(preferences.copy(autoBackupIntervalMinutes = minutes))
             },
             onDismiss = { showIntervalDialog = false },
+        )
+    }
+
+    if (showBackupCalendarsDialog) {
+        AutoBackupCalendarsDialog(
+            calendars = allCalendars,
+            selectedIds = preferences.autoBackupCalendarIds,
+            onConfirm = { ids ->
+                onPreferencesChange(preferences.copy(autoBackupCalendarIds = ids))
+                showBackupCalendarsDialog = false
+            },
+            onDismiss = { showBackupCalendarsDialog = false },
+        )
+    }
+
+    if (showKeepCountDialog) {
+        AutoBackupKeepCountDialog(
+            currentCount = preferences.autoBackupKeepCount,
+            onConfirm = { count ->
+                onPreferencesChange(preferences.copy(autoBackupKeepCount = count))
+                showKeepCountDialog = false
+            },
+            onDismiss = { showKeepCountDialog = false },
         )
     }
 
@@ -896,6 +1068,140 @@ private fun BackupIntervalDialog(
                 Text("Set")
             }
         },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AutoBackupCalendarsDialog(
+    calendars: List<CalendarItem>,
+    selectedIds: Set<String>,
+    onConfirm: (Set<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val allIds = calendars.mapTo(linkedSetOf()) { it.id }
+    var checkedIds by remember(calendars, selectedIds) {
+        mutableStateOf(
+            if (selectedIds.isEmpty()) allIds else selectedIds.intersect(allIds),
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Calendars to back up") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Choose which calendars are included in automatic backups.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MutedInk,
+                )
+                calendars.forEach { calendar ->
+                    val checked = calendar.id in checkedIds
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    checkedIds =
+                                        if (checked) {
+                                            checkedIds - calendar.id
+                                        } else {
+                                            checkedIds + calendar.id
+                                        }
+                                }.padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = null,
+                        )
+                        CalendarColorChip(
+                            color = calendar.color,
+                            size = CalendulaTokens.CalendarChipSize,
+                            glyphSize = CalendulaTokens.CalendarGlyphSize,
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                calendar.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                calendar.owner,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MutedInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = checkedIds.isNotEmpty(),
+                onClick = {
+                    val normalized = if (checkedIds.size == allIds.size) emptySet() else checkedIds
+                    onConfirm(normalized)
+                },
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AutoBackupKeepCountDialog(
+    currentCount: Int,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Backups to keep") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AUTO_BACKUP_KEEP_OPTIONS.forEach { option ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onConfirm(option) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        RadioButton(
+                            selected = option == currentCount,
+                            onClick = { onConfirm(option) },
+                        )
+                        Text(
+                            autoBackupKeepLabel(option),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Ink,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")

@@ -116,6 +116,88 @@ internal object CalendarBackup {
         return events.size
     }
 
+    fun writeAutomaticBackup(
+        folder: Path,
+        events: List<CalendarEvent>,
+        calendarNamesById: Map<String, String> = emptyMap(),
+        selectedCalendarIds: Set<String> = emptySet(),
+        singleFile: Boolean = true,
+        keepCount: Int = DEFAULT_AUTO_BACKUP_KEEP_COUNT,
+        timestampSuffix: String =
+            java.time.LocalDateTime
+                .now()
+                .format(
+                    java.time.format.DateTimeFormatter
+                        .ofPattern("yyyyMMdd-HHmmss"),
+                ),
+    ): Int {
+        val filtered =
+            if (selectedCalendarIds.isEmpty()) {
+                events
+            } else {
+                events.filter { it.calendarId in selectedCalendarIds }
+            }
+        if (singleFile) {
+            if (keepCount == 1) {
+                return writeBackup(folder.resolve(AUTO_BACKUP_FILE_NAME), filtered)
+            }
+            val fileName = "kalend-backup-$timestampSuffix.ics"
+            val count = writeBackup(folder.resolve(fileName), filtered)
+            if (keepCount > 1) {
+                pruneOldBackups(folder, prefix = "kalend-backup-", suffix = ".ics", keepCount = keepCount)
+            }
+            return count
+        }
+        val grouped = filtered.groupBy { it.calendarId }
+        var total = 0
+        grouped.forEach { (calendarId, calendarEvents) ->
+            val safeName =
+                (calendarNamesById[calendarId] ?: calendarId)
+                    .lowercase()
+                    .replace(Regex("[^a-z0-9]+"), "-")
+                    .trim('-')
+                    .ifBlank { "calendar" }
+                    .take(40)
+            val fileName =
+                if (keepCount == 1) {
+                    "kalend-backup-$safeName.ics"
+                } else {
+                    "kalend-backup-$safeName-$timestampSuffix.ics"
+                }
+            total += writeBackup(folder.resolve(fileName), calendarEvents)
+            if (keepCount > 1) {
+                pruneOldBackups(folder, prefix = "kalend-backup-$safeName-", suffix = ".ics", keepCount = keepCount)
+            }
+        }
+        return total
+    }
+
+    private fun pruneOldBackups(
+        folder: Path,
+        prefix: String,
+        suffix: String,
+        keepCount: Int,
+    ) {
+        if (keepCount <= 0) return
+        runCatching {
+            Files.list(folder).use { stream ->
+                val matching =
+                    stream
+                        .filter { Files.isRegularFile(it) }
+                        .filter {
+                            val name = it.fileName?.toString().orEmpty()
+                            name.startsWith(prefix) && name.endsWith(suffix)
+                        }.sorted(
+                            Comparator
+                                .comparingLong<Path> {
+                                    runCatching { Files.getLastModifiedTime(it).toMillis() }.getOrDefault(0L)
+                                }.reversed(),
+                        ).toList()
+                matching.drop(keepCount).forEach { old -> Files.deleteIfExists(old) }
+            }
+        }
+    }
+
     fun parseBackup(calendarData: String): List<CalendarEvent> = codec.decode(calendarData, RESTORE_CALENDAR_ID)
 
     fun parseBackupFile(file: Path): List<CalendarEvent> = parseBackup(Files.readString(file, StandardCharsets.UTF_8))

@@ -172,112 +172,127 @@ internal fun NotificationSettings(
                 onClick = { perCalendarExpanded = !perCalendarExpanded },
             )
             if (perCalendarExpanded) {
-                writableCalendars.forEach { calendar ->
+                writableCalendars.groupBy(CalendarItem::owner).forEach { (owner, ownerCalendars) ->
                     Spacer(Modifier.height(16.dp))
-                    val calendarExpanded = calendar.id in expandedCalendarIds
+                    Text(
+                        owner,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        NotificationSettingsActionRow(
-                            title = calendar.name.ifBlank { "(No name)" },
-                            shape = groupedRowShape(0, if (calendarExpanded) 3 else 1),
-                            expanded = calendarExpanded,
-                            leading = {
-                                CalendarColorChip(color = calendar.color)
-                            },
-                            onClick = {
-                                expandedCalendarIds =
-                                    if (calendarExpanded) {
-                                        expandedCalendarIds - calendar.id
-                                    } else {
-                                        expandedCalendarIds + calendar.id
-                                    }
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = calendarExpanded,
-                            enter = rememberExpandEnter(),
-                            exit = rememberCollapseExit(),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                NotificationSettingsActionRow(
-                                    title = "Default reminder",
-                                    subtitle =
-                                        reminderOverrideSummary(
-                                            overrides = preferences.perCalendarReminderOverride,
-                                            calendarId = calendar.id,
-                                            globalDefault = preferences.defaultReminder,
-                                        ),
-                                    shape = groupedRowShape(1, 3),
-                                    onClick = {
-                                        val selection =
-                                            reminderSelectionOf(
-                                                latestPreferences.value.perCalendarReminderOverride,
-                                                calendar.id,
-                                            )
-                                        onShowPicker {
-                                            NotificationReminderPickerScreen(
-                                                title = "Default reminder",
-                                                presets = REMINDER_PRESETS,
-                                                selected = selection,
-                                                allowInherit = true,
-                                                onSelect = { choice ->
-                                                    val current = latestPreferences.value
-                                                    onPreferencesChange(
-                                                        current.copy(
-                                                            perCalendarReminderOverride =
-                                                                reminderOverridesWithSelection(
-                                                                    current.perCalendarReminderOverride,
-                                                                    calendar.id,
-                                                                    choice,
-                                                                ),
-                                                        ),
-                                                    )
-                                                },
-                                                onDismiss = { onShowPicker(null) },
-                                            )
+                        val flatRowCount =
+                            ownerCalendars.sumOf { cal -> if (cal.id in expandedCalendarIds) 3 else 1 }
+                        var rowIndex = 0
+                        ownerCalendars.forEach { calendar ->
+                            val calendarExpanded = calendar.id in expandedCalendarIds
+                            NotificationSettingsActionRow(
+                                title = calendar.name.ifBlank { "(No name)" },
+                                shape = groupedRowShape(rowIndex++, flatRowCount),
+                                expanded = calendarExpanded,
+                                leading = {
+                                    CalendarColorChip(color = calendar.color)
+                                },
+                                onClick = {
+                                    expandedCalendarIds =
+                                        if (calendarExpanded) {
+                                            expandedCalendarIds - calendar.id
+                                        } else {
+                                            expandedCalendarIds + calendar.id
                                         }
-                                    },
-                                )
-                                NotificationSettingsActionRow(
-                                    title = "All-day events",
-                                    subtitle =
-                                        reminderOverrideSummary(
-                                            overrides = preferences.perCalendarAllDayReminderOverride,
-                                            calendarId = calendar.id,
-                                            globalDefault = preferences.defaultAllDayReminder,
-                                        ),
-                                    shape = groupedRowShape(2, 3),
-                                    onClick = {
-                                        val selection =
-                                            reminderSelectionOf(
-                                                latestPreferences.value.perCalendarAllDayReminderOverride,
-                                                calendar.id,
-                                            )
-                                        onShowPicker {
-                                            NotificationReminderPickerScreen(
-                                                title = "All-day events",
-                                                presets = ALL_DAY_REMINDER_PRESETS,
-                                                selected = selection,
-                                                allowInherit = true,
-                                                allDayReminderTimeMinutes =
-                                                    latestPreferences.value.allDayReminderTimeMinutes,
-                                                onSelect = { choice ->
-                                                    val current = latestPreferences.value
-                                                    onPreferencesChange(
-                                                        current.copy(
-                                                            perCalendarAllDayReminderOverride =
-                                                                reminderOverridesWithSelection(
-                                                                    current.perCalendarAllDayReminderOverride,
-                                                                    calendar.id,
-                                                                    choice,
-                                                                ),
-                                                        ),
-                                                    )
-                                                },
-                                                onDismiss = { onShowPicker(null) },
-                                            )
-                                        }
-                                    },
-                                )
+                                },
+                            )
+                            val defaultRowShape =
+                                if (calendarExpanded) groupedRowShape(rowIndex++, flatRowCount) else groupedRowShape(0, 1)
+                            val allDayRowShape =
+                                if (calendarExpanded) groupedRowShape(rowIndex++, flatRowCount) else groupedRowShape(0, 1)
+                            AnimatedVisibility(
+                                visible = calendarExpanded,
+                                enter = rememberExpandEnter(),
+                                exit = rememberCollapseExit(),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    NotificationSettingsActionRow(
+                                        title = "Default reminder",
+                                        subtitle =
+                                            reminderOverrideSummary(
+                                                overrides = preferences.perCalendarReminderOverride,
+                                                calendarId = calendar.id,
+                                                globalDefault = preferences.defaultReminder,
+                                            ),
+                                        shape = defaultRowShape,
+                                        onClick = {
+                                            val selection =
+                                                reminderSelectionOf(
+                                                    latestPreferences.value.perCalendarReminderOverride,
+                                                    calendar.id,
+                                                )
+                                            onShowPicker {
+                                                NotificationReminderPickerScreen(
+                                                    title = "Default reminder",
+                                                    presets = REMINDER_PRESETS,
+                                                    selected = selection,
+                                                    allowInherit = true,
+                                                    onSelect = { choice ->
+                                                        val current = latestPreferences.value
+                                                        onPreferencesChange(
+                                                            current.copy(
+                                                                perCalendarReminderOverride =
+                                                                    reminderOverridesWithSelection(
+                                                                        current.perCalendarReminderOverride,
+                                                                        calendar.id,
+                                                                        choice,
+                                                                    ),
+                                                            ),
+                                                        )
+                                                    },
+                                                    onDismiss = { onShowPicker(null) },
+                                                )
+                                            }
+                                        },
+                                    )
+                                    NotificationSettingsActionRow(
+                                        title = "All-day events",
+                                        subtitle =
+                                            reminderOverrideSummary(
+                                                overrides = preferences.perCalendarAllDayReminderOverride,
+                                                calendarId = calendar.id,
+                                                globalDefault = preferences.defaultAllDayReminder,
+                                            ),
+                                        shape = allDayRowShape,
+                                        onClick = {
+                                            val selection =
+                                                reminderSelectionOf(
+                                                    latestPreferences.value.perCalendarAllDayReminderOverride,
+                                                    calendar.id,
+                                                )
+                                            onShowPicker {
+                                                NotificationReminderPickerScreen(
+                                                    title = "All-day events",
+                                                    presets = ALL_DAY_REMINDER_PRESETS,
+                                                    selected = selection,
+                                                    allowInherit = true,
+                                                    allDayReminderTimeMinutes =
+                                                        latestPreferences.value.allDayReminderTimeMinutes,
+                                                    onSelect = { choice ->
+                                                        val current = latestPreferences.value
+                                                        onPreferencesChange(
+                                                            current.copy(
+                                                                perCalendarAllDayReminderOverride =
+                                                                    reminderOverridesWithSelection(
+                                                                        current.perCalendarAllDayReminderOverride,
+                                                                        calendar.id,
+                                                                        choice,
+                                                                    ),
+                                                            ),
+                                                        )
+                                                    },
+                                                    onDismiss = { onShowPicker(null) },
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

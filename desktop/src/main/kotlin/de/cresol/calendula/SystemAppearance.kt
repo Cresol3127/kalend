@@ -103,6 +103,7 @@ internal object GtkThemeDetector {
                     configHome = configHome,
                     desktopGtkThemeProvider = ::desktopGtkTheme,
                     settingsIniThemeName = settingsIni.themeName,
+                    settingsIniLastModifiedMillis = settingsIni.lastModifiedMillis,
                     explicitDark = explicitDark,
                 )
 
@@ -413,6 +414,7 @@ internal object GtkThemeDetector {
         configHome: Path,
         desktopGtkThemeProvider: () -> String?,
         settingsIniThemeName: String?,
+        settingsIniLastModifiedMillis: Long,
         explicitDark: Boolean?,
     ): Map<String, Color> {
         val homeDir = resolveHomeDirectory(environment)
@@ -453,10 +455,19 @@ internal object GtkThemeDetector {
             return emptyMap()
         }
 
+        fun resolveNamedOrBuiltIn(themeName: String?): Map<String, Color> {
+            val cleaned = stripThemeVariantSuffix(themeName) ?: return emptyMap()
+            val fromCss = resolveNamedThemes(listOf(cleaned))
+            if (fromCss.isNotEmpty()) return fromCss
+            val builtIn = builtInGtkThemeTokens(cleaned, explicitDark)
+            if (builtIn.isNotEmpty()) return builtIn
+            return emptyMap()
+        }
+
         // 1. Explicit GTK_THEME env var takes highest priority.
-        val envThemeName = stripThemeVariantSuffix(normalizeSettingValue(environment["GTK_THEME"]))
-        if (envThemeName != null) {
-            val envTokens = resolveNamedThemes(listOf(envThemeName))
+        val envTheme = normalizeSettingValue(environment["GTK_THEME"])
+        if (envTheme != null) {
+            val envTokens = resolveNamedOrBuiltIn(envTheme)
             if (envTokens.isNotEmpty()) return envTokens
         }
 
@@ -464,11 +475,13 @@ internal object GtkThemeDetector {
         //    takes precedence over static ~/.config/gtk-4.0/gtk.css and stale dconf entries.
         val iniThemeName = stripThemeVariantSuffix(settingsIniThemeName)
         if (iniThemeName != null) {
-            val iniTokens = resolveNamedThemes(listOf(iniThemeName))
+            val iniTokens = resolveNamedOrBuiltIn(iniThemeName)
             if (iniTokens.isNotEmpty()) return iniTokens
         }
 
         // 3. Direct user overrides in ~/.config/gtk-4.0/gtk.css or gtk-3.0/gtk.css.
+        //    When settings.ini names a theme, only honor gtk.css if it was modified
+        //    after settings.ini so stale theme CSS doesn't hijack nwg-look switches.
         val configCssCandidates = mutableListOf<Path>()
         for (toolkit in TOOLKIT_VERSIONS) {
             for (sheet in stylesheetNames) {
@@ -476,6 +489,10 @@ internal object GtkThemeDetector {
             }
         }
         for (cssPath in configCssCandidates.distinct()) {
+            if (iniThemeName != null && settingsIniLastModifiedMillis > 0L) {
+                val cssModified = fileLastModifiedMillis(cssPath)
+                if (cssModified in 1L..settingsIniLastModifiedMillis) continue
+            }
             val tokens = readCssTokens(cssPath)
             if (matchesPolarity(tokens)) {
                 return tokens
@@ -485,12 +502,31 @@ internal object GtkThemeDetector {
         // 4. Desktop gsettings / dconf gtk-theme fallback.
         val desktopThemeName = desktopGtkThemeProvider()?.let(::stripThemeVariantSuffix)
         if (desktopThemeName != null && desktopThemeName != iniThemeName) {
-            val desktopTokens = resolveNamedThemes(listOf(desktopThemeName))
+            val desktopTokens = resolveNamedOrBuiltIn(desktopThemeName)
             if (desktopTokens.isNotEmpty()) return desktopTokens
         }
 
         return emptyMap()
     }
+
+    internal fun builtInGtkThemeTokens(
+        themeName: String,
+        explicitDark: Boolean?,
+    ): Map<String, Color> {
+        val normalized = themeName.trim().lowercase(Locale.ROOT)
+        return when (normalized) {
+            "adwaita-dark" -> ADWAITA_DARK_TOKENS
+            "adwaita" -> if (explicitDark == true) ADWAITA_DARK_TOKENS else ADWAITA_LIGHT_TOKENS
+            "highcontrastinverse" -> HIGH_CONTRAST_DARK_TOKENS
+            "highcontrast" -> if (explicitDark == true) HIGH_CONTRAST_DARK_TOKENS else HIGH_CONTRAST_LIGHT_TOKENS
+            else -> emptyMap()
+        }
+    }
+
+    private fun fileLastModifiedMillis(path: Path): Long =
+        runCatching {
+            if (Files.isRegularFile(path)) Files.getLastModifiedTime(path).toMillis() else 0L
+        }.getOrDefault(0L)
 
     private fun buildThemeRoots(
         environment: Map<String, String>,
@@ -587,17 +623,24 @@ internal object GtkThemeDetector {
     private data class GtkSettingsIni(
         val darkPreference: Boolean? = null,
         val themeName: String? = null,
+        val lastModifiedMillis: Long = 0L,
     )
 
     private fun readGtkSettingsInfo(configHome: Path): GtkSettingsIni {
         var darkPreference: Boolean? = null
         var themeName: String? = null
-        for (toolkitVersion in TOOLKIT_VERSIONS) {
-            val settingsFile = configHome.resolve(toolkitVersion).resolve("settings.ini")
+        var latestModifiedMillis = 0L
+        val orderedFiles =
+            TOOLKIT_VERSIONS
+                .map { configHome.resolve(it).resolve("settings.ini") }
+                .sortedByDescending { fileLastModifiedMillis(it) }
+        for (settingsFile in orderedFiles) {
             runCatching {
                 if (!Files.isRegularFile(settingsFile) || Files.size(settingsFile) > MAX_SETTINGS_BYTES) {
                     return@runCatching
                 }
+                val modified = fileLastModifiedMillis(settingsFile)
+                if (modified > latestModifiedMillis) latestModifiedMillis = modified
                 var inSettings = false
                 for (line in Files.readAllLines(settingsFile)) {
                     val trimmed = line.trim()
@@ -635,7 +678,11 @@ internal object GtkThemeDetector {
                 }
             }
         }
-        return GtkSettingsIni(darkPreference = darkPreference, themeName = themeName)
+        return GtkSettingsIni(
+            darkPreference = darkPreference,
+            themeName = themeName,
+            lastModifiedMillis = latestModifiedMillis,
+        )
     }
 
     private fun readDesktopSetting(setting: String): String? =
@@ -738,4 +785,60 @@ internal object GtkThemeDetector {
     private val DEFAULT_LIGHT_WINDOW_FG = Color(0xFF171717)
     private val DEFAULT_ACCENT = Color(0xFF7DAEA3)
     private val DEFAULT_ERROR = Color(0xFFC14A4A)
+
+    private val ADWAITA_DARK_TOKENS =
+        mapOf(
+            "window_bg_color" to Color(0xFF242424),
+            "window_fg_color" to Color(0xFFFFFFFF),
+            "view_bg_color" to Color(0xFF1E1E1E),
+            "card_bg_color" to Color(0xFF303030),
+            "popover_bg_color" to Color(0xFF383838),
+            "accent_bg_color" to Color(0xFF3584E4),
+            "accent_fg_color" to Color(0xFFFFFFFF),
+            "error_bg_color" to Color(0xFFC01C28),
+            "warning_bg_color" to Color(0xFFCD9309),
+            "success_bg_color" to Color(0xFF26A269),
+            "borders" to Color(0xFF3F3F3F),
+        )
+
+    private val ADWAITA_LIGHT_TOKENS =
+        mapOf(
+            "window_bg_color" to Color(0xFFFAFAFA),
+            "window_fg_color" to Color(0xFF2E3436),
+            "view_bg_color" to Color(0xFFFFFFFF),
+            "card_bg_color" to Color(0xFFFFFFFF),
+            "popover_bg_color" to Color(0xFFFFFFFF),
+            "accent_bg_color" to Color(0xFF3584E4),
+            "accent_fg_color" to Color(0xFFFFFFFF),
+            "error_bg_color" to Color(0xFFE01B24),
+            "warning_bg_color" to Color(0xFFE5A50A),
+            "success_bg_color" to Color(0xFF2EC27E),
+            "borders" to Color(0xFFDCDCDC),
+        )
+
+    private val HIGH_CONTRAST_DARK_TOKENS =
+        mapOf(
+            "window_bg_color" to Color(0xFF000000),
+            "window_fg_color" to Color(0xFFFFFFFF),
+            "view_bg_color" to Color(0xFF0A0A0A),
+            "card_bg_color" to Color(0xFF1C1C1C),
+            "popover_bg_color" to Color(0xFF242424),
+            "accent_bg_color" to Color(0xFF78AEED),
+            "accent_fg_color" to Color(0xFF000000),
+            "error_bg_color" to Color(0xFFFF7B63),
+            "borders" to Color(0xFF888888),
+        )
+
+    private val HIGH_CONTRAST_LIGHT_TOKENS =
+        mapOf(
+            "window_bg_color" to Color(0xFFFFFFFF),
+            "window_fg_color" to Color(0xFF000000),
+            "view_bg_color" to Color(0xFFFFFFFF),
+            "card_bg_color" to Color(0xFFF2F2F2),
+            "popover_bg_color" to Color(0xFFFFFFFF),
+            "accent_bg_color" to Color(0xFF1C71D8),
+            "accent_fg_color" to Color(0xFFFFFFFF),
+            "error_bg_color" to Color(0xFFA51D2D),
+            "borders" to Color(0xFF5E5C64),
+        )
 }

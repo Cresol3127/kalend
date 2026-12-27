@@ -19,9 +19,10 @@ internal const val TIMELINE_HOURS_DEFAULT_START = 7
 internal const val TIMELINE_HOURS_DEFAULT_END = 22
 internal const val PAGE_SWIPE_THRESHOLD_PX = 64f
 internal const val TRACKPAD_PAGE_THRESHOLD_PX = 80f
-internal const val SCROLL_PAGE_THRESHOLD_UNITS = 1.5f
+internal const val SCROLL_PAGE_THRESHOLD_UNITS = 1.2f
 internal const val DISCRETE_WHEEL_STEP_UNITS = 0.95f
-internal const val SCROLL_PAGE_COOLDOWN_MS = 260L
+internal const val SCROLL_PAGE_COOLDOWN_MS = 320L
+internal const val SCROLL_IDLE_RESET_MS = 400L
 
 internal sealed interface TimelineScale {
     val label: String
@@ -223,6 +224,24 @@ internal fun accumulatePageSwipe(
         else -> total to 0
     }
 }
+
+/**
+ * Picks the scroll delta axis that should drive horizontal page navigation.
+ * Requires horizontal dominance (`|x| >= |y| * 1.15`) so diagonal vertical
+ * scrolling on timelines never hijacks page flipping.
+ */
+internal fun resolveGridScrollDelta(
+    scrollX: Float,
+    scrollY: Float,
+    shiftPressed: Boolean,
+    allowVerticalScroll: Boolean,
+): Float? =
+    when {
+        abs(scrollX) > 0.001f && abs(scrollX) >= abs(scrollY) * 1.15f -> scrollX
+        shiftPressed && abs(scrollY) > 0.001f -> scrollY
+        allowVerticalScroll && abs(scrollY) > 0.001f -> scrollY
+        else -> null
+    }
 
 /**
  * Accumulates Compose Desktop scroll-wheel / trackpad `scrollDelta` units into a
