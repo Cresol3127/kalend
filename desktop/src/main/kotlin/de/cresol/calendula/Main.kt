@@ -760,6 +760,7 @@ private data class StartupPreload(
     val preferencesStore: DesktopPreferencesStore,
     val preferences: CalendulaPreferences,
     val systemTheme: SystemThemeSnapshot?,
+    val detectedUiScale: Float?,
     val accountSettings: CalDavAccountSettings,
     val accountConfiguration: CalDavAccountConfiguration,
     val session: DesktopCalendarSession,
@@ -773,11 +774,35 @@ fun main(args: Array<String>) {
     if (DesktopIpc.trySendToRunningInstance(initialCommand) || initialCommand.quit) {
         return
     }
+    val initialAwtDensity =
+        runCatching {
+            GraphicsEnvironment
+                .getLocalGraphicsEnvironment()
+                .defaultScreenDevice
+                .defaultConfiguration
+                .defaultTransform
+                .scaleX
+                .toFloat()
+        }.getOrDefault(1f)
+    val initialScreenMetrics =
+        runCatching {
+            val toolkit = java.awt.Toolkit.getDefaultToolkit()
+            Triple(toolkit.screenSize.width, toolkit.screenSize.height, toolkit.screenResolution)
+        }.getOrNull()
     val preloadFuture =
         CompletableFuture.supplyAsync {
             val preferencesStore = DesktopPreferencesStore()
             val preferences = preferencesStore.load()
             val systemTheme = runCatching { GtkThemeDetector.detect() }.getOrNull()
+            val detectedUiScale =
+                runCatching {
+                    DisplayScaleDetector.detect(
+                        awtDensity = initialAwtDensity,
+                        screenWidthPx = initialScreenMetrics?.first,
+                        screenHeightPx = initialScreenMetrics?.second,
+                        screenDpi = initialScreenMetrics?.third,
+                    )
+                }.getOrNull()
             val accountSettings = CalDavAccountSettings()
             val accountConfiguration = accountSettings.load()
             val session =
@@ -790,6 +815,7 @@ fun main(args: Array<String>) {
                 preferencesStore = preferencesStore,
                 preferences = preferences,
                 systemTheme = systemTheme,
+                detectedUiScale = detectedUiScale,
                 accountSettings = accountSettings,
                 accountConfiguration = accountConfiguration,
                 session = session,
@@ -809,38 +835,28 @@ fun main(args: Array<String>) {
             preloadState = withContext(Dispatchers.IO) { preloadFuture.get() }
         }
         val preloadConsumed = remember { AtomicBoolean(false) }
-        val awtDensity =
-            remember {
-                runCatching {
-                    GraphicsEnvironment
-                        .getLocalGraphicsEnvironment()
-                        .defaultScreenDevice
-                        .defaultConfiguration
-                        .defaultTransform
-                        .scaleX
-                        .toFloat()
-                }.getOrDefault(1f)
-            }
+        val awtDensity = initialAwtDensity
+        val effectiveStartupScale =
+            resolveEffectiveUiScale(
+                explicitOverride = requestedUiScale,
+                preference = preloadState?.preferences?.displayScale ?: DisplayScaleOption.AUTO,
+                detectedScale = preloadState?.detectedUiScale,
+                awtDensity = awtDensity,
+            )
         val initialWindowSize =
-            remember(awtDensity, requestedUiScale) {
-                val screen =
-                    runCatching {
-                        java.awt.Toolkit
-                            .getDefaultToolkit()
-                            .screenSize
-                    }.getOrNull()
+            remember(awtDensity, effectiveStartupScale) {
                 val (width, height) =
                     computeInitialWindowSizePx(
-                        screenWidth = screen?.width,
-                        screenHeight = screen?.height,
+                        screenWidth = initialScreenMetrics?.first,
+                        screenHeight = initialScreenMetrics?.second,
                         awtDensity = awtDensity,
-                        requestedUiScale = requestedUiScale,
+                        requestedUiScale = effectiveStartupScale,
                     )
                 width.dp to height.dp
             }
         val minimumDimension =
-            remember(awtDensity, requestedUiScale) {
-                val ratio = computeWindowScaleRatio(awtDensity, requestedUiScale)
+            remember(awtDensity, effectiveStartupScale) {
+                val ratio = computeWindowScaleRatio(awtDensity, effectiveStartupScale)
                 Dimension(
                     (MINIMUM_WINDOW_WIDTH_DP * ratio).roundToInt(),
                     (MINIMUM_WINDOW_HEIGHT_DP * ratio).roundToInt(),
@@ -953,6 +969,7 @@ fun main(args: Array<String>) {
                 } else {
                     CalendulaWindowContent(
                         preload = preload,
+                        awtDensity = awtDensity,
                         requestedUiScale = requestedUiScale,
                         initialCommand = initialCommand,
                         initialCrashReport = pendingCrashReport,
@@ -981,6 +998,7 @@ fun main(args: Array<String>) {
 @Composable
 private fun CalendulaWindowContent(
     preload: StartupPreload,
+    awtDensity: Float,
     requestedUiScale: Float?,
     initialCommand: CalendulaLaunchCommand,
     initialCrashReport: String?,
@@ -1018,9 +1036,16 @@ private fun CalendulaWindowContent(
         } else {
             null
         }
+    val effectiveUiScale =
+        resolveEffectiveUiScale(
+            explicitOverride = requestedUiScale,
+            preference = preferences.displayScale,
+            detectedScale = preload.detectedUiScale,
+            awtDensity = awtDensity,
+        )
     CalendulaTheme(
         darkTheme = darkTheme,
-        uiScale = requestedUiScale,
+        uiScale = effectiveUiScale,
         gtkPalette = activeGtkPalette,
         headingFont = preferences.headingFont,
         bodyFont = preferences.bodyFont,
@@ -1048,6 +1073,7 @@ private fun CalendulaWindowContent(
                 onFocusWindow = onFocusWindow,
                 onSessionChanged = onSessionChanged,
                 onOpenReminder = onOpenReminder,
+                detectedUiScale = preload.detectedUiScale,
                 consumeInitialPreload = {
                     if (preloadConsumed.compareAndSet(false, true)) {
                         preload.session to preload.cachedSnapshot
@@ -1075,6 +1101,7 @@ internal fun CalendulaApp(
     onFocusWindow: () -> Unit = {},
     onSessionChanged: (DesktopCalendarSession) -> Unit = {},
     onOpenReminder: (LocalDate?, String?) -> Unit = { _, _ -> },
+    detectedUiScale: Float? = null,
     consumeInitialPreload: () -> Pair<DesktopCalendarSession, CalendarSessionSnapshot?>? = { null },
 ) {
     val formatLocale = remember { detectedFormatLocale() }
@@ -1143,6 +1170,7 @@ internal fun CalendulaApp(
     var editOnOpen by remember(session) { mutableStateOf(false) }
     var showSearch by remember(session) { mutableStateOf(false) }
     var showSettings by remember(session) { mutableStateOf(false) }
+    var showShortcuts by remember(session) { mutableStateOf(false) }
     var showAgendaRangePicker by remember(session) { mutableStateOf(false) }
     var sessionAgendaRange by remember(session) { mutableStateOf<AgendaRange?>(null) }
     var lastSavedAgendaRange by remember { mutableStateOf(preferences.agendaRange) }
@@ -2188,6 +2216,16 @@ internal fun CalendulaApp(
                         }
                     } else if (keyEvent.type != KeyEventType.KeyDown) {
                         false
+                    } else if (
+                        keyEvent.isCtrlPressed &&
+                        !keyEvent.isAltPressed &&
+                        keyEvent.key == Key.Slash
+                    ) {
+                        showShortcuts = !showShortcuts
+                        true
+                    } else if (showShortcuts && keyEvent.key == Key.Escape) {
+                        showShortcuts = false
+                        true
                     } else if (overlayDismissStack.isNotEmpty() || showAccountSettings) {
                         if (keyEvent.key == Key.Escape) {
                             val topDismiss = overlayDismissStack.lastOrNull()
@@ -2267,6 +2305,34 @@ internal fun CalendulaApp(
                                     keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.Comma -> {
                                         settingsInitialSection = null
                                         showSettings = true
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.T -> {
+                                        selectedDate = LocalDate.now()
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.R -> {
+                                        syncNow()
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.One -> {
+                                        selectedView = CalendarView.MONTH
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.Two -> {
+                                        selectedView = CalendarView.WEEK
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.Three -> {
+                                        selectedView = CalendarView.MULTI_DAY
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.Four -> {
+                                        selectedView = CalendarView.DAY
+                                        true
+                                    }
+                                    keyEvent.isCtrlPressed && !keyEvent.isAltPressed && keyEvent.key == Key.Five -> {
+                                        selectedView = CalendarView.AGENDA
                                         true
                                     }
                                     else -> false
@@ -2512,6 +2578,8 @@ internal fun CalendulaApp(
                                     settingsInitialSection = null
                                 },
                                 initialSection = settingsInitialSection,
+                                detectedUiScale = detectedUiScale,
+                                onOpenShortcuts = { showShortcuts = true },
                                 onSyncSpecialDates = ::syncSpecialDates,
                                 onSpecialDateRemindersChange = ::applySpecialDateReminders,
                             )
@@ -2879,6 +2947,9 @@ internal fun CalendulaApp(
                     }
                 },
             )
+        }
+        if (showShortcuts) {
+            KeyboardShortcutsDialog(onDismiss = { showShortcuts = false })
         }
         if (showAccountSettings) {
             CalDavAccountDialog(

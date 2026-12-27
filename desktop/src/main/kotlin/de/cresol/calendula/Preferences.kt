@@ -378,6 +378,7 @@ internal fun formatClockRange(
 internal data class CalendulaPreferences(
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val followGtkPalette: Boolean = true,
+    val displayScale: DisplayScaleOption = DisplayScaleOption.AUTO,
     val headingFont: AppFont = AppFont.SYSTEM,
     val bodyFont: AppFont = AppFont.SYSTEM,
     val headingFontStamp: Int = 0,
@@ -454,6 +455,11 @@ internal class DesktopPreferencesStore(
                     defaults.appearanceMode,
                 ),
             followGtkPalette = preferences.getBoolean(KEY_FOLLOW_GTK_PALETTE, defaults.followGtkPalette),
+            displayScale =
+                enumValue(
+                    preferences.get(KEY_DISPLAY_SCALE, null),
+                    defaults.displayScale,
+                ),
             headingFont =
                 enumValue(
                     preferences.get(KEY_HEADING_FONT, null),
@@ -737,6 +743,7 @@ internal class DesktopPreferencesStore(
         runCatching {
             preferences.put(KEY_APPEARANCE_MODE, value.appearanceMode.name)
             preferences.putBoolean(KEY_FOLLOW_GTK_PALETTE, value.followGtkPalette)
+            preferences.put(KEY_DISPLAY_SCALE, value.displayScale.name)
             preferences.put(KEY_HEADING_FONT, value.headingFont.name)
             preferences.put(KEY_BODY_FONT, value.bodyFont.name)
             preferences.putInt(KEY_HEADING_FONT_STAMP, value.headingFontStamp.coerceAtLeast(0))
@@ -941,6 +948,7 @@ internal class DesktopPreferencesStore(
         const val MAX_MULTI_DAY_VIEW_DAYS = 7
         const val KEY_APPEARANCE_MODE = "appearance-mode"
         const val KEY_FOLLOW_GTK_PALETTE = "follow-gtk-palette"
+        const val KEY_DISPLAY_SCALE = "display-scale"
         const val KEY_HEADING_FONT = "heading-font"
         const val KEY_BODY_FONT = "body-font"
         const val KEY_HEADING_FONT_STAMP = "heading-font-stamp"

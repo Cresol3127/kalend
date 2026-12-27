@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
@@ -74,6 +76,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -162,6 +165,12 @@ internal enum class SettingsSection(
         icon = Icons.Default.Celebration,
         accent = ChipAccent.Secondary,
     ),
+    BACKUP(
+        title = "Backup & restore",
+        subtitle = "Export, import, automatic backup",
+        icon = Icons.Outlined.CloudUpload,
+        accent = ChipAccent.Secondary,
+    ),
     OPEN_SOURCE_LICENSES(
         title = "Open source licenses",
         subtitle = "The projects Kalend is built on",
@@ -198,13 +207,14 @@ internal fun SettingsScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: SettingsSection? = null,
+    detectedUiScale: Float? = null,
+    onOpenShortcuts: () -> Unit = {},
     onSyncSpecialDates: (CalendulaPreferences) -> Unit = {},
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit = { _, _ -> },
 ) {
     var selectedSection by remember(initialSection) { mutableStateOf<SettingsSection?>(initialSection) }
     var showAgendaRangePicker by remember { mutableStateOf(false) }
     var showMonthStylePicker by remember { mutableStateOf(false) }
-    var showBackup by remember { mutableStateOf(false) }
     var showCalDavSettings by remember { mutableStateOf(false) }
     var notificationPicker by remember { mutableStateOf<(@Composable () -> Unit)?>(null) }
     val showNotificationPicker: ((@Composable () -> Unit)?) -> Unit = { content ->
@@ -227,22 +237,6 @@ internal fun SettingsScreen(
             showStartTimes = preferences.showMonthStartTimes,
             onSelect = { style -> onPreferencesChange(preferences.copy(monthViewStyle = style)) },
             onDismiss = { showMonthStylePicker = false },
-            modifier = modifier,
-        )
-        return
-    }
-
-    if (showBackup) {
-        BackupScreen(
-            allCalendars = calendars,
-            writableCalendars = calendars.filter { it.mutable },
-            defaultTargetCalendarId = writableCalendarId,
-            preferences = preferences,
-            onPreferencesChange = onPreferencesChange,
-            onExportBackup = onExportBackup,
-            onImportBackup = onImportBackup,
-            onCopyEvents = onCopyEvents,
-            onBack = { showBackup = false },
             modifier = modifier,
         )
         return
@@ -323,54 +317,58 @@ internal fun SettingsScreen(
                             onServerCalendarCreate = onServerCalendarCreate,
                             onServerCalendarUpdate = onServerCalendarUpdate,
                             onServerCalendarDelete = onServerCalendarDelete,
-                            onOpenBackup = { showBackup = true },
+                            writableCalendarId = writableCalendarId,
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
+                            onCopyEvents = onCopyEvents,
+                            onOpenBackup = { selectedSection = SettingsSection.BACKUP },
                             onOpenAgendaRangePicker = { showAgendaRangePicker = true },
                             onOpenMonthStylePicker = { showMonthStylePicker = true },
                             onOpenCalDavSettings = { selectedSection = SettingsSection.ACCOUNTS },
                             onShowPicker = showNotificationPicker,
+                            detectedUiScale = detectedUiScale,
+                            onOpenShortcuts = onOpenShortcuts,
                             onSyncSpecialDates = onSyncSpecialDates,
                             onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                         )
                     } else {
                         val activeSection = selectedSection ?: SettingsSection.APPEARANCE
                         val detailScrollState = rememberScrollState()
-                        Column(Modifier.fillMaxSize()) {
-                            SettingsBackArrowRow(
-                                onBack = onClose,
-                                title = activeSection.title,
-                                scrollState = detailScrollState,
-                            )
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
-                                WideSettingsLayout(
-                                    activeSection = activeSection,
-                                    onSelectSection = { selectedSection = it },
-                                    detailScrollState = detailScrollState,
-                                    preferences = preferences,
-                                    onPreferencesChange = onPreferencesChange,
-                                    calendars = calendars,
-                                    connectionStatus = connectionStatus,
-                                    syncing = syncing,
-                                    onSync = onSync,
-                                    onOpenAccountSettings = onOpenAccountSettings,
-                                    onCheckSyncConfig = onCheckSyncConfig,
-                                    onToggleCalendar = onToggleCalendar,
-                                    onSetCalendarsVisible = onSetCalendarsVisible,
-                                    onCalendarCreate = onCalendarCreate,
-                                    onCalendarUpdate = onCalendarUpdate,
-                                    onCalendarDelete = onCalendarDelete,
-                                    onServerCalendarCreate = onServerCalendarCreate,
-                                    onServerCalendarUpdate = onServerCalendarUpdate,
-                                    onServerCalendarDelete = onServerCalendarDelete,
-                                    onOpenBackup = { showBackup = true },
-                                    onOpenAgendaRangePicker = { showAgendaRangePicker = true },
-                                    onOpenMonthStylePicker = { showMonthStylePicker = true },
-                                    onOpenCalDavSettings = { selectedSection = SettingsSection.ACCOUNTS },
-                                    onShowPicker = showNotificationPicker,
-                                    onSyncSpecialDates = onSyncSpecialDates,
-                                    onSpecialDateRemindersChange = onSpecialDateRemindersChange,
-                                )
-                            }
-                        }
+                        WideSettingsLayout(
+                            activeSection = activeSection,
+                            onSelectSection = { selectedSection = it },
+                            onClose = onClose,
+                            detailScrollState = detailScrollState,
+                            preferences = preferences,
+                            onPreferencesChange = onPreferencesChange,
+                            calendars = calendars,
+                            connectionStatus = connectionStatus,
+                            syncing = syncing,
+                            onSync = onSync,
+                            onOpenAccountSettings = onOpenAccountSettings,
+                            onCheckSyncConfig = onCheckSyncConfig,
+                            onToggleCalendar = onToggleCalendar,
+                            onSetCalendarsVisible = onSetCalendarsVisible,
+                            onCalendarCreate = onCalendarCreate,
+                            onCalendarUpdate = onCalendarUpdate,
+                            onCalendarDelete = onCalendarDelete,
+                            onServerCalendarCreate = onServerCalendarCreate,
+                            onServerCalendarUpdate = onServerCalendarUpdate,
+                            onServerCalendarDelete = onServerCalendarDelete,
+                            writableCalendarId = writableCalendarId,
+                            onExportBackup = onExportBackup,
+                            onImportBackup = onImportBackup,
+                            onCopyEvents = onCopyEvents,
+                            onOpenBackup = { selectedSection = SettingsSection.BACKUP },
+                            onOpenAgendaRangePicker = { showAgendaRangePicker = true },
+                            onOpenMonthStylePicker = { showMonthStylePicker = true },
+                            onOpenCalDavSettings = { selectedSection = SettingsSection.ACCOUNTS },
+                            onShowPicker = showNotificationPicker,
+                            detectedUiScale = detectedUiScale,
+                            onOpenShortcuts = onOpenShortcuts,
+                            onSyncSpecialDates = onSyncSpecialDates,
+                            onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                        )
                     }
                 }
             }
@@ -383,6 +381,7 @@ internal fun SettingsScreen(
 private fun WideSettingsLayout(
     activeSection: SettingsSection,
     onSelectSection: (SettingsSection) -> Unit,
+    onClose: () -> Unit,
     detailScrollState: ScrollState,
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
@@ -400,11 +399,17 @@ private fun WideSettingsLayout(
     onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
     onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
     onServerCalendarDelete: (suspend (String) -> Unit)?,
+    writableCalendarId: String?,
+    onExportBackup: suspend () -> String?,
+    onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
+    onCopyEvents: suspend (String, String, (Int, Int) -> Unit) -> CalendarCopyResult,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    detectedUiScale: Float?,
+    onOpenShortcuts: () -> Unit,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
@@ -416,90 +421,129 @@ private fun WideSettingsLayout(
         detailScrollState.scrollTo(0)
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .widthIn(max = 1080.dp)
-                    .fillMaxSize()
-                    .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Box(Modifier.width(304.dp).fillMaxHeight()) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .verticalScroll(railScrollState)
-                            .padding(top = 4.dp, bottom = 24.dp, end = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    SettingsCollapsingTitle(
-                        title = "Settings",
-                        scrollState = railScrollState,
-                    )
-                    SettingsHubContent(
-                        selectedSection = activeSection,
-                        onSelectSection = onSelectSection,
-                        onOpenBackup = onOpenBackup,
-                    )
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val railWidth = (maxWidth * 0.28f).coerceIn(336.dp, 408.dp)
+        val detailHorizontalPadding = (maxWidth * 0.035f).coerceIn(28.dp, 56.dp)
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                modifier = Modifier.width(railWidth).fillMaxHeight(),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .padding(start = 8.dp, end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        IconButton(onClick = onClose) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Ink,
+                            )
+                        }
+                        Text(
+                            "Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = Ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(railScrollState)
+                                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            SettingsHubContent(
+                                selectedSection = activeSection,
+                                onSelectSection = onSelectSection,
+                                onOpenShortcuts = onOpenShortcuts,
+                            )
+                        }
+                        WideSettingsScrollbar(railScrollState)
+                    }
                 }
-                WideSettingsScrollbar(railScrollState)
             }
 
-            Box(Modifier.weight(1f).widthIn(max = 720.dp).fillMaxHeight()) {
+            VerticalDivider(
+                modifier = Modifier.fillMaxHeight(),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+            )
+
+            Box(Modifier.weight(1f).fillMaxHeight()) {
                 Column(
                     modifier =
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(detailScrollState)
-                            .padding(top = 4.dp, bottom = 24.dp, end = 10.dp),
+                            .padding(
+                                start = detailHorizontalPadding,
+                                end = detailHorizontalPadding,
+                                top = 8.dp,
+                                bottom = 32.dp,
+                            ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AnimatedContent(
-                        targetState = activeSection,
-                        transitionSpec = {
-                            (
-                                fadeIn(effectsSpec) +
-                                    slideInVertically(animationSpec = slideSpec) { (it / 28).coerceAtLeast(1) }
-                            ) togetherWith fadeOut(effectsSpec)
-                        },
-                        label = "settings-wide-section",
-                    ) { section ->
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SettingsCollapsingTitle(
-                                title = section.title,
-                                subtitle = section.subtitle,
-                                scrollState = detailScrollState,
-                            )
-                            SettingsSectionContent(
-                                section = section,
-                                preferences = preferences,
-                                onPreferencesChange = onPreferencesChange,
-                                calendars = calendars,
-                                connectionStatus = connectionStatus,
-                                syncing = syncing,
-                                onSync = onSync,
-                                onOpenAccountSettings = onOpenAccountSettings,
-                                onCheckSyncConfig = onCheckSyncConfig,
-                                onToggleCalendar = onToggleCalendar,
-                                onSetCalendarsVisible = onSetCalendarsVisible,
-                                onCalendarCreate = onCalendarCreate,
-                                onCalendarUpdate = onCalendarUpdate,
-                                onCalendarDelete = onCalendarDelete,
-                                onServerCalendarCreate = onServerCalendarCreate,
-                                onServerCalendarUpdate = onServerCalendarUpdate,
-                                onServerCalendarDelete = onServerCalendarDelete,
-                                onOpenBackup = onOpenBackup,
-                                onOpenAgendaRangePicker = onOpenAgendaRangePicker,
-                                onOpenMonthStylePicker = onOpenMonthStylePicker,
-                                onOpenCalDavSettings = onOpenCalDavSettings,
-                                onShowPicker = onShowPicker,
-                                onSyncSpecialDates = onSyncSpecialDates,
-                                onSpecialDateRemindersChange = onSpecialDateRemindersChange,
-                            )
+                    Box(Modifier.widthIn(max = 920.dp).fillMaxWidth()) {
+                        AnimatedContent(
+                            targetState = activeSection,
+                            transitionSpec = {
+                                (
+                                    fadeIn(effectsSpec) +
+                                        slideInVertically(animationSpec = slideSpec) { (it / 28).coerceAtLeast(1) }
+                                ) togetherWith fadeOut(effectsSpec)
+                            },
+                            label = "settings-wide-section",
+                        ) { section ->
+                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                SettingsCollapsingTitle(
+                                    title = section.title,
+                                    subtitle = section.subtitle,
+                                    scrollState = detailScrollState,
+                                )
+                                SettingsSectionContent(
+                                    section = section,
+                                    preferences = preferences,
+                                    onPreferencesChange = onPreferencesChange,
+                                    calendars = calendars,
+                                    connectionStatus = connectionStatus,
+                                    syncing = syncing,
+                                    onSync = onSync,
+                                    onOpenAccountSettings = onOpenAccountSettings,
+                                    onCheckSyncConfig = onCheckSyncConfig,
+                                    onToggleCalendar = onToggleCalendar,
+                                    onSetCalendarsVisible = onSetCalendarsVisible,
+                                    onCalendarCreate = onCalendarCreate,
+                                    onCalendarUpdate = onCalendarUpdate,
+                                    onCalendarDelete = onCalendarDelete,
+                                    onServerCalendarCreate = onServerCalendarCreate,
+                                    onServerCalendarUpdate = onServerCalendarUpdate,
+                                    onServerCalendarDelete = onServerCalendarDelete,
+                                    writableCalendarId = writableCalendarId,
+                                    onExportBackup = onExportBackup,
+                                    onImportBackup = onImportBackup,
+                                    onCopyEvents = onCopyEvents,
+                                    onOpenBackup = onOpenBackup,
+                                    onOpenAgendaRangePicker = onOpenAgendaRangePicker,
+                                    onOpenMonthStylePicker = onOpenMonthStylePicker,
+                                    onOpenCalDavSettings = onOpenCalDavSettings,
+                                    onShowPicker = onShowPicker,
+                                    detectedUiScale = detectedUiScale,
+                                    onSyncSpecialDates = onSyncSpecialDates,
+                                    onSpecialDateRemindersChange = onSpecialDateRemindersChange,
+                                )
+                            }
                         }
                     }
                 }
@@ -532,11 +576,17 @@ private fun NarrowSettingsLayout(
     onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
     onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
     onServerCalendarDelete: (suspend (String) -> Unit)?,
+    writableCalendarId: String?,
+    onExportBackup: suspend () -> String?,
+    onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
+    onCopyEvents: suspend (String, String, (Int, Int) -> Unit) -> CalendarCopyResult,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    detectedUiScale: Float?,
+    onOpenShortcuts: () -> Unit,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
@@ -564,7 +614,7 @@ private fun NarrowSettingsLayout(
                 SettingsHubContent(
                     selectedSection = null,
                     onSelectSection = onSelectSection,
-                    onOpenBackup = onOpenBackup,
+                    onOpenShortcuts = onOpenShortcuts,
                 )
             }
         } else {
@@ -590,11 +640,16 @@ private fun NarrowSettingsLayout(
                     onServerCalendarCreate = onServerCalendarCreate,
                     onServerCalendarUpdate = onServerCalendarUpdate,
                     onServerCalendarDelete = onServerCalendarDelete,
+                    writableCalendarId = writableCalendarId,
+                    onExportBackup = onExportBackup,
+                    onImportBackup = onImportBackup,
+                    onCopyEvents = onCopyEvents,
                     onOpenBackup = onOpenBackup,
                     onOpenAgendaRangePicker = onOpenAgendaRangePicker,
                     onOpenMonthStylePicker = onOpenMonthStylePicker,
                     onOpenCalDavSettings = onOpenCalDavSettings,
                     onShowPicker = onShowPicker,
+                    detectedUiScale = detectedUiScale,
                     onSyncSpecialDates = onSyncSpecialDates,
                     onSpecialDateRemindersChange = onSpecialDateRemindersChange,
                 )
@@ -607,7 +662,7 @@ private fun NarrowSettingsLayout(
 private fun SettingsHubContent(
     selectedSection: SettingsSection?,
     onSelectSection: (SettingsSection) -> Unit,
-    onOpenBackup: () -> Unit,
+    onOpenShortcuts: () -> Unit,
 ) {
     val formatLocale = LocalFormatLocale.current
     val language = remember(formatLocale) { formatLocaleLabel(formatLocale) }
@@ -696,13 +751,11 @@ private fun SettingsHubContent(
                 shape = groupedRowShape(2, 4),
                 onClick = { onSelectSection(SettingsSection.SPECIAL_DATES) },
             )
-            SettingsHubRow(
-                title = "Backup & restore",
-                subtitle = "Export, import, automatic backup",
-                icon = Icons.Outlined.CloudUpload,
-                accent = ChipAccent.Secondary,
+            SettingsHubSectionRow(
+                section = SettingsSection.BACKUP,
+                selected = selectedSection == SettingsSection.BACKUP,
                 shape = groupedRowShape(3, 4),
-                onClick = onOpenBackup,
+                onClick = { onSelectSection(SettingsSection.BACKUP) },
             )
         }
 
@@ -718,7 +771,7 @@ private fun SettingsHubContent(
                         },
                 icon = Icons.Default.Apps,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(0, 4),
+                shape = groupedRowShape(0, 5),
                 enabled = !desktopEntryBusy,
                 subtitleMaxLines = 3,
                 onClick = { toggleDesktopEntry(!desktopEntryInstalled) },
@@ -731,11 +784,19 @@ private fun SettingsHubContent(
                 },
             )
             SettingsHubRow(
+                title = "Keyboard shortcuts",
+                subtitle = "Press Ctrl + / anywhere to open",
+                icon = Icons.Default.Keyboard,
+                accent = ChipAccent.Primary,
+                shape = groupedRowShape(1, 5),
+                onClick = onOpenShortcuts,
+            )
+            SettingsHubRow(
                 title = "Interface language",
                 subtitle = "English — the desktop interface is currently English-only.",
                 icon = Icons.Default.Language,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(1, 4),
+                shape = groupedRowShape(2, 5),
                 subtitleMaxLines = 3,
                 onClick = null,
             )
@@ -747,7 +808,7 @@ private fun SettingsHubContent(
                         "Restart the app after changing the OS locale.",
                 icon = Icons.Default.Schedule,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(2, 4),
+                shape = groupedRowShape(3, 5),
                 subtitleMaxLines = 5,
                 onClick = null,
             )
@@ -756,7 +817,7 @@ private fun SettingsHubContent(
                 subtitle = "Open a desktop issue on GitHub",
                 icon = Icons.Default.BugReport,
                 accent = ChipAccent.Neutral,
-                shape = groupedRowShape(3, 4),
+                shape = groupedRowShape(4, 5),
                 onClick = { openExternalUrl(DesktopProject.REPORT) },
             )
         }
@@ -1046,11 +1107,16 @@ private fun SettingsSectionContent(
     onServerCalendarCreate: (suspend (String, Color, String) -> Unit)?,
     onServerCalendarUpdate: (suspend (String, String, Color, String) -> Unit)?,
     onServerCalendarDelete: (suspend (String) -> Unit)?,
+    writableCalendarId: String?,
+    onExportBackup: suspend () -> String?,
+    onImportBackup: suspend (List<CalendarEvent>, String) -> BackupRestoreResult,
+    onCopyEvents: suspend (String, String, (Int, Int) -> Unit) -> CalendarCopyResult,
     onOpenBackup: () -> Unit,
     onOpenAgendaRangePicker: () -> Unit,
     onOpenMonthStylePicker: () -> Unit,
     onOpenCalDavSettings: () -> Unit,
     onShowPicker: ((@Composable () -> Unit)?) -> Unit,
+    detectedUiScale: Float?,
     onSyncSpecialDates: (CalendulaPreferences) -> Unit,
     onSpecialDateRemindersChange: (SpecialDateType, List<Int>) -> Unit,
 ) {
@@ -1059,6 +1125,7 @@ private fun SettingsSectionContent(
             AppearanceSection(
                 preferences = preferences,
                 onPreferencesChange = onPreferencesChange,
+                detectedUiScale = detectedUiScale,
             )
 
         SettingsSection.VIEWS ->
@@ -1120,6 +1187,18 @@ private fun SettingsSectionContent(
                 onRemindersChange = onSpecialDateRemindersChange,
             )
 
+        SettingsSection.BACKUP ->
+            BackupSettingsSection(
+                allCalendars = calendars,
+                writableCalendars = calendars.filter { it.mutable },
+                defaultTargetCalendarId = writableCalendarId,
+                preferences = preferences,
+                onPreferencesChange = onPreferencesChange,
+                onExportBackup = onExportBackup,
+                onImportBackup = onImportBackup,
+                onCopyEvents = onCopyEvents,
+            )
+
         SettingsSection.OPEN_SOURCE_LICENSES -> OpenSourceLicensesSection()
     }
 }
@@ -1128,8 +1207,11 @@ private fun SettingsSectionContent(
 private fun AppearanceSection(
     preferences: CalendulaPreferences,
     onPreferencesChange: (CalendulaPreferences) -> Unit,
+    detectedUiScale: Float? = null,
 ) {
     val systemModeSelected = preferences.appearanceMode == AppearanceMode.SYSTEM
+    val autoScaleLabel =
+        detectedUiScale?.let { "Automatic (${formatScalePercent(it)})" } ?: DisplayScaleOption.AUTO.label
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1137,7 +1219,7 @@ private fun AppearanceSection(
                 title = "Theme",
                 subtitle = "Whether the app is light or dark. The choice applies immediately.",
                 selectedLabel = preferences.appearanceMode.label,
-                shape = groupedRowShape(0, 3),
+                shape = groupedRowShape(0, 4),
             ) { dismiss ->
                 AppearanceMode.entries.forEach { mode ->
                     SettingsDropdownItem(
@@ -1146,6 +1228,28 @@ private fun AppearanceSection(
                         onClick = {
                             dismiss()
                             onPreferencesChange(preferences.copy(appearanceMode = mode))
+                        },
+                    )
+                }
+            }
+            SettingsDropdownRow(
+                title = "Display scale",
+                subtitle = "UI scaling for HiDPI and Wayland displays. Applies immediately.",
+                selectedLabel =
+                    if (preferences.displayScale == DisplayScaleOption.AUTO) {
+                        autoScaleLabel
+                    } else {
+                        preferences.displayScale.label
+                    },
+                shape = groupedRowShape(1, 4),
+            ) { dismiss ->
+                DisplayScaleOption.entries.forEach { option ->
+                    SettingsDropdownItem(
+                        label = if (option == DisplayScaleOption.AUTO) autoScaleLabel else option.label,
+                        selected = option == preferences.displayScale,
+                        onClick = {
+                            dismiss()
+                            onPreferencesChange(preferences.copy(displayScale = option))
                         },
                     )
                 }
@@ -1160,7 +1264,7 @@ private fun AppearanceSection(
                     },
                 checked = preferences.followGtkPalette,
                 enabled = systemModeSelected,
-                shape = groupedRowShape(1, 3),
+                shape = groupedRowShape(2, 4),
                 onCheckedChange = { enabled ->
                     onPreferencesChange(preferences.copy(followGtkPalette = enabled))
                 },
@@ -1171,7 +1275,7 @@ private fun AppearanceSection(
                     "Keep each calendar's hue but even out its brightness, so every event stays legible " +
                         "and the colours sit together. Turn off to show the raw colours from the calendar source.",
                 checked = preferences.harmoniseCalendarColors,
-                shape = groupedRowShape(2, 3),
+                shape = groupedRowShape(3, 4),
                 onCheckedChange = { enabled ->
                     onPreferencesChange(preferences.copy(harmoniseCalendarColors = enabled))
                 },

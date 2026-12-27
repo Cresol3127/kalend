@@ -366,7 +366,7 @@ internal fun CalendulaTheme(
 ) {
     val currentDensity = LocalDensity.current
     val baseDensity =
-        if (uiScale != null && currentDensity.density <= 1.05f && abs(uiScale - currentDensity.density) > 0.01f) {
+        if (uiScale != null && abs(uiScale - currentDensity.density) > 0.01f) {
             uiScale
         } else {
             currentDensity.density

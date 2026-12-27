@@ -217,6 +217,7 @@ internal fun MonthSchedule(
     canDuplicate: Boolean = true,
     panelWidthDp: Float = 320f,
     initialPopupDay: LocalDate? = null,
+    onPageBy: (Int) -> Unit = {},
 ) {
     val preferences = LocalCalendulaPreferences.current
     val locale = LocalFormatLocale.current
@@ -317,7 +318,7 @@ internal fun MonthSchedule(
                     onDotsOnlyChange = { gridShowsDotsOnly = it },
                     showWeekNumbers = preferences.showWeekNumbers,
                     showStartTimes = preferences.showMonthStartTimes,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().gridPaging(onPageBy = onPageBy, allowVerticalScroll = true),
                 )
             } else if (preferences.monthViewStyle == MonthViewStyle.CONTINUOUS) {
                 ContinuousMonthPane(
@@ -337,7 +338,7 @@ internal fun MonthSchedule(
                     canDuplicate = canDuplicate,
                     showWeekNumbers = preferences.showWeekNumbers,
                     showStartTimes = preferences.showMonthStartTimes,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().gridPaging(onPageBy = onPageBy, allowVerticalScroll = false),
                 )
             } else if (preferences.monthViewStyle == MonthViewStyle.DENSE) {
                 DenseMonthPane(
@@ -357,7 +358,7 @@ internal fun MonthSchedule(
                     canDuplicate = canDuplicate,
                     showWeekNumbers = preferences.showWeekNumbers,
                     showStartTimes = preferences.showMonthStartTimes,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().gridPaging(onPageBy = onPageBy, allowVerticalScroll = false),
                 )
             } else if (preferences.monthViewStyle == MonthViewStyle.POPUP) {
                 Box(Modifier.fillMaxSize()) {
@@ -385,7 +386,10 @@ internal fun MonthSchedule(
                         onDotsOnlyChange = { gridShowsDotsOnly = it },
                         showWeekNumbers = preferences.showWeekNumbers,
                         showStartTimes = preferences.showMonthStartTimes,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .gridPaging(onPageBy = onPageBy, allowVerticalScroll = popupDay == null),
                     )
                     val shownDay = popupDay
                     if (shownDay != null) {
@@ -464,7 +468,11 @@ internal fun MonthSchedule(
                         onDotsOnlyChange = { gridShowsDotsOnly = it },
                         showWeekNumbers = preferences.showWeekNumbers,
                         showStartTimes = preferences.showMonthStartTimes,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .gridPaging(onPageBy = onPageBy, allowVerticalScroll = true),
                     )
                     MonthPanelCollapseHandle(
                         expanded = panelExpanded,
@@ -538,7 +546,11 @@ internal fun MonthSchedule(
                         onDotsOnlyChange = { gridShowsDotsOnly = it },
                         showWeekNumbers = preferences.showWeekNumbers,
                         showStartTimes = preferences.showMonthStartTimes,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .gridPaging(onPageBy = onPageBy, allowVerticalScroll = true),
                     )
                     MonthPanelCollapseHandle(
                         expanded = panelExpanded,

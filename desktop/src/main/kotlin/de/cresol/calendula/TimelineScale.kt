@@ -19,6 +19,9 @@ internal const val TIMELINE_HOURS_DEFAULT_START = 7
 internal const val TIMELINE_HOURS_DEFAULT_END = 22
 internal const val PAGE_SWIPE_THRESHOLD_PX = 64f
 internal const val TRACKPAD_PAGE_THRESHOLD_PX = 80f
+internal const val SCROLL_PAGE_THRESHOLD_UNITS = 1.5f
+internal const val DISCRETE_WHEEL_STEP_UNITS = 0.95f
+internal const val SCROLL_PAGE_COOLDOWN_MS = 260L
 
 internal sealed interface TimelineScale {
     val label: String
@@ -217,6 +220,38 @@ internal fun accumulatePageSwipe(
     return when {
         total <= -thresholdPx -> 0f to 1
         total >= thresholdPx -> 0f to -1
+        else -> total to 0
+    }
+}
+
+/**
+ * Accumulates Compose Desktop scroll-wheel / trackpad `scrollDelta` units into a
+ * single page step (`+1` for next, `-1` for previous, `0` if not yet past threshold).
+ * A discrete mouse wheel notch (`|delta| >= 0.95`) triggers immediately; smooth
+ * trackpad deltas accumulate until reaching [thresholdUnits].
+ */
+internal fun accumulateScrollPage(
+    accumulatedUnits: Float,
+    deltaUnits: Float,
+    thresholdUnits: Float = SCROLL_PAGE_THRESHOLD_UNITS,
+    discreteStepUnits: Float = DISCRETE_WHEEL_STEP_UNITS,
+): Pair<Float, Int> {
+    if (!deltaUnits.isFinite() || deltaUnits == 0f || thresholdUnits <= 0f) {
+        return accumulatedUnits to 0
+    }
+    if (abs(deltaUnits) >= discreteStepUnits) {
+        return 0f to if (deltaUnits > 0f) 1 else -1
+    }
+    val reset =
+        if ((accumulatedUnits > 0f && deltaUnits < 0f) || (accumulatedUnits < 0f && deltaUnits > 0f)) {
+            0f
+        } else {
+            accumulatedUnits
+        }
+    val total = reset + deltaUnits
+    return when {
+        total >= thresholdUnits -> 0f to 1
+        total <= -thresholdUnits -> 0f to -1
         else -> total to 0
     }
 }

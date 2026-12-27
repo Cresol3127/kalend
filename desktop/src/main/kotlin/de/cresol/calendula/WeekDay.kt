@@ -66,6 +66,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.isTertiaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -95,28 +96,48 @@ private val TimelineGutterWidth = 48.dp
 private val TimelineGutterInset = 8.dp
 private val TimelineColumnGap = 2.dp
 
-internal fun Modifier.timelinePaging(onPageBy: (Int) -> Unit): Modifier =
-    pointerInput(onPageBy) {
-        val trackpadThreshold = TRACKPAD_PAGE_THRESHOLD_PX * density
+internal fun Modifier.timelinePaging(onPageBy: (Int) -> Unit): Modifier = gridPaging(onPageBy = onPageBy, allowVerticalScroll = false)
+
+internal fun Modifier.gridPaging(
+    onPageBy: (Int) -> Unit,
+    allowVerticalScroll: Boolean = false,
+): Modifier =
+    pointerInput(onPageBy, allowVerticalScroll) {
         val swipeThreshold = PAGE_SWIPE_THRESHOLD_PX * density
         coroutineScope {
             launch {
                 awaitPointerEventScope {
                     var accumulated = 0f
+                    var lastPageAt = 0L
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type != PointerEventType.Scroll) continue
-                        val horizontal =
+                        if (event.keyboardModifiers.isCtrlPressed) continue
+                        val scrollX =
                             event.changes.sumOf { change -> change.scrollDelta.x.toDouble() }.toFloat()
-                        if (horizontal == 0f) continue
+                        val scrollY =
+                            event.changes.sumOf { change -> change.scrollDelta.y.toDouble() }.toFloat()
+                        val delta =
+                            when {
+                                abs(scrollX) > 0.001f && abs(scrollX) >= abs(scrollY) * 0.5f -> scrollX
+                                event.keyboardModifiers.isShiftPressed && abs(scrollY) > 0.001f -> scrollY
+                                allowVerticalScroll && abs(scrollY) > 0.001f -> scrollY
+                                else -> continue
+                            }
+                        val now = System.currentTimeMillis()
+                        if (now - lastPageAt < SCROLL_PAGE_COOLDOWN_MS) {
+                            accumulated = 0f
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
                         val (remaining, direction) =
-                            accumulatePageSwipe(
-                                accumulatedPx = accumulated,
-                                deltaPx = horizontal,
-                                thresholdPx = trackpadThreshold,
+                            accumulateScrollPage(
+                                accumulatedUnits = accumulated,
+                                deltaUnits = delta,
                             )
                         accumulated = remaining
                         if (direction != 0) {
+                            lastPageAt = now
                             event.changes.forEach { it.consume() }
                             onPageBy(direction)
                         }
@@ -294,6 +315,7 @@ internal fun CalendarCanvas(
                                 canMutateCalendar = canMutateCalendar,
                                 canDuplicate = canDuplicate,
                                 panelWidthDp = monthDayPanelWidthDp,
+                                onPageBy = onPageBy,
                             )
 
                         CalendarView.AGENDA ->
