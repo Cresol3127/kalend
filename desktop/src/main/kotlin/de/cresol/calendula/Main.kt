@@ -2228,6 +2228,7 @@ internal fun CalendulaApp(
     val onboardingCalendarsApply = onboardingCalendarsLatched || writableCalendarIds.isEmpty()
     val onboardingBackupApplies =
         calendars.any { it.mutable && it.isLocal } && calendars.none { it.mutable && !it.isLocal }
+    val onboardingHiddenCalendarsApply = calendars.any { !it.visible }
     val onboarding =
         onboardingPlan(
             answered = preferences.onboardingAnswers,
@@ -2235,6 +2236,8 @@ internal fun CalendulaApp(
             calendarsApplies = onboardingCalendarsApply,
             backupApplies = onboardingBackupApplies,
             syncOfferApplies = true,
+            welcomeApplies = true,
+            hiddenCalendarsApplies = onboardingHiddenCalendarsApply,
         )
     LaunchedEffect(onboarding.current) {
         if (onboarding.current == OnboardingStep.CALENDARS) {

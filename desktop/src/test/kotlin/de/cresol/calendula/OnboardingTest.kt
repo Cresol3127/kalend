@@ -156,6 +156,35 @@ class OnboardingTest {
     }
 
     @Test
+    fun `welcome and hidden calendars steps bracket the wizard when enabled`() {
+        val plan =
+            onboardingPlan(
+                answered = emptySet(),
+                doneShown = false,
+                calendarsApplies = false,
+                backupApplies = false,
+                syncOfferApplies = true,
+                welcomeApplies = true,
+                hiddenCalendarsApplies = true,
+            )
+        assertEquals(
+            listOf(
+                OnboardingStep.WELCOME,
+                OnboardingStep.SYNC_OFFER,
+                OnboardingStep.REMINDERS,
+                OnboardingStep.VIEW,
+                OnboardingStep.MONTH_STYLE,
+                OnboardingStep.HIDDEN_CALENDARS,
+                OnboardingStep.DONE,
+            ),
+            plan.steps,
+        )
+        assertEquals(OnboardingStep.WELCOME, plan.current)
+        assertEquals(1, plan.index)
+        assertEquals(7, plan.total)
+    }
+
+    @Test
     fun `onboarding answers round trip through preferences and old prefs start the wizard`() {
         val node = Preferences.userRoot().node("de/cresol/calendula/tests/${UUID.randomUUID()}")
         try {

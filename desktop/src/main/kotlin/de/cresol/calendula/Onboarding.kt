@@ -2,12 +2,14 @@ package de.cresol.calendula
 
 /** One screen of the first-launch setup wizard, in the order it is shown. */
 internal enum class OnboardingStep {
+    WELCOME,
     SYNC_OFFER,
     CALENDARS,
     REMINDERS,
     BACKUP,
     VIEW,
     MONTH_STYLE,
+    HIDDEN_CALENDARS,
     DONE,
 }
 
@@ -44,16 +46,22 @@ internal fun onboardingPlan(
     calendarsApplies: Boolean,
     backupApplies: Boolean,
     syncOfferApplies: Boolean = false,
+    welcomeApplies: Boolean = false,
+    hiddenCalendarsApplies: Boolean = false,
 ): OnboardingPlan {
     if (doneShown) return OnboardingPlan(emptyList(), null)
     val steps =
         buildList {
+            if (welcomeApplies || OnboardingStep.WELCOME in answered) add(OnboardingStep.WELCOME)
             if (syncOfferApplies || OnboardingStep.SYNC_OFFER in answered) add(OnboardingStep.SYNC_OFFER)
             if (calendarsApplies || OnboardingStep.CALENDARS in answered) add(OnboardingStep.CALENDARS)
             add(OnboardingStep.REMINDERS)
             if (backupApplies || OnboardingStep.BACKUP in answered) add(OnboardingStep.BACKUP)
             add(OnboardingStep.VIEW)
             add(OnboardingStep.MONTH_STYLE)
+            if (hiddenCalendarsApplies || OnboardingStep.HIDDEN_CALENDARS in answered) {
+                add(OnboardingStep.HIDDEN_CALENDARS)
+            }
             add(OnboardingStep.DONE)
         }
     val current =

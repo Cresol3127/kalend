@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarViewDay
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,6 +128,13 @@ internal fun OnboardingScreen(
         color = MaterialTheme.colorScheme.background,
     ) {
         when (step) {
+            OnboardingStep.WELCOME ->
+                WelcomeStep(
+                    plan = plan,
+                    onBack = ::back,
+                    onContinue = { mark(OnboardingStep.WELCOME) },
+                )
+
             OnboardingStep.SYNC_OFFER ->
                 SyncOfferStep(
                     plan = plan,
@@ -200,6 +209,13 @@ internal fun OnboardingScreen(
                     onBack = ::back,
                     onSelect = { style -> onPreferencesChange(preferences.copy(monthViewStyle = style)) },
                     onContinue = { mark(OnboardingStep.MONTH_STYLE) },
+                )
+
+            OnboardingStep.HIDDEN_CALENDARS ->
+                HiddenCalendarsStep(
+                    plan = plan,
+                    onBack = ::back,
+                    onContinue = { mark(OnboardingStep.HIDDEN_CALENDARS) },
                 )
 
             OnboardingStep.DONE ->
@@ -588,6 +604,69 @@ private fun PickableRow(
             }
         }
     }
+}
+
+@Composable
+private fun WelcomeStep(
+    plan: OnboardingPlan,
+    onBack: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    OnboardingScaffold(
+        plan = plan,
+        onBack = onBack,
+        hero = { BrandHero() },
+        headline = "See all your events, beautifully",
+        supporting =
+            "Kalend brings your CalDAV and local calendars together in one calm, fast desktop calendar.",
+        actions = {
+            Button(
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+            ) {
+                Text(text = "Get started", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
+    ) {
+        Spacer(Modifier.height(32.dp))
+        BenefitRow(
+            icon = Icons.Filled.CalendarMonth,
+            title = "Connect your calendars",
+            body = "Sign in to Nextcloud, Radicale, or any CalDAV server, or keep calendars on this computer.",
+        )
+        Spacer(Modifier.height(16.dp))
+        BenefitRow(
+            icon = Icons.Filled.Lock,
+            title = "Private by design",
+            body = "No telemetry, no analytics. Kalend only connects to the servers you add.",
+        )
+    }
+}
+
+@Composable
+private fun HiddenCalendarsStep(
+    plan: OnboardingPlan,
+    onBack: () -> Unit,
+    onContinue: () -> Unit,
+) {
+    OnboardingScaffold(
+        plan = plan,
+        onBack = onBack,
+        hero = { IconHero(Icons.Filled.VisibilityOff) },
+        headline = "Some calendars are switched off",
+        supporting =
+            "Kalend shows the calendars that are switched on for this computer, and some of yours are off. " +
+                "To see their events, switch them on under Settings → Calendars.",
+        actions = {
+            PrimaryButton(text = "Got it", onClick = onContinue)
+        },
+    )
 }
 
 @Composable
