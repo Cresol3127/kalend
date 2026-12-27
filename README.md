@@ -31,17 +31,28 @@
 
 ## Try it
 
-- **Pre-release AppImage (x86-64 Linux):** Download the latest build from [**GitHub Releases**](https://github.com/Cresol3127/kalend/releases).
-- **Run from source:** Requires Linux with a graphical session and **JDK 21** (including `javac`).
+- **One-line Linux install (x86-64, no FUSE required):**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Cresol3127/kalend/main/scripts/install.sh | sh
+```
+
+- **Uninstall:**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Cresol3127/kalend/main/scripts/uninstall.sh | sh
+```
+
+- **Run from source:** Requires Linux with a graphical session and **JDK 21** (including `javac`). On NixOS, `./scripts/run.sh` (or `nix develop`) wires `libGL.so.1` automatically.
 
 ```sh
 git clone https://github.com/Cresol3127/kalend.git
 cd kalend
-./gradlew :desktop:run
+./scripts/run.sh
 ```
 
-- Choose **Create a calendar on this computer** on first launch, or connect CalDAV later.
-- [Connect CalDAV](docs/START.md#connect-caldav) · [Build an AppImage](docs/START.md#appimage) · [Local install](docs/START.md#local-install)
+- Connect a CalDAV server or choose **Create a calendar on this computer** on first launch.
+- [Connect CalDAV](docs/START.md#connect-caldav) · [Build a tarball](scripts/build-tarball.sh) · [Local install](docs/START.md#local-install)
 
 ## Highlights
 
