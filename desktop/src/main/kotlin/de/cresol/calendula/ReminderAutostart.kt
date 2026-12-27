@@ -129,7 +129,7 @@ internal object ReminderAutostart {
             appendLine("Name=Kalend Reminders")
             appendLine("Comment=Start Kalend in the background for reminders and synchronization")
             appendLine("Exec=${args.joinToString(" ")}")
-            appendLine("Icon=calendula-desktop")
+            appendLine("Icon=kalend")
             appendLine("Terminal=false")
             appendLine("StartupNotify=false")
             appendLine("X-GNOME-Autostart-enabled=true")
@@ -156,13 +156,20 @@ internal object ReminderAutostart {
                 environment["CALENDULA_LAUNCHER"]?.takeIf(String::isNotBlank)?.let(::toPathOrNull),
             ).firstOrNull(::isExecutableFile)
         if (managed != null) return listOf(managed.toString())
-        val installedLauncher = home.resolve(".local").resolve("bin").resolve(LAUNCHER_NAME)
-        val localInstallRoot = home.resolve(".local").resolve("opt").resolve(LAUNCHER_NAME)
-        if (isUnderDirectory(codeSourcePath, localInstallRoot) && isExecutableFile(installedLauncher)) {
-            return listOf(installedLauncher.toString())
-        }
+        val installedLaunchers =
+            listOf("kalend", LAUNCHER_NAME).map { name ->
+                home.resolve(".local").resolve("bin").resolve(name) to
+                    home.resolve(".local").resolve("opt").resolve(name)
+            }
+        installedLaunchers
+            .firstOrNull { (launcher, optRoot) ->
+                isUnderDirectory(codeSourcePath, optRoot) && isExecutableFile(launcher)
+            }?.let { (launcher, _) -> return listOf(launcher.toString()) }
         packagedLauncherFrom(codeSourcePath)?.let { return listOf(it.toString()) }
-        if (isExecutableFile(installedLauncher)) return listOf(installedLauncher.toString())
+        installedLaunchers
+            .firstOrNull { (launcher, _) ->
+                isExecutableFile(launcher)
+            }?.let { (launcher, _) -> return listOf(launcher.toString()) }
         val java =
             listOfNotNull(
                 javaCommand?.takeIf(String::isNotBlank),
@@ -190,8 +197,10 @@ internal object ReminderAutostart {
                 if (Files.isDirectory(source)) source else source.parent
             }.getOrNull() ?: return null
         repeat(MAX_PACKAGE_PARENT_DEPTH + 1) {
-            val launcher = directory.resolve("bin").resolve(LAUNCHER_NAME)
-            if (isExecutableFile(launcher)) return launcher
+            for (name in listOf("kalend", LAUNCHER_NAME)) {
+                val launcher = directory.resolve("bin").resolve(name)
+                if (isExecutableFile(launcher)) return launcher
+            }
             directory = directory.parent ?: return null
         }
         return null
@@ -207,7 +216,7 @@ internal object ReminderAutostart {
         }.getOrDefault(false)
     }
 
-    private fun quoteExecArgument(arg: String): String? {
+    internal fun quoteExecArgument(arg: String): String? {
         if (arg.any { it.code < 0x20 || it.code == 0x7f }) return null
         // Desktop Entry strings are unescaped before the Exec quoting pass, so
         // backslashes in the Exec value must themselves be escaped in the file.
@@ -245,7 +254,7 @@ internal object ReminderAutostart {
 
     private fun toPathOrNull(raw: String): Path? = runCatching { Path.of(raw) }.getOrNull()
 
-    private fun codeSourcePath(): Path? =
+    internal fun codeSourcePath(): Path? =
         runCatching {
             ReminderAutostart::class.java.protectionDomain
                 ?.codeSource
@@ -253,7 +262,7 @@ internal object ReminderAutostart {
                 ?.toURI()
         }.getOrNull()?.let { uri -> runCatching { Path.of(uri) }.getOrNull() }
 
-    private fun userHome(): Path {
+    internal fun userHome(): Path {
         val configured =
             System.getProperty("user.home")?.takeIf(String::isNotBlank)
                 ?: System.getenv("HOME")?.takeIf(String::isNotBlank)

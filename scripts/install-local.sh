@@ -18,8 +18,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-dest="${CALENDULA_INSTALL_DIR:-$HOME/.local/opt/calendula-desktop}"
-launcher="${CALENDULA_LAUNCHER:-$HOME/.local/bin/calendula-desktop}"
+dest="${CALENDULA_INSTALL_DIR:-$HOME/.local/opt/kalend}"
+launcher="${CALENDULA_LAUNCHER:-$HOME/.local/bin/kalend}"
 app_src="desktop/build/compose/binaries/main/app/kalend"
 build=1
 for arg in "$@"; do
@@ -123,6 +123,8 @@ fi
 
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 install -Dm644 desktop/icons/kalend.png "$data_home/icons/hicolor/256x256/apps/kalend.png"
+install -Dm644 desktop/kalend.desktop "$data_home/applications/kalend.desktop"
+sed -i "s|^Exec=.*|Exec=$launcher %U|" "$data_home/applications/kalend.desktop"
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -q -t "$data_home/icons/hicolor" >/dev/null 2>&1 || true
 fi

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -610,7 +611,30 @@ private fun SettingsHubContent(
 ) {
     val formatLocale = LocalFormatLocale.current
     val language = remember(formatLocale) { formatLocaleLabel(formatLocale) }
+    val scope = rememberCoroutineScope()
     var showPrivacy by remember { mutableStateOf(false) }
+    var desktopEntryInstalled by remember { mutableStateOf(DesktopEntryIntegration.isInstalled()) }
+    var desktopEntryBusy by remember { mutableStateOf(false) }
+    var desktopEntryError by remember { mutableStateOf<String?>(null) }
+
+    fun toggleDesktopEntry(target: Boolean) {
+        if (desktopEntryBusy) return
+        desktopEntryBusy = true
+        desktopEntryError = null
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { DesktopEntryIntegration.setInstalled(target) }
+            desktopEntryInstalled = withContext(Dispatchers.IO) { DesktopEntryIntegration.isInstalled() }
+            if (!ok) {
+                desktopEntryError =
+                    if (target) {
+                        "Could not write kalend.desktop (an unmanaged entry may already exist)."
+                    } else {
+                        "Could not remove kalend.desktop."
+                    }
+            }
+            desktopEntryBusy = false
+        }
+    }
     if (showPrivacy) DesktopPrivacyDialog { showPrivacy = false }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -684,11 +708,34 @@ private fun SettingsHubContent(
 
         SettingsHubGroup(label = "App") {
             SettingsHubRow(
+                title = "Application menu entry",
+                subtitle =
+                    desktopEntryError
+                        ?: if (desktopEntryInstalled) {
+                            "Installed in ~/.local/share/applications/kalend.desktop"
+                        } else {
+                            "Add Kalend to your desktop launcher and register .ics files"
+                        },
+                icon = Icons.Default.Apps,
+                accent = ChipAccent.Tertiary,
+                shape = groupedRowShape(0, 4),
+                enabled = !desktopEntryBusy,
+                subtitleMaxLines = 3,
+                onClick = { toggleDesktopEntry(!desktopEntryInstalled) },
+                trailing = {
+                    Switch(
+                        checked = desktopEntryInstalled,
+                        onCheckedChange = { toggleDesktopEntry(it) },
+                        enabled = !desktopEntryBusy,
+                    )
+                },
+            )
+            SettingsHubRow(
                 title = "Interface language",
                 subtitle = "English — the desktop interface is currently English-only.",
                 icon = Icons.Default.Language,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(0, 3),
+                shape = groupedRowShape(1, 4),
                 subtitleMaxLines = 3,
                 onClick = null,
             )
@@ -700,7 +747,7 @@ private fun SettingsHubContent(
                         "Restart the app after changing the OS locale.",
                 icon = Icons.Default.Schedule,
                 accent = ChipAccent.Tertiary,
-                shape = groupedRowShape(1, 3),
+                shape = groupedRowShape(2, 4),
                 subtitleMaxLines = 5,
                 onClick = null,
             )
@@ -709,7 +756,7 @@ private fun SettingsHubContent(
                 subtitle = "Open a desktop issue on GitHub",
                 icon = Icons.Default.BugReport,
                 accent = ChipAccent.Neutral,
-                shape = groupedRowShape(2, 3),
+                shape = groupedRowShape(3, 4),
                 onClick = { openExternalUrl(DesktopProject.REPORT) },
             )
         }
@@ -869,6 +916,7 @@ private fun SettingsHubRow(
     enabled: Boolean = true,
     subtitleMaxLines: Int = 2,
     onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val containerColor =
         if (selected) {
@@ -919,6 +967,7 @@ private fun SettingsHubRow(
                     )
                 }
             }
+            trailing?.invoke()
         }
     }
 
