@@ -777,6 +777,10 @@ fun main(args: Array<String>) {
     if (DesktopIpc.trySendToRunningInstance(initialCommand) || initialCommand.quit) {
         return
     }
+    if (GraphicsEnvironment.isHeadless()) {
+        System.err.println("Kalend requires an X11/XWayland DISPLAY to start.")
+        return
+    }
     val initialAwtDensity =
         runCatching {
             GraphicsEnvironment
@@ -887,7 +891,7 @@ fun main(args: Array<String>) {
             )
         val residentMode = initialCommand.background
         var windowVisible by remember {
-            mutableStateOf(!initialCommand.background || pendingCrashReport != null)
+            mutableStateOf(!initialCommand.background)
         }
         var applicationStopping by remember { mutableStateOf(false) }
         val rawCommandChannel = remember { Channel<CalendulaLaunchCommand>(Channel.UNLIMITED) }
@@ -3075,7 +3079,11 @@ internal fun CalendulaApp(
         crashReport?.let { report ->
             CrashReportDialog(
                 report = report,
-                onReport = { openExternalUrl(DesktopProject.REPORT) },
+                onReport = {
+                    CrashReporter.dismissPrompt()
+                    crashReport = null
+                    openExternalUrl(DesktopProject.REPORT)
+                },
                 onDismiss = {
                     CrashReporter.dismissPrompt()
                     crashReport = null

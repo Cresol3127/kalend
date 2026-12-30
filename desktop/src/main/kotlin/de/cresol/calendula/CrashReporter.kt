@@ -26,13 +26,24 @@ internal object CrashReporter {
         installed = true
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching { writePendingReport(buildCrashReport(throwable)) }
+            if (isReportableCrash(throwable)) {
+                runCatching { writePendingReport(buildCrashReport(throwable)) }
+            }
             if (previous != null) {
                 previous.uncaughtException(thread, throwable)
             } else {
                 throwable.printStackTrace()
             }
         }
+    }
+
+    internal fun isReportableCrash(throwable: Throwable): Boolean {
+        var current: Throwable? = throwable
+        while (current != null) {
+            if (current is java.awt.HeadlessException) return false
+            current = current.cause
+        }
+        return true
     }
 
     /** The report that should prompt on launch, if its prompt wasn't dismissed. */
